@@ -15096,12 +15096,16 @@ if int(pv) >= 241:
     # максимума client_trip_id машины; снимок без поездки перепривязывается
     # в обоих проходах; номер другого устройства — только по времени снимка.
     _dp3_rs = _dk_fn(_dp_cs, 'Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,\n[Map<int, int>? pageMap]) async {')
+    _dp3_ap = _dk_fn(_dp_cs, 'Future<_SnapApply> _applyPulledSnapshot(Map<String, dynamic> data) async {')
     _dp3 = [
         "\"UPDATE sqlite_sequence SET seq = ? WHERE name = 'trips' AND seq < ?\",\n[floor, floor]);" in _dp_db and "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'trips')\"," in _dp_db,
         'if (clientTripId is int && clientTripId > maxCtid) {\nmaxCtid = clientTripId;\n}' in _dp_cs and 'if (snapCtid is int && snapCtid > maxCtid) maxCtid = snapCtid;' in _dp_cs and _dp_cs.count('await _raiseTripIdFloor(maxCtid);') == 2,
         'if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {\nsRelinked++;\n}' in _dp_cs and 'return await _relinkPulledSnapshot(existing, data)\n? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp_cs and 'if (existing.tripId != null) return false;' in _dp_cs and 'if (a == _SnapApply.relinked) sRel++;' in _dp_cs,
         "final exact = _pullTripMap['$dev:$ctid'];\nif (exact != null) return exact;" in _dp3_rs and 'if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||\nt.isAfter(end.add(_kSnapTripSlack))) {' in _dp3_rs and 'static const Duration _kSnapTripSlack = Duration(minutes: 2);' in _dp_cs,
         'final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);' in _dp_cs and 'tripIdMap[rawTripId]' not in _dp_cs and 'tripId: await _resolveSnapshotTripId(data)));' in _dp_cs,
+        # v0.2.43+242: каждый выход приёма снимка — _SnapApply; в +241 одна
+        # ветка осталась `return false` от прежнего bool, сборка CI упала.
+        int(pv) < 242 or (_dp3_ap.count('return _SnapApply.') == 3 and '? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp3_ap and re.search(r'return (true|false);', _dp3_ap) is None),
     ]
     if all(_dp3): ok('DP3 cloud after restore: the trip id counter is raised to the max client_trip_id of the vehicle (trips and snapshots, cancel too), a local snapshot without a trip is relinked in restore and in the incremental pull, a trip number of another device is taken only when the snapshot time falls in the trip')
     else: fail(f'DP3 cloud after restore drifted: {_dp3}')

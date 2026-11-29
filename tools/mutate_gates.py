@@ -3984,6 +3984,11 @@ MUTATIONS = [
      '  Future<_SnapApply> _applyPulledSnapshot(Map<String, dynamic> data) async {',
      '  Future<_SnapApply> _applyPulledSnapshotX(Map<String, dynamic> data) async {',
      'граница функции приёма поездки'),
+    # ── +242: каждый выход приёма снимка — _SnapApply ──
+    ('DP3', 'lib/services/cloud_sync_service.dart',
+     '      if (capturedAtStr is! String) return _SnapApply.skipped;',
+     '      if (capturedAtStr is! String) return false;',
+     'ветка старых снимков снова возвращает bool'),
 ]
 
 

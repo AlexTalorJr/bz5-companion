@@ -3584,7 +3584,9 @@ class CloudSyncService extends ChangeNotifier {
     } else {
       // Legacy dedup by captured_at, as in the restore.
       final capturedAtStr = data['captured_at'];
-      if (capturedAtStr is! String) return false;
+      // v0.2.43+242: в +241 здесь осталось `return false` от прежнего
+      // типа bool — сборка CI упала на этой строке.
+      if (capturedAtStr is! String) return _SnapApply.skipped;
       final capturedAt = DateTime.parse(capturedAtStr).toLocal();
       final existing = await (_db.select(_db.snapshots)
             ..where((s) => s.capturedAt.equals(capturedAt))
@@ -5042,7 +5044,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.42+241';
+  Future<String> _readAppVersion() async => '0.2.43+242';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────
