@@ -124,6 +124,18 @@ class EnergySplitModel {
   static const double boardLowKw = 0.2;
   static const double boardLowShare = 0.10;
 
+  /// v0.2.42+241 (Друг 3, 29.11) — НАБОР ПРОВЕРОК ДЛЯ СУММ С ДВУХМИНУТНЫМИ
+  /// ОКНАМИ (+238 и позже). Части бракуются, если итог бортовой сети за
+  /// поездку меньше нуля (пак − (тяга − рекуперация инвертора)), если хоть
+  /// одно окно ниже [boardWindowKw] или если минут ниже нуля не меньше
+  /// [boardNegMinutes] и при этом больше [boardNegShare] учтённых минут.
+  /// Правило «ниже [boardLowKw] больше [boardLowShare]» для них снято:
+  /// минуты ниже 0.2 кВт остаются в extra только для статистики. Суммы до
+  /// +238 проверяются прежним правилом целиком (окон и минут ниже нуля в
+  /// них нет).
+  static const int boardNegMinutes = 3;
+  static const double boardNegShare = 0.10;
+
   /// v0.2.36+235 (Друг 3, 13.11): одиночная минута ниже [boardNegKw]
   /// бракует части (было −0.3); две минуты подряд ниже [boardRunKw] —
   /// тоже. Корпус 09.11 проходит: минимум 0.15 кВт.
@@ -246,8 +258,10 @@ class EnergySplitResult {
 }
 
 /// v0.2.26+225: живое накопленное разделение открытой поездки.
-/// [shares] null — «считается…» (короче [EnergySplitModel.minTripSeconds]
-/// или мало покрытия).
+/// v0.2.42+241: [shares] null — «считается…», только первые
+/// [EnergySplitModel.minTripSeconds] поездки. Проверка не прошла или
+/// частей нет позже — значения нет вовсе ([EnergySplitService.live] null),
+/// строки нет (решение владельца 29.11, вариант Б3).
 class LiveEnergySplit {
   final int tripId;
   final ({double motion, double climate, double other})? shares;
@@ -467,6 +481,12 @@ class EventEnergySums {
   final int? windowsBelowRun;
   final double? windowMinKw;
 
+  /// v0.2.42+241: минут бортовой сети ниже нуля (правило Друга 3,
+  /// [EnergySplitModel.boardNegMinutes]). С +241 — ключ `neg0` в extra; у
+  /// сумм +238…+240 ключа нет, число берётся из поминутного ряда `pm`. null
+  /// — суммы до +238: решает прежнее правило.
+  final int? minutesBelowZero;
+
   /// v0.2.39+238: шумовые минуты (ниже [EnergySplitModel.boardNegKw]) —
   /// номера минут от начала поездки, не больше
   /// [EventEnergyAccumulator.noiseCap].
@@ -493,6 +513,7 @@ class EventEnergySums {
     required this.minuteMinKw,
     this.minutesBelowRun = 0,
     this.negRunMax = 0,
+    this.minutesBelowZero,
     this.windowsBelowRun,
     this.windowMinKw,
     this.noiseMinutes = const [],
@@ -560,6 +581,8 @@ class EventEnergySums {
           // +238: двухминутные окна, шумовые минуты, значения по минутам.
           if (windowsBelowRun != null) 'w2': windowsBelowRun,
           if (windowMinKw != null) 'w2min': _r(windowMinKw!),
+          // +241: минуты ниже нуля.
+          if (minutesBelowZero != null) 'neg0': minutesBelowZero,
           if (noiseMinutes.isNotEmpty) 'noise': noiseMinutes,
           if (perMinute.isNotEmpty)
             'pm': [
@@ -583,6 +606,17 @@ class EventEnergySums {
   /// писателей extra (`v: 1`), суммы — своим ключом.
   String toExtraPatch() =>
       jsonEncode({'v': 1, extraKey: toJson()});
+
+  /// v0.2.42+241: минут ниже нуля в поминутном ряду `pm` (суммы
+  /// +238…+240, ключа `neg0` в них нет).
+  static int _belowZeroFromPm(Object? pm) {
+    if (pm is! List) return 0;
+    var n = 0;
+    for (final x in pm) {
+      if (x is List && x.length == 3 && x[1] is num && (x[1] as num) < 0) n++;
+    }
+    return n;
+  }
 
   /// Суммы из extra поездки; null — ключа нет или он не читается.
   static EventEnergySums? fromExtra(String? extra) {
@@ -622,6 +656,13 @@ class EventEnergySums {
         windowMinKw: mn is Map && mn['w2min'] is num
             ? (mn['w2min'] as num).toDouble()
             : null,
+        // +241: с +241 — ключ `neg0`; у сумм +238…+240 его нет, минуты
+        // ниже нуля считаются по `pm`; до +238 (нет `w2`) — null.
+        minutesBelowZero: mn is Map && mn['neg0'] is num
+            ? i(mn['neg0'])
+            : mn is Map && mn['w2'] is num
+                ? _belowZeroFromPm(mn['pm'])
+                : null,
         noiseMinutes: [
           if (mn is Map && mn['noise'] is List)
             for (final x in mn['noise'] as List)
@@ -764,6 +805,8 @@ class EventEnergyAccumulator {
   double? _mMin;
   // v0.2.36+235: минуты ниже boardRunKw и серии подряд.
   int _mNeg3 = 0;
+  // v0.2.42+241: минуты ниже нуля (правило Друга 3, 29.11).
+  int _mNeg0 = 0;
   int _runLen = 0;
   int _runLastIdx = -2;
   int _runMax = 0;
@@ -842,6 +885,7 @@ class EventEnergyAccumulator {
             _minutes++;
             if (kw < EnergySplitModel.boardLowKw) _mLow++;
             if (kw < EnergySplitModel.boardNegKw) _mNeg++;
+            if (kw < 0) _mNeg0++;
             _mMin = _mMin == null ? kw : math.min(_mMin!, kw);
             if (kw < EnergySplitModel.boardRunKw) {
               _mNeg3++;
@@ -898,6 +942,7 @@ class EventEnergyAccumulator {
     var neg = _mNeg;
     var mn = _mMin;
     var neg3 = _mNeg3;
+    var neg0 = _mNeg0;
     var runMax = _runMax;
     var w2 = _w2;
     var w2Min = _w2Min;
@@ -909,6 +954,7 @@ class EventEnergyAccumulator {
         minutes++;
         if (kw < EnergySplitModel.boardLowKw) low++;
         if (kw < EnergySplitModel.boardNegKw) neg++;
+        if (kw < 0) neg0++;
         mn = mn == null ? kw : math.min(mn, kw);
         if (kw < EnergySplitModel.boardRunKw) {
           neg3++;
@@ -948,6 +994,7 @@ class EventEnergyAccumulator {
       minutesNegative: neg,
       minuteMinKw: mn,
       minutesBelowRun: neg3,
+      minutesBelowZero: neg0,
       negRunMax: runMax,
       windowsBelowRun: w2,
       windowMinKw: w2Min,
@@ -1005,41 +1052,61 @@ class EnergyEventRing {
 }
 
 /// v0.2.35+234 — ПРОВЕРКИ ДРУГА 3, ОДНО МЕСТО для событийной v2 и для
-/// оценки v2s по hal_samples: рекуперация инвертора не больше вала ×
-/// [EnergySplitModel.regenShaftK] + [EnergySplitModel.regenShaftAbsKwh];
-/// минут бортовой сети ниже [EnergySplitModel.boardLowKw] не больше
+/// оценки v2s по hal_samples. null — проверки пройдены, иначе причина.
+///
+/// Первая для всех сумм: рекуперация инвертора не больше вала ×
+/// [EnergySplitModel.regenShaftK] + [EnergySplitModel.regenShaftAbsKwh]
+/// (`regen_above_shaft`).
+///
+/// v0.2.42+241 (Друг 3, 29.11), суммы с двухминутными окнами (+238 и
+/// позже): итог бортовой сети за поездку меньше нуля (`board_total`), хоть
+/// одно окно ниже [EnergySplitModel.boardWindowKw] (`board_window`), минут
+/// ниже нуля не меньше [EnergySplitModel.boardNegMinutes] и больше
+/// [EnergySplitModel.boardNegShare] учтённых (`board_negative_minutes`).
+/// Одиночная минута ниже [EnergySplitModel.boardNegKw] не бракует — она
+/// шумовая (`min.noise`); минуты между 0 и 0.2 кВт не бракуют.
+///
+/// Суммы до +238 (`w2` нет) — прежнее правило целиком (`board_minutes`):
+/// минут ниже [EnergySplitModel.boardLowKw] не больше
 /// [EnergySplitModel.boardLowShare], ни одной ниже
-/// [EnergySplitModel.boardNegKw] и не больше одной подряд ниже
-/// [EnergySplitModel.boardRunKw] (+235). Суммы до +235 ([negRunMax] null)
-/// — прежнее правило: ни одной минуты ниже −0.3. null — проверки пройдены,
-/// иначе причина.
-/// До +234 оценка v2s шла без проверок; по экспорту 12.11 ни одна из шести
-/// поездок v2s их не прошла (1223: климат 48 %, Друг 2).
+/// [EnergySplitModel.boardNegKw] и не две подряд ниже
+/// [EnergySplitModel.boardRunKw] (+235); до +235 ([negRunMax] null) — ни
+/// одной ниже −0.3.
 String? energySplitCheck(EventEnergySums s) {
   if (s.regenKwh >
       s.shaftRegenKwh * EnergySplitModel.regenShaftK +
           EnergySplitModel.regenShaftAbsKwh) {
     return 'regen_above_shaft';
   }
-  final run = s.negRunMax;
   final w2 = s.windowsBelowRun;
-  // +238: есть окна — решают они; шумовая минута не бракует.
-  final bad = w2 != null
-      ? w2 > 0
-      : run == null
-          ? s.minutesBelowRun > 0
-          : s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;
-  if (s.minutes > 0 &&
-      (s.minutesLow > EnergySplitModel.boardLowShare * s.minutes || bad)) {
-    return 'board_minutes';
+  if (w2 == null) {
+    final run = s.negRunMax;
+    final bad = run == null
+        ? s.minutesBelowRun > 0
+        : s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;
+    if (s.minutes > 0 &&
+        (s.minutesLow > EnergySplitModel.boardLowShare * s.minutes || bad)) {
+      return 'board_minutes';
+    }
+    return null;
+  }
+  if (s.packKwh - (s.tractionKwh - s.regenKwh) < 0) return 'board_total';
+  if (w2 > 0) return 'board_window';
+  final neg0 = s.minutesBelowZero ?? 0;
+  if (neg0 >= EnergySplitModel.boardNegMinutes &&
+      neg0 > EnergySplitModel.boardNegShare * s.minutes) {
+    return 'board_negative_minutes';
   }
   return null;
 }
 
-/// v0.2.35+234 — ПОКРЫВАЮТ ЛИ СУММЫ ПОЕЗДКУ. Одно правило для раскладки
-/// ([computeEnergySplitEvents]) и для рекуперации поездки
-/// (HalTelemetryService): суммы берутся, только если покрыто не меньше
-/// [EnergySplitModel.minCoverage] времени поездки.
+/// v0.2.35+234 — ПОКРЫВАЮТ ЛИ СУММЫ ПОЕЗДКУ. v0.2.42+241: правило
+/// осталось только для рекуперации поездки (HalTelemetryService): это итог
+/// за всю поездку, и суммы, покрывшие её часть, занизили бы его. Берутся,
+/// если покрыто не меньше [EnergySplitModel.minCoverage] времени поездки.
+/// Раскладка ([computeEnergySplitEvents]) им больше не пользуется: доли
+/// считаются по покрытой части при любом покрытии (решение владельца 29.11,
+/// вариант А).
 bool eventSumsCoverTrip(EventEnergySums s, DateTime start, DateTime end) {
   final dur = end.difference(start).inMilliseconds / 1000.0;
   if (dur <= 0) return false;
@@ -1049,26 +1116,26 @@ bool eventSumsCoverTrip(EventEnergySums s, DateTime start, DateTime end) {
 /// v0.2.34+233 — РАСКЛАДКА v2 ПО СОБЫТИЙНЫМ СУММАМ, зеркало
 /// `split_events()` в tools/mirror_plus233_events.py.
 ///
-/// null — суммы покрывают меньше [EnergySplitModel.minCoverage] поездки
-/// (живой поток подхватил поездку на ходу, поток прерывался): тогда берётся
-/// оценка по hal_samples ([computeTripEnergySplit]). Движение = тяга −
-/// рекуперация инвертора, климат = пак − движение (< 0 → 0, движение =
-/// пак), без масштаба. v0.2.38+237: «прочее» = бортовая сеть 12 В
+/// v0.2.42+241 (решение владельца 29.11, вариант А): суммы берутся при
+/// любом покрытии, если набрали не меньше [EnergySplitModel.minTripSeconds]
+/// покрытого времени; иначе частей нет (оценки по hal_samples для поездки
+/// с суммами больше нет). Части относятся к покрытой части поездки, их
+/// сумма равна паку сумм (energy_pack_kwh), покрытие пишется в
+/// energy_split_coverage. Подхваченные на ходу поездки (#501, #506 на BZ5)
+/// получают части по своему покрытию.
+///
+/// Движение = тяга − рекуперация инвертора, климат = пак − движение, без
+/// масштаба. У сумм до +238 отрицательный климат обрезается в 0 (движение
+/// = пак); у новых такая поездка бракуется проверкой `board_total`.
+/// v0.2.38+237: «прочее» = бортовая сеть 12 В
 /// ([EventEnergySums.board12Kwh]), если ток 12 В покрывает не меньше
 /// [EnergySplitModel.minCoverage] покрытого времени; оно вычитается из
-/// климата и не может быть больше него. Тока 12 В нет — прочее 0, как
-/// раньше. Проверки Друга 3: рекуперация инвертора
-/// не больше вала × [EnergySplitModel.regenShaftK] +
-/// [EnergySplitModel.regenShaftAbsKwh]; минут бортовой сети ниже
-/// [EnergySplitModel.boardLowKw] не больше [EnergySplitModel.boardLowShare],
-/// ни одной ниже [EnergySplitModel.boardNegKw], не две подряд ниже
-/// [EnergySplitModel.boardRunKw] ([energySplitCheck]). Не прошла — частей
-/// нет, пак остаётся.
-EnergySplitResult? computeEnergySplitEvents(
+/// климата и не может быть больше него. Проверки — [energySplitCheck]; не
+/// прошла — частей нет, пак остаётся, причина в [EnergySplitResult.rejected].
+EnergySplitResult computeEnergySplitEvents(
     EventEnergySums s, DateTime start, DateTime end) {
-  if (!eventSumsCoverTrip(s, start, end)) return null;
   final dur = end.difference(start).inMilliseconds / 1000.0;
-  final cov = math.min(1.0, s.coveredSeconds / dur);
+  final cov = dur > 0 ? math.min(1.0, s.coveredSeconds / dur) : 0.0;
   final covered = s.coveredSeconds.round();
   EnergySplitResult partless([String? why]) => EnergySplitResult(
       s.packKwh, cov, covered, null, null, null,
@@ -1077,7 +1144,12 @@ EnergySplitResult? computeEnergySplitEvents(
       regenKwh: s.regenKwh,
       rejected: why,
       events: s);
-  if (dur < EnergySplitModel.minTripSeconds || s.packKwh <= 0) {
+  // Длительность поездки — тоже не меньше порога: у брошенной поездки,
+  // закрытой с неверным концом (BZ3 #875: 1 с при суммах за 3 минуты),
+  // суммы поездке не соответствуют.
+  if (dur < EnergySplitModel.minTripSeconds ||
+      s.coveredSeconds < EnergySplitModel.minTripSeconds ||
+      s.packKwh <= 0) {
     return partless();
   }
   final why = energySplitCheck(s);
@@ -1111,16 +1183,18 @@ double board12Share(EventEnergySums s, double climate) {
 }
 
 /// v0.2.34+233 — ВЫБОР ИСТОЧНИКА, ОДНО место для расчёта после закрытия и
-/// живой строки: есть событийные суммы с достаточным покрытием — v2 по
-/// ним; иначе — по hal_samples ([computeEnergySplitAuto]: v2s или v1).
+/// живой строки. v0.2.42+241: есть событийные суммы — v2 по ним при любом
+/// покрытии ([computeEnergySplitEvents]); по hal_samples
+/// ([computeEnergySplitAuto]: v2s или v1) — только поездки без сумм.
 EnergySplitResult computeTripEnergySplit(
   EventEnergySums? events,
   List<({DateTime ts, String name, double v})> points,
   DateTime start,
   DateTime end,
 ) =>
-    (events == null ? null : computeEnergySplitEvents(events, start, end)) ??
-    computeEnergySplitAuto(points, start, end);
+    events != null
+        ? computeEnergySplitEvents(events, start, end)
+        : computeEnergySplitAuto(points, start, end);
 
 class EnergySplitService {
   EnergySplitService(this._db);
@@ -1163,6 +1237,11 @@ class EnergySplitService {
   /// посчитано до последнего такта, карточка — до endedAt, разница —
   /// меньше минуты в конце поездки.
   final ValueNotifier<LiveEnergySplit?> live = ValueNotifier(null);
+
+  /// v0.2.42+241: событийные суммы открытой поездки из живого счёта
+  /// HalTelemetryService (проводка в main.dart, AA2: колбэк, не класс).
+  /// null у колбэка или в ответе — суммы из extra поездки.
+  EventEnergySums? Function(int tripId)? liveSums;
   static const Duration liveInterval = Duration(minutes: 1);
   Timer? _liveTimer;
   bool _liveBusy = false;
@@ -1216,6 +1295,7 @@ class EnergySplitService {
       if (open.isEmpty) {
         _liveReset();
         live.value = null;
+        _liveState = null;
         return;
       }
       // getOpenTrips упорядочен по началу: последняя — текущая поездка.
@@ -1241,24 +1321,61 @@ class EnergySplitService {
         _livePts.addAll(rows);
         if (!ordered) _livePts.sort((a, b) => a.ts.compareTo(b.ts));
       }
-      if (_livePts.isEmpty && EventEnergySums.fromExtra(t.extra) == null) {
-        live.value = null;
+      // v0.2.42+241: суммы — из живого счёта HalTelemetryService
+      // ([liveSums]), набранные к этому такту. Extra пишется раз в минуту
+      // со своим сдвигом: по нему после третьей минуты строка пропадала бы
+      // на такт-два, пока не придёт запись с 3 минутами покрытия. Extra —
+      // запасной путь (сервис HAL ещё не создан, процесс перезапущен).
+      final ev = liveSums?.call(t.id) ?? EventEnergySums.fromExtra(t.extra);
+      if (_livePts.isEmpty && ev == null) {
+        _setLive(t.id, null, 'hidden reason=no_data', null);
         return;
       }
-      // v0.2.34+233: тот же выбор источника, что после закрытия. Суммы
-      // HalTelemetryService кладёт в extra раз в минуту — живая строка
-      // отстаёт от них не больше чем на такт.
-      final r = computeTripEnergySplit(EventEnergySums.fromExtra(t.extra),
-          _livePts, t.startedAt, now);
-      live.value = LiveEnergySplit(
-          t.id, energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh),
-          model: r.model);
+      // v0.2.34+233: тот же выбор источника и те же проверки, что после
+      // закрытия ([computeTripEnergySplit]).
+      final r = computeTripEnergySplit(ev, _livePts, t.startedAt, now);
+      final sh = energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh);
+      if (sh != null) {
+        _setLive(t.id, LiveEnergySplit(t.id, sh, model: r.model), 'shown', r);
+      } else if (now.difference(t.startedAt).inSeconds <
+          EnergySplitModel.minTripSeconds) {
+        _setLive(t.id, LiveEnergySplit(t.id, null, model: r.model),
+            'calculating', r);
+      } else {
+        // Решение владельца 29.11: проверка не прошла или данных мало —
+        // строки нет, без подписей о нехватке данных.
+        _setLive(t.id, null, 'hidden reason=${_liveHideReason(r)}', r);
+      }
     } catch (e) {
       debugPrint('EnergySplit: live pass failed: $e');
     } finally {
       _liveBusy = false;
     }
   }
+
+  /// v0.2.42+241: значение живой строки и строка в app_log на каждую смену
+  /// состояния (показана, считается, скрыта с причиной) — маркер для
+  /// проверки по экспорту. Состояние помнится по поездке, повтор не пишется.
+  void _setLive(
+      int tripId, LiveEnergySplit? v, String state, EnergySplitResult? r) {
+    live.value = v;
+    final key = '$tripId $state';
+    if (key == _liveState) return;
+    _liveState = key;
+    debugPrint('EnergySplit: live trip $tripId $state'
+        '${r == null ? '' : ' coverage=${r.coverage.toStringAsFixed(2)} '
+            'covered=${r.coveredSeconds}s model=${r.model}'}');
+  }
+
+  String? _liveState;
+
+  /// Причина, по которой строки нет: отказ проверки, меньше 3 минут
+  /// покрытия или частей нет (пак не положителен, нет данных модели).
+  static String _liveHideReason(EnergySplitResult r) =>
+      r.rejected ??
+      (r.coveredSeconds < EnergySplitModel.minTripSeconds
+          ? 'covered_below_${EnergySplitModel.minTripSeconds}s'
+          : 'no_parts');
 
   /// v0.2.30+229 — РАЗОВЫЙ ПЕРЕСЧЁТ ПОД ПОРОГ 3 МИНУТЫ. Поездкам с
   /// моделью без частей разделение снимается, и наблюдение за таблицей
@@ -1383,8 +1500,8 @@ class EnergySplitService {
       // v0.2.34+233: событийные суммы поездки. Если по ним считается
       // (computeTripEnergySplit возьмёт их), hal_samples не читаются.
       final ev = EventEnergySums.fromExtra(t.extra);
-      final byEvents = ev != null &&
-          computeEnergySplitEvents(ev, t.startedAt, end) != null;
+      // v0.2.42+241: суммы есть — считается только по ним.
+      final byEvents = ev != null;
       final pts = (byEvents || first == null || end.isBefore(first))
           ? const <({DateTime ts, String name, double v})>[]
           : await _db.halSignalsBetween(

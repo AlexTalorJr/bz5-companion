@@ -350,6 +350,8 @@ class S {
     'cloud.never': 'never',
     'cloud.pending': 'Pending: {t} trips, {s} snapshots, {w} sweeps, '
         '{l} live-logs',
+    'cloud.unsent_warning': 'Not sent to the cloud: {t} trips, {s} '
+        'snapshots. Do not uninstall the app until they are sent.',
     'cloud.sync_now': 'Sync now',
     'cloud.force_resync': 'Force full resync',
     'cloud.backup_token': 'Backup token',
@@ -1674,6 +1676,8 @@ class S {
     'cloud.never': 'никогда',
     'cloud.pending': 'В очереди: {t} поездок, {s} снимков, {w} сканирований, {l} сессий '
         'опроса',
+    'cloud.unsent_warning': 'Не отправлено в облако: поездок {t}, снимков '
+        '{s}. Не удаляйте приложение, пока они не уйдут.',
     'cloud.sync_now': 'Синхронизировать',
     'cloud.force_resync': 'Полный ресинк',
     'cloud.backup_token': 'Сохранить токен',

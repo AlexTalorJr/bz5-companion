@@ -13381,9 +13381,9 @@ if int(pv) >= 225:
         'Timer.periodic(liveInterval, (_) => unawaited(_liveTick()));' in _cz_es,
         # v0.2.31+230: выбор модели — computeEnergySplitAuto (DE3).
         # v0.2.34+233: выбор источника — computeTripEnergySplit (DH1).
-        ('final r = computeEnergySplit(_livePts, t.startedAt, now);' if int(pv) < 230 else 'final r = computeEnergySplitAuto(_livePts, t.startedAt, now);' if int(pv) < 233 else 'final r = computeTripEnergySplit(EventEnergySums.fromExtra(t.extra),\n_livePts, t.startedAt, now);') in _cz2_tick,
-        ('t.id, energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh));' if int(pv) < 230 else 't.id, energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh),\nmodel: r.model);') in _cz2_tick,
-        ('if (_livePts.isEmpty) {\nlive.value = null;' if int(pv) < 233 else 'if (_livePts.isEmpty && EventEnergySums.fromExtra(t.extra) == null) {\nlive.value = null;') in _cz2_tick,
+        ('final r = computeEnergySplit(_livePts, t.startedAt, now);' if int(pv) < 230 else 'final r = computeEnergySplitAuto(_livePts, t.startedAt, now);' if int(pv) < 233 else 'final r = computeTripEnergySplit(EventEnergySums.fromExtra(t.extra),\n_livePts, t.startedAt, now);' if int(pv) < 241 else 'final r = computeTripEnergySplit(ev, _livePts, t.startedAt, now);') in _cz2_tick,
+        ('t.id, energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh));' if int(pv) < 230 else 't.id, energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh),\nmodel: r.model);' if int(pv) < 241 else "final sh = energySplitShares(r.motionKwh, r.climateKwh, r.otherKwh);\nif (sh != null) {\n_setLive(t.id, LiveEnergySplit(t.id, sh, model: r.model), 'shown', r);") in _cz2_tick,
+        ('if (_livePts.isEmpty) {\nlive.value = null;' if int(pv) < 233 else 'if (_livePts.isEmpty && EventEnergySums.fromExtra(t.extra) == null) {\nlive.value = null;' if int(pv) < 241 else "if (_livePts.isEmpty && ev == null) {\n_setLive(t.id, null, 'hidden reason=no_data', null);") in _cz2_tick,
         'final sh = energySplitShares(\ntrip.energyMotionKwh, trip.energyClimateKwh, trip.energyOtherKwh);' in _cz_td,
         'if (tripId == null || v == null || v.tripId != tripId) {' in _cz2_row,
         'computeEnergySplit' not in _cz_dp and 'halSignalsBetween' not in _cz_dp,
@@ -13503,7 +13503,8 @@ if int(pv) >= 226:
     # эха); облачная строка без модели разделения не стирает локальное;
     # множества сохраняются после страницы.
     _da2_i = _da_cs.find('Future<_PullApply> _applyPulledTrip(Map<String, dynamic> data) async {')
-    _da2_end = _da_cs.find('Future<bool> _applyPulledSnapshot(', _da2_i)
+    # v0.2.42+241: приём снимка возвращает _SnapApply (DP2).
+    _da2_end = _da_cs.find('Future<bool> _applyPulledSnapshot(' if int(pv) < 241 else 'Future<_SnapApply> _applyPulledSnapshot(', _da2_i)
     _da2_fn = _da_cs[_da2_i:_da2_end] if -1 < _da2_i < _da2_end else ''
     _da2_i_strip = _da2_fn.find("if (data['energy_split_model'] == null) {\ncompanion = companion.copyWith(")
     _da2_i_write = _da2_fn.find('.write(companion);')
@@ -14170,7 +14171,8 @@ if int(pv) >= 233:
     # строки; константы те же, что в зеркале; тест Dart на том же корпусе.
     _dh1_i = _dh_es.find('void add(String name, double value, int tsMs) {')
     _dh1_add = _dh_es[_dh1_i:_dh1_i + 600] if _dh1_i > -1 else ''
-    _dh1_j = _dh_es.find('EnergySplitResult? computeEnergySplitEvents(')
+    # v0.2.42+241: раскладка по суммам больше не возвращает null (DP1).
+    _dh1_j = _dh_es.find('EnergySplitResult? computeEnergySplitEvents(' if int(pv) < 241 else 'EnergySplitResult computeEnergySplitEvents(')
     _dh1_sp = _dh_es[_dh1_j:_dh_es.find('EnergySplitResult computeTripEnergySplit(')] if _dh1_j > -1 else ''
     _dh1 = [
         ('if (dt < 0) {\n_neg++;\n} else if (dt > ' + ('gapMs' if int(pv) < 234 else 'maxGapMs') + ') {\n_gaps++;\n} else if (dt > 0) {\n_integrate(tp, dt);\n}') in _dh1_add,
@@ -14185,15 +14187,17 @@ if int(pv) >= 233:
         ('LOW_KW, LOW_SHARE, NEG_KW = 0.2, 0.10, -0.3' if int(pv) < 235 else 'LOW_KW, LOW_SHARE, NEG_KW = 0.2, 0.10, -0.5\nRUN_KW, RUN_MINUTES = -0.3, 2') in _dh_mir,
         'static const double regenShaftK = 1.05;' in _dh_es and 'static const double regenShaftAbsKwh = 0.05;' in _dh_es and 'static const double boardLowKw = 0.2;' in _dh_es and 'static const double boardLowShare = 0.10;' in _dh_es and ('static const double boardNegKw = -0.3;' if int(pv) < 235 else 'static const double boardNegKw = -0.5;\nstatic const double boardRunKw = -0.3;\nstatic const int boardRunMinutes = 2;') in _dh_es,
         # v0.2.35+234: правило покрытия вынесено в eventSumsCoverTrip (DI3).
-        ('if (cov < EnergySplitModel.minCoverage) return null;' if int(pv) < 234 else 'if (!eventSumsCoverTrip(s, start, end)) return null;') in _dh1_sp,
+        # v0.2.42+241: покрытие не прячет раскладку, порог — 3 минуты сумм (DP1).
+        ('if (cov < EnergySplitModel.minCoverage) return null;' if int(pv) < 234 else 'if (!eventSumsCoverTrip(s, start, end)) return null;' if int(pv) < 241 else 'if (dur < EnergySplitModel.minTripSeconds ||\ns.coveredSeconds < EnergySplitModel.minTripSeconds ||\ns.packKwh <= 0) {\nreturn partless();\n}') in _dh1_sp,
         (("return partless('regen_above_shaft');" in _dh1_sp and "return partless('board_minutes');" in _dh1_sp) if int(pv) < 234 else
          ('final why = energySplitCheck(s);\nif (why != null) return partless(why);' in _dh1_sp and
           "if (s.regenKwh >\ns.shaftRegenKwh * EnergySplitModel.regenShaftK +\nEnergySplitModel.regenShaftAbsKwh) {\nreturn 'regen_above_shaft';\n}" in _dh_es and
           ("s.minutesNegative > 0)) {\nreturn 'board_minutes';\n}\nreturn null;\n}" if int(pv) < 235 else
            ("? s.minutesBelowRun > 0\n: s.minutesNegative > 0 ||\nrun >= EnergySplitModel.boardRunMinutes))) {\nreturn 'board_minutes';\n}\nreturn null;\n}" if int(pv) < 238 else
-            "final bad = w2 != null\n? w2 > 0\n: run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;\nif (s.minutes > 0 &&\n(s.minutesLow > EnergySplitModel.boardLowShare * s.minutes || bad)) {\nreturn 'board_minutes';\n}\nreturn null;\n}")) in _dh_es)),
+            ("final bad = w2 != null\n? w2 > 0\n: run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;\nif (s.minutes > 0 &&\n(s.minutesLow > EnergySplitModel.boardLowShare * s.minutes || bad)) {\nreturn 'board_minutes';\n}\nreturn null;\n}" if int(pv) < 241 else
+             "if (s.minutes > 0 &&\n(s.minutesLow > EnergySplitModel.boardLowShare * s.minutes || bad)) {\nreturn 'board_minutes';\n}\nreturn null;\n}\nif (s.packKwh - (s.tractionKwh - s.regenKwh) < 0) return 'board_total';"))) in _dh_es)),
         'var motion = s.tractionKwh - s.regenKwh;\nvar climate = s.packKwh - motion;\nif (climate < 0) {\nclimate = 0;\nmotion = s.packKwh;\n}' in _dh1_sp,
-        '(events == null ? null : computeEnergySplitEvents(events, start, end)) ??\ncomputeEnergySplitAuto(points, start, end);' in _dh_es,
+        ('(events == null ? null : computeEnergySplitEvents(events, start, end)) ??\ncomputeEnergySplitAuto(points, start, end);' if int(pv) < 241 else 'events != null\n? computeEnergySplitEvents(events, start, end)\n: computeEnergySplitAuto(points, start, end);') in _dh_es,
         'final r = computeTripEnergySplit(ev, pts, t.startedAt, end);' in _dh_es and _dh_es.count('computeTripEnergySplit(') == 3,
         ("'${_eventsLog(r)}'" in _dh_es and "'${r.rejected == null ? '' : 'rejected=${r.rejected} '}';" in _dh_es) if int(pv) < 234 else
         ("'${_eventsLog(r)}'\n'${r.rejected == null ? '' : 'rejected=${r.rejected} '}'\n'model=${r.model}');" in _dh_es),
@@ -14354,7 +14358,8 @@ if int(pv) >= 234:
         'if (pb < 0) _regenBat -= pb * h;' in _di_es and 'batteryRegenKwh: _regenBat,' in _di_es and "if (batteryRegenKwh != null) 'regenBat': _r(batteryRegenKwh!)," in _di_es,
         'if (pb < 0:' not in _di_mir and "            if pb < 0:\n                self.regen_bat += -pb * h" in _di_mir,
         'eventSumsCoverTrip(ev, start, asOf?.at ?? DateTime.now())\n? ev.batteryRegenKwh\n: null;' in _di_hts and 'regenKwh: evRegen ?? (_halRegenEnergyKwh > 0 ? _halRegenEnergyKwh : null),' in _di_hts,
-        'if (!eventSumsCoverTrip(s, start, end)) return null;' in _di_es,
+        # v0.2.42+241: правило покрытия осталось только у рекуперации (DP1).
+        ('if (!eventSumsCoverTrip(s, start, end)) return null;' in _di_es) if int(pv) < 241 else ('eventSumsCoverTrip(s,' not in _di_es and 'eventSumsCoverTrip(ev, start,' in _di_hts),
         "'${_firehoseLog(e)}'" in _di_es and "'fh_dis=${delta('gb_cycle_discharge_kwh')} '" in _di_es and "if (!down && d < 0) return 'reset';" in _di_es,
     ]
     if all(_di3): ok('DI3 firehose control fields checked against HAL (10 s divergence -> untrusted until the next trip), journal keeps confirmed fields once a minute and drops candidates, counters per trip into evE and the EnergySplit line; trip regen is battery-side by events under the same coverage rule as the split')
@@ -14504,7 +14509,7 @@ if int(pv) >= 235:
         'static const double boardNegKw = -0.5;\nstatic const double boardRunKw = -0.3;\nstatic const int boardRunMinutes = 2;' in _dj_es,
         _dj_es.count('_runLen = _runLastIdx == _mIdx - 1 ? _runLen + 1 : 1;') == 1 and 'final run = _runLastIdx == _mIdx - 1 ? _runLen + 1 : 1;' in _dj_es and _dj_es.count('if (kw < EnergySplitModel.boardRunKw) {') == 2,
         "'neg3': minutesBelowRun,\nif (negRunMax != null) 'run': negRunMax," in _dj_es and "negRunMax: mn is Map && mn['run'] is num ? i(mn['run']) : null," in _dj_es and "? i(mn['run'] is num ? mn['neg3'] : mn['neg'])" in _dj_es,
-        ('(run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 ||\nrun >= EnergySplitModel.boardRunMinutes))) {' if int(pv) < 238 else ': run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;') in _dj_es,
+        ('(run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 ||\nrun >= EnergySplitModel.boardRunMinutes))) {' if int(pv) < 238 else ': run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;' if int(pv) < 241 else 'final bad = run == null\n? s.minutesBelowRun > 0\n: s.minutesNegative > 0 || run >= EnergySplitModel.boardRunMinutes;') in _dj_es,
         "'below_run=${e.minutesBelowRun} run=${e.negRunMax ?? '-'} '" in _dj_es,
         "bad_neg = s['m_neg3'] > 0 if run is None else (s['m_neg'] > 0 or run >= RUN_MINUTES)" in _dj_mir and "self.run_len = self.run_len + 1 if self.run_last_idx == self.m_idx - 1 else 1" in _dj_mir,
         "test('board minutes +235: runs below -0.3 kW counted on neighbouring minutes'," in _dj_test and "expect(energySplitCheck(old), 'board_minutes');" in _dj_test and 'expect(together.negRunMax, 2);' in _dj_test,
@@ -14836,11 +14841,11 @@ if int(pv) >= 238:
         'static const double boardWindowKw = -0.3;' in _dm_es,
         'prevIdx == idx - 1 ? (prevE + e) / ((prevCov + cov) / 3600000.0) : null;' in _dm_es and _dm_es.count('if (w < EnergySplitModel.boardWindowKw)') == 2,
         '_wPrevIdx = _mIdx;\n_wPrevE = _mE;\n_wPrevCov = _mCov;' in _dm_es,
-        "final bad = w2 != null\n? w2 > 0\n: run == null" in _dm_es,
+        ("final bad = w2 != null\n? w2 > 0\n: run == null" if int(pv) < 241 else "if (w2 > 0) return 'board_window';") in _dm_es,
         "if (windowsBelowRun != null) 'w2': windowsBelowRun," in _dm_es and "windowsBelowRun: mn is Map && mn['w2'] is num ? i(mn['w2']) : null," in _dm_es and "if (noiseMinutes.isNotEmpty) 'noise': noiseMinutes," in _dm_es,
         "if (perMinute.isNotEmpty)\n'pm': [" in _dm_es and "if (mn is Map && mn['pm'] is List)" in _dm_es and _dm_es.count('if (_perMinute.length < perMinuteCap) {') == 1 and 'if (perMinute.length < perMinuteCap) {' in _dm_es,
         'windowsBelowRun: w2,\nwindowMinKw: w2Min,' in _dm_es and "'w2=${e.windowsBelowRun ?? '-'} '" in _dm_es,
-        _dm_mir233 is not None and _dm_mir233.returncode == 0 and '+238: corpus has no window below -0.3 and one value per minute' in _dm_mir233.stdout and "bad_neg = w2 > 0" in (root / 'tools/mirror_plus233_events.py').read_text(),
+        _dm_mir233 is not None and _dm_mir233.returncode == 0 and '+238: corpus has no window below -0.3 and one value per minute' in _dm_mir233.stdout and ("bad_neg = w2 > 0" if int(pv) < 241 else "if w2 > 0:\n        return 'board_window'") in (root / 'tools/mirror_plus233_events.py').read_text(),
         "test('+238: two-minute windows decide, a noise minute does not reject', () {" in _dm_t2 and 'expect(energySplitCheck(noisy), isNull);' in _dm_t2 and "expect(energySplitCheck(mid), 'board_minutes');" in _dm_t2,
     ]
     if all(_dm2): ok('DM2 two-minute rule: a window is two neighbouring counted minutes by their joint energy and coverage, windows decide when present and a noise minute no longer rejects, sums before +238 keep the run rule, windows, noise and per-minute values ride in extra; mirror and Dart test hold the 521-like case')
@@ -14926,8 +14931,8 @@ if int(pv) >= 239:
     # доля низких минут; CI упал. Зеркало прогоняет случай целиком.
     _dn2 = [
         'final noisy = minutes(\n[1.0, 1.0, 1.0, 1.0, 1.0, -1.29, 1.0, 1.0, 1.0, 1.0, 1.0]);\nexpect(noisy.minutes, 11);\nexpect(noisy.minutesLow, 1);' in _dj_f(_strip_comments_safe(_dn_t2)) and 'expect(noisy.noiseMinutes, [5]);' in _dn_t2 and 'expect(energySplitCheck(noisy), isNull);' in _dn_t2,
-        "ok('+238: that trip passes the check (11 minutes, one low)', s2['minutes'] == 11 and check(s2) is None)" in _dn_mir and "s2['w2'] == 0 and s2['m_low'] == 1 and check(s2) == 'board_minutes')" in _dn_mir,
-        _dn_m is not None and '+239: 4 minutes with one at -1.29 kW: the low share rejects, not the windows' in _dn_m.stdout and 'mirror +233: PASS' in _dn_m.stdout,
+        "ok('+238: that trip passes the check (11 minutes, one low)', s2['minutes'] == 11 and check(s2) is None)" in _dn_mir and ("s2['w2'] == 0 and s2['m_low'] == 1 and check(s2) == 'board_minutes')" if int(pv) < 241 else "s2['w2'] == 0 and s2['m_low'] == 1 and s2['m_neg0'] == 1 and check(s2) is None)") in _dn_mir,
+        _dn_m is not None and ('+239: 4 minutes with one at -1.29 kW: the low share rejects, not the windows' if int(pv) < 241 else '+241: 4 minutes with one at -1.29 kW: windows above -0.3, one minute below 0, passes') in _dn_m.stdout and 'mirror +233: PASS' in _dn_m.stdout,
     ]
     if all(_dn2): ok('DN2 window test on 11 minutes: the low-minute share no longer decides it, the mirror runs the case from minutes to the verdict and shows the 4-minute trap')
     else: fail(f'DN2 window test drifted: {_dn2}')
@@ -14959,7 +14964,8 @@ if int(pv) >= 240:
     _do1 = [
         "'gb_remaining_energy_kwh': Duration(seconds: 90)," in _do_ht and "'gb_remaining_energy_kwh': (0, StoredEnergyTracker.maxKwh)," in _do_ht,
         "double? get halRemainingKwh => _fhFresh('gb_remaining_energy_kwh');" in _do_ht,
-        'final remainingKwh = halRemainingKwh ?? _halPackCapacityKwh * soc / 100.0;' in _do_ht,
+        # v0.2.42+241: запасной путь решает _rangeRemainingKwh (DP5).
+        ('final remainingKwh = halRemainingKwh ?? _halPackCapacityKwh * soc / 100.0;' in _do_ht) if int(pv) < 241 else ('final remainingKwh = _rangeRemainingKwh;\nif (remainingKwh == null) return null;' in _do_ht and 'return _halPackCapacityKwh * soc / 100.0;' in _do_ht),
         'final r0 = _halTripStartRemKwh;\nif (r0 != null) {\nfinal r = halRemainingKwh;\nif (r == null || r >= r0) return _halEnergyEma;\nraw = r0 - r;\n} else {' in _do1_e and 'raw = (start - now) * _halPackCapacityKwh / 100.0;' in _do1_e,
         '_heldValue(\'soc_precise\', _socPreciseHold) != null;\nif (!_halTripRemOff) _halTripStartRemKwh = halRemainingKwh;' in _do_ht,
         '_halTripStartRemKwh == null &&\n!_halTripRemOff) {' in _do_ht and 'DateTime.now().difference(started) <= _kStartSocUpgradeWindow) {\n_halTripStartRemKwh = r;\n_halEnergyEma = null;' in _do_ht,
@@ -15032,6 +15038,99 @@ if int(pv) >= 240:
     else: fail(f'DO5 cell pair drifted: {_do5}')
 else:
     ok(f"Part DO skipped (build +{pv}, remaining energy and climate 22 DID land in +240)")
+
+# ─────────────── Part DP — +241: проверки Друга 3, вариант А, живая строка, облако после восстановления, прочерки ───────────────
+if int(pv) >= 241:
+    _dp_rd = lambda pth: re.sub(r'\n\s*\n', '\n', re.sub(r'\n[ \t]+', '\n', _strip_comments_safe((root / pth).read_text())))
+    _dp_es = _dp_rd('lib/services/energy_split_service.dart')
+    _dp_ht = _dp_rd('lib/services/hal_telemetry_service.dart')
+    _dp_cs = _dp_rd('lib/services/cloud_sync_service.dart')
+    _dp_db = _dp_rd('lib/data/database.dart')
+    _dp_mn = _dp_rd('lib/main.dart')
+    _dp_dw = _dp_rd('lib/screens/wide/dashboard_wide.dart')
+    _dp_dv = _dp_rd('lib/screens/wide/driver_view_wide.dart')
+    _dp_dt = _dp_rd('lib/screens/driver_view_tall.dart')
+    _dp_da = _dp_rd('lib/screens/dashboard.dart')
+    _dp_st = _dp_rd('lib/screens/settings.dart')
+    _dp_l10n = (root / 'lib/l10n/strings.dart').read_text()
+    _dp_chg = (root / 'lib/services/charge_state.dart').read_text()
+    _dp_mir = (root / 'tools/mirror_plus233_events.py').read_text()
+    _dp_test = (root / 'test/event_energy_test.dart').read_text()
+
+    # DP1: ПРОВЕРКИ ДРУГА 3 (29.11) И ВАРИАНТ А. Суммы с окнами: итог
+    # бортовой сети < 0, окно ниже −0.3, минут ниже нуля ≥ 3 и > 10 %; суммы
+    # до +238 — прежнее правило. Покрытие не прячет раскладку: порог — 3
+    # минуты сумм и поездки; оценка по hal_samples — только без сумм.
+    _dp1_ck = _dk_fn(_dp_es, 'String? energySplitCheck(EventEnergySums s) {')
+    _dp1_sp = _dk_fn(_dp_es, 'EnergySplitResult computeEnergySplitEvents(\nEventEnergySums s, DateTime start, DateTime end) {')
+    _dp1 = [
+        'static const int boardNegMinutes = 3;' in _dp_es and 'static const double boardNegShare = 0.10;' in _dp_es,
+        "if (s.packKwh - (s.tractionKwh - s.regenKwh) < 0) return 'board_total';\nif (w2 > 0) return 'board_window';\nfinal neg0 = s.minutesBelowZero ?? 0;\nif (neg0 >= EnergySplitModel.boardNegMinutes &&\nneg0 > EnergySplitModel.boardNegShare * s.minutes) {\nreturn 'board_negative_minutes';\n}\nreturn null;" in _dp1_ck,
+        _dp1_ck.find('final w2 = s.windowsBelowRun;\nif (w2 == null) {') > -1 and _dp1_ck.find('boardLowShare') < _dp1_ck.find("return 'board_total'") and _dp1_ck.count('boardLowShare') == 1,
+        'if (kw < 0) _mNeg0++;' in _dp_es and 'if (kw < 0) neg0++;' in _dp_es and 'minutesBelowZero: neg0,' in _dp_es,
+        "if (minutesBelowZero != null) 'neg0': minutesBelowZero," in _dp_es and "? _belowZeroFromPm(mn['pm'])\n: null," in _dp_es and "mn is Map && mn['w2'] is num" in _dp_es,
+        'if (dur < EnergySplitModel.minTripSeconds ||\ns.coveredSeconds < EnergySplitModel.minTripSeconds ||\ns.packKwh <= 0) {\nreturn partless();\n}' in _dp1_sp and 'eventSumsCoverTrip' not in _dp1_sp and 'return null' not in _dp1_sp,
+        'events != null\n? computeEnergySplitEvents(events, start, end)\n: computeEnergySplitAuto(points, start, end);' in _dp_es and 'final byEvents = ev != null;' in _dp_es,
+        'eventSumsCoverTrip(ev, start, asOf?.at ?? DateTime.now())' in _dp_ht,
+        'NEG_MINUTES, NEG_SHARE = 3, 0.10' in _dp_mir and "if s['pack'] - (s['trac'] - s['regen']) < 0:\n        return 'board_total'" in _dp_mir and "if dur < MIN_TRIP_S or s['cov_s'] < MIN_TRIP_S or s['pack'] <= 0:" in _dp_mir and 'def run_export(path):' in _dp_mir,
+        "test('+241: Friend 3 rules on sums with windows; variant A coverage'" in _dp_test and "'board_negative_minutes');" in _dp_test and "expect(part.coverage, closeTo(1000 / 1300, 1e-9));" in _dp_test,
+    ]
+    if all(_dp1): ok('DP1 Friend 3 rules of 29.11 on sums with windows (board total below 0, window below -0.3 kW, at least 3 negative minutes over 10 %), old rule kept for sums before +238, minutes below 0 counted and taken from pm for +238..+240, split by the covered part from 3 minutes of sums, sample estimate only without sums, trip regen keeps the 0.8 rule')
+    else: fail(f'DP1 split rules drifted: {_dp1}')
+
+    # DP2: ЖИВАЯ СТРОКА. Суммы из живого счёта HAL (колбэк, AA2), те же
+    # проверки; «считается…» — только первые 3 минуты; иначе строки нет;
+    # строка в app_log на смену состояния.
+    _dp2_tick = _dk_fn(_dp_es, 'Future<void> _liveTick() async {')
+    _dp2 = [
+        'ctx.read<EnergySplitService>().liveSums = hal.liveEventSums;' in _dp_mn and 'EventEnergySums? liveEventSums(int tripId) =>\n_halTripDbId == tripId ? _eventEnergy?.snapshot() : null;' in _dp_ht,
+        'final ev = liveSums?.call(t.id) ?? EventEnergySums.fromExtra(t.extra);' in _dp2_tick,
+        "} else if (now.difference(t.startedAt).inSeconds <\nEnergySplitModel.minTripSeconds) {\n_setLive(t.id, LiveEnergySplit(t.id, null, model: r.model),\n'calculating', r);\n} else {\n_setLive(t.id, null, 'hidden reason=${_liveHideReason(r)}', r);\n}" in _dp2_tick,
+        _dp2_tick.count('live.value =') == 1 and 'live.value = v;' in _dp_es and "debugPrint('EnergySplit: live trip $tripId $state'" in _dp_es and 'if (key == _liveState) return;' in _dp_es,
+        "import '../services/hal_telemetry_service.dart'" not in (root / 'lib/services/energy_split_service.dart').read_text() and 'HalTelemetryService' not in _dp_es,
+    ]
+    if all(_dp2): ok('DP2 live split row: sums from the live HAL count (callback, AA2), the same checks as after close, calculating only in the first 3 minutes, otherwise no row, one app_log line per state change')
+    else: fail(f'DP2 live split row drifted: {_dp2}')
+
+    # DP3: ОБЛАКО ПОСЛЕ ВОССТАНОВЛЕНИЯ. Счётчик номеров поездок — не ниже
+    # максимума client_trip_id машины; снимок без поездки перепривязывается
+    # в обоих проходах; номер другого устройства — только по времени снимка.
+    _dp3_rs = _dk_fn(_dp_cs, 'Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,\n[Map<int, int>? pageMap]) async {')
+    _dp3 = [
+        "\"UPDATE sqlite_sequence SET seq = ? WHERE name = 'trips' AND seq < ?\",\n[floor, floor]);" in _dp_db and "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'trips')\"," in _dp_db,
+        'if (clientTripId is int && clientTripId > maxCtid) {\nmaxCtid = clientTripId;\n}' in _dp_cs and 'if (snapCtid is int && snapCtid > maxCtid) maxCtid = snapCtid;' in _dp_cs and _dp_cs.count('await _raiseTripIdFloor(maxCtid);') == 2,
+        'if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {\nsRelinked++;\n}' in _dp_cs and 'return await _relinkPulledSnapshot(existing, data)\n? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp_cs and 'if (existing.tripId != null) return false;' in _dp_cs and 'if (a == _SnapApply.relinked) sRel++;' in _dp_cs,
+        "final exact = _pullTripMap['$dev:$ctid'];\nif (exact != null) return exact;" in _dp3_rs and 'if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||\nt.isAfter(end.add(_kSnapTripSlack))) {' in _dp3_rs and 'static const Duration _kSnapTripSlack = Duration(minutes: 2);' in _dp_cs,
+        'final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);' in _dp_cs and 'tripIdMap[rawTripId]' not in _dp_cs and 'tripId: await _resolveSnapshotTripId(data)));' in _dp_cs,
+    ]
+    if all(_dp3): ok('DP3 cloud after restore: the trip id counter is raised to the max client_trip_id of the vehicle (trips and snapshots, cancel too), a local snapshot without a trip is relinked in restore and in the incremental pull, a trip number of another device is taken only when the snapshot time falls in the trip')
+    else: fail(f'DP3 cloud after restore drifted: {_dp3}')
+
+    # DP4: ЭКРАНЫ. «Автомобиль»: живой HAL без пары — прочерки в своей
+    # разметке, «загрузка» — только без данных; «Облако» — предупреждение о
+    # неотправленных поездках и снимках.
+    _dp4 = [
+        'live: halCumulative,' in _dp_dw and 'final hasPair = minV != null && maxV != null;\nif (!hasPair && !live) {' in _dp_dw,
+        "valueMv: hasPair ? minV!.toInt() : null," in _dp_dw and "valueMv: hasPair ? maxV!.toInt() : null," in _dp_dw and "Text(spread == null ? '—' : '$spread'," in _dp_dw and "Text(valueMv == null ? '—' : '$valueMv'," in _dp_dw,
+        "if (cs.stats.pendingTrips + cs.stats.pendingSnapshots > 0) ...[" in _dp_st and ".of('cloud.unsent_warning')" in _dp_st and _dp_l10n.count("'cloud.unsent_warning':") == 2,
+    ]
+    if all(_dp4): ok('DP4 screens: Vehicle keeps its pack-extremes layout with dashes while HAL is live without a pair (loading card only without data), Cloud warns about trips and snapshots not yet sent')
+    else: fail(f'DP4 screens drifted: {_dp4}')
+
+    # DP5: ЗАПАС ХОДА ЖДЁТ ПЕРВЫЙ КАДР ОСТАТКА. Решение — в одном месте
+    # (_rangeRemainingKwh): живой поток без свежего остатка — null не дольше
+    # 75 с, недостоверный firehose — сразу SOC; экраны — прочерк.
+    _dp5_g = _dk_fn(_dp_ht, 'double? get _rangeRemainingKwh {')
+    _dp5 = [
+        'static const int _kRemainingWaitMs = 75000;' in _dp_ht and 'if (r != null) {\n_remWaitFromMs = null;\nreturn r;\n}' in _dp5_g and 'if (_running && _firehoseCheck.state != FirehoseCheck.mismatch) {' in _dp5_g and 'if (now - from < _kRemainingWaitMs) return null;' in _dp5_g,
+        '_running = true;\n_remWaitFromMs = null;' in _dp_ht,
+        all('final rangeWait = hal.useHalForRange && rangeKm == null;' in s and 'if (rangeKm != null || rangeWait)' in s for s in (_dp_dv, _dp_dt)) and 'rangeWait: hal.useHalForRange && rangeKm == null)),' in _dp_dw and _dp_da.count('rangeWait: hal.useHalForRange && rangeKm == null') == 2 and _dp_da.count('if (rangeKm != null || rangeWait)') == 2,
+        'кадр около 1 Гц. Пока голова спит' not in _dp_chg and 'кадр раз в 30 с' in _dp_chg,
+    ]
+    if all(_dp5): ok('DP5 range waits for the first remaining-energy frame: one decision in _rangeRemainingKwh (live stream without a fresh frame - null up to 75 s, untrusted firehose - SOC at once, reset at stream start), four screens show a dash, 0x2EE comment says every 30 s')
+    else: fail(f'DP5 range wait drifted: {_dp5}')
+else:
+    ok(f"Part DP skipped (build +{pv}, Friend 3 rules of 29.11 and cloud after restore land in +241)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -80,7 +80,7 @@ void main() {
     final r = computeEnergySplitEvents(
         s,
         DateTime.fromMillisecondsSinceEpoch(_refStartMs),
-        DateTime.fromMillisecondsSinceEpoch(_refEndMs))!;
+        DateTime.fromMillisecondsSinceEpoch(_refEndMs));
     expect(r.model, EnergySplitModel.versionV2);
     expect(r.rejected, isNull);
     expect(r.motionKwh, closeTo(2.72, 0.01));
@@ -155,34 +155,37 @@ void main() {
         );
     final a = DateTime.fromMillisecondsSinceEpoch(0);
     final b = DateTime.fromMillisecondsSinceEpoch(1000000);
-    expect(computeEnergySplitEvents(sums(), a, b)!.motionKwh,
+    expect(computeEnergySplitEvents(sums(), a, b).motionKwh,
         closeTo(2.0, 1e-12));
-    final r1 = computeEnergySplitEvents(sums(regen: 1.4), a, b)!;
+    final r1 = computeEnergySplitEvents(sums(regen: 1.4), a, b);
     expect(r1.rejected, 'regen_above_shaft');
     expect(r1.hasSplit, isFalse);
     expect(r1.packKwh, 3.0);
-    expect(computeEnergySplitEvents(sums(low: 2), a, b)!.rejected,
+    expect(computeEnergySplitEvents(sums(low: 2), a, b).rejected,
         'board_minutes');
     expect(
-        computeEnergySplitEvents(sums(neg: 1, neg3: 1, run: 1), a, b)!
+        computeEnergySplitEvents(sums(neg: 1, neg3: 1, run: 1), a, b)
             .rejected,
         'board_minutes');
     // v0.2.36+235: одна минута между −0.5 и −0.3 кВт проходит, две подряд
     // ниже −0.3 — нет, две порознь — проходят.
-    expect(computeEnergySplitEvents(sums(neg3: 1, run: 1), a, b)!.rejected,
+    expect(computeEnergySplitEvents(sums(neg3: 1, run: 1), a, b).rejected,
         isNull);
-    expect(computeEnergySplitEvents(sums(neg3: 2, run: 2), a, b)!.rejected,
+    expect(computeEnergySplitEvents(sums(neg3: 2, run: 2), a, b).rejected,
         'board_minutes');
-    expect(computeEnergySplitEvents(sums(neg3: 2, run: 1), a, b)!.rejected,
+    expect(computeEnergySplitEvents(sums(neg3: 2, run: 1), a, b).rejected,
         isNull);
     // Суммы до +235 (серии не считались): прежнее правило.
-    expect(computeEnergySplitEvents(sums(neg3: 1, run: null), a, b)!.rejected,
+    expect(computeEnergySplitEvents(sums(neg3: 1, run: null), a, b).rejected,
         'board_minutes');
-    // Покрытие ниже 0.8 поездки — суммы не берутся (оценка по hal_samples).
-    expect(
-        computeEnergySplitEvents(
-            sums(), a, DateTime.fromMillisecondsSinceEpoch(1300000)),
-        isNull);
+    // v0.2.42+241 (вариант А): покрытие 0.77 — части по покрытой части,
+    // их сумма равна паку сумм, покрытие пишется как есть.
+    final part = computeEnergySplitEvents(
+        sums(), a, DateTime.fromMillisecondsSinceEpoch(1300000));
+    expect(part.hasSplit, isTrue);
+    expect(part.coverage, closeTo(1000 / 1300, 1e-9));
+    expect(part.motionKwh! + part.climateKwh! + part.otherKwh!,
+        closeTo(3.0, 1e-12));
     expect(EnergySplitModel.twoParts(EnergySplitModel.versionV2s), isTrue);
     expect(EnergySplitModel.twoParts(EnergySplitModel.version), isFalse);
   });
@@ -256,7 +259,8 @@ void main() {
     final pair = minutes([1.0, -0.2, -0.5, 1.0]);
     expect(pair.windowsBelowRun, 1);
     expect(pair.windowMinKw, closeTo(-0.35, 1e-9));
-    expect(energySplitCheck(pair), 'board_minutes');
+    // v0.2.42+241: у окна своя причина.
+    expect(energySplitCheck(pair), 'board_window');
     final apart = minutes([1.0, -0.4, 1.0, -0.4]);
     expect(apart.windowsBelowRun, 0);
     expect(apart.perMinute.length, 4);
@@ -276,6 +280,62 @@ void main() {
         '"min":{"n":10,"low":0,"neg":1,"neg3":1,"run":1}}}')!;
     expect(mid.windowsBelowRun, isNull);
     expect(energySplitCheck(mid), 'board_minutes');
+  });
+
+  test('+241: Friend 3 rules on sums with windows; variant A coverage', () {
+    // Бортовая сеть минуты задаётся током батареи при 400 В, инвертор 0.
+    EventEnergySums minutes(List<double> kws) {
+      final acc = EventEnergyAccumulator(0);
+      var t = 0;
+      for (final kw in kws) {
+        for (var k = 0; k < 60000; k += 1000) {
+          acc.add('pack_voltage', 400, t + k);
+          acc.add('inverter_current', 0, t + k);
+          acc.add('pack_current', kw * 1000 / 400, t + k);
+        }
+        t += 60000;
+      }
+      acc.add('pack_current', 0, t);
+      return acc.snapshot();
+    }
+
+    // Три минуты ниже нуля из семи — больше 10 %: брак.
+    final three = minutes([1.0, -0.1, 1.0, -0.1, 1.0, -0.1, 1.0]);
+    expect(three.minutesBelowZero, 3);
+    expect(three.windowsBelowRun, 0);
+    expect(energySplitCheck(three), 'board_negative_minutes');
+    // Две минуты ниже нуля — проходят; доля минут ниже 0.2 кВт больше не
+    // решает (раньше 2 из 7 браковали).
+    final two = minutes([1.0, -0.1, 1.0, -0.1, 1.0, 1.0, 1.0]);
+    expect(two.minutesLow, 2);
+    expect(energySplitCheck(two), isNull);
+    // Итог бортовой сети за поездку меньше нуля — брак.
+    final neg = minutes([-0.2, -0.2, -0.2]);
+    expect(energySplitCheck(neg), 'board_total');
+    // Счётчик переживает extra; у сумм +238…+240 (нет `neg0`) — по `pm`.
+    expect(EventEnergySums.fromExtra(three.toExtraPatch())!.minutesBelowZero,
+        3);
+    final mid = EventEnergySums.fromExtra(
+        '{"v":1,"evE":{"f":1,"pack":1,"trac":1,"regen":0,"shTrac":1,'
+        '"shRegen":0,"covS":600,"neg":0,"gaps":0,"n":{},'
+        '"min":{"n":4,"low":1,"neg":0,"neg3":0,"run":0,"w2":0,'
+        '"pm":[[0,1.0,60],[1,-0.2,60],[2,-0.1,60],[3,0.5,60]]}}}')!;
+    expect(mid.minutesBelowZero, 2);
+    // Суммы до +238: счётчика нет.
+    expect(
+        EventEnergySums.fromExtra(
+                '{"v":1,"evE":{"f":1,"pack":1,"trac":1,"regen":0,"shTrac":1,'
+                '"shRegen":0,"covS":600,"neg":0,"gaps":0,"n":{},'
+                '"min":{"n":10,"low":0,"neg":0,"neg3":0,"run":0}}}')!
+            .minutesBelowZero,
+        isNull);
+    // Меньше 3 минут покрытых сумм — частей нет, оценки по hal_samples нет.
+    final short = minutes([1.0, 1.0]);
+    final r = computeTripEnergySplit(short, const [],
+        DateTime.fromMillisecondsSinceEpoch(0),
+        DateTime.fromMillisecondsSinceEpoch(600000));
+    expect(r.hasSplit, isFalse);
+    expect(r.model, EnergySplitModel.versionV2);
   });
 
   test('+238: raw event ring keeps 90 s of currents and voltage', () {
@@ -421,7 +481,7 @@ void main() {
     final expB = EnergySplitModel.board12Kw(30) * 600 / 3600.0;
     expect(s.board12Kwh, closeTo(expB, 1e-6));
     expect(s.board12CoveredSeconds, closeTo(600, 1e-6));
-    final r = computeEnergySplitEvents(s, t0, t600)!;
+    final r = computeEnergySplitEvents(s, t0, t600);
     expect(r.otherKwh, closeTo(expB, 1e-6));
     expect(r.climateKwh, closeTo(0.8 * 600 / 3600.0 - expB, 1e-6));
     expect(r.motionKwh! + r.climateKwh! + r.otherKwh!,
@@ -433,7 +493,7 @@ void main() {
       '"other"', () {
     final s = board12Sums(100000);
     expect(s.board12CoveredSeconds, closeTo(110, 1e-6));
-    final r = computeEnergySplitEvents(s, t0, t600)!;
+    final r = computeEnergySplitEvents(s, t0, t600);
     expect(r.otherKwh, 0);
     expect(r.climateKwh, closeTo(0.8 * 600 / 3600.0, 1e-6));
   });

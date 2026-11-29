@@ -215,6 +215,9 @@ class _GearSocCardTall extends StatelessWidget {
     // v0.1.32+131: user-selected SOC source (display / precise).
     final displaySoc = resolveUiSocPct(hal, svc) ?? socInt;
     final rangeKm = hal.useHalForRange ? hal.halRangeKm : svc.rangeEstimateKm;
+    // v0.2.42+241: запас ждёт первый кадр остатка — прочерк (решение — в
+    // HalTelemetryService.halRangeKm).
+    final rangeWait = hal.useHalForRange && rangeKm == null;
 
     final pct = displaySoc ?? 0;
     final color = pct < 20
@@ -301,12 +304,12 @@ class _GearSocCardTall extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            if (rangeKm != null)
+            if (rangeKm != null || rangeWait)
               Row(
                 children: [
                   const Icon(Icons.route, size: 15, color: Colors.grey),
                   const SizedBox(width: 6),
-                  Text('~ ${rangeKm.toInt()} km',
+                  Text(rangeKm == null ? '~ — km' : '~ ${rangeKm.toInt()} km',
                       style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w400,

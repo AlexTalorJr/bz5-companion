@@ -35,6 +35,8 @@ pack 3.60, inverter net 2.72, inverter regen 1.75, shaft 3.96 / 1.93, coverage 2
 
 Usage:
   python3 tools/mirror_plus233_events.py      self-tests + corpus reference (CI-safe)
+  python3 tools/mirror_plus233_events.py --export samples.sqlite
+                                              +241: verdicts on the trips of an export
 """
 import gzip, math, pathlib, sys
 
@@ -48,6 +50,7 @@ LOW_KW, LOW_SHARE, NEG_KW = 0.2, 0.10, -0.5
 RUN_KW, RUN_MINUTES = -0.3, 2  # +235 (Friend 3, 13.11)
 WINDOW_KW = -0.3  # +238 (Friend 3, 25.11): two-minute sliding window
 PER_MINUTE_CAP, NOISE_CAP = 720, 60
+NEG_MINUTES, NEG_SHARE = 3, 0.10  # +241 (Friend 3, 29.11): minutes below 0 kW
 FIXTURE = pathlib.Path(__file__).resolve().parent / 'data' / 'recon_corpus_20261109_energy6.csv.gz'
 REF_START_MS, REF_END_MS = 1794237000000, 1794240000000  # 09.11.2026 18:10-19:00 +03:00
 
@@ -66,6 +69,7 @@ class Acc:
         self.m_e = 0.0
         self.m_cov = 0
         self.minutes = self.m_low = self.m_neg = 0
+        self.m_neg0 = 0  # +241: minutes below 0 kW
         self.m_min = None
         self.m_neg3 = self.run_len = self.run_max = 0  # +235
         self.run_last_idx = -2
@@ -108,6 +112,8 @@ class Acc:
             self.m_low += 1
         if kw < NEG_KW:
             self.m_neg += 1
+        if kw < 0:
+            self.m_neg0 += 1
         self.m_min = kw if self.m_min is None else min(self.m_min, kw)
         if kw < RUN_KW:
             self.m_neg3 += 1
@@ -179,6 +185,7 @@ class Acc:
     def sums(self):
         minutes, low, neg, mn = self.minutes, self.m_low, self.m_neg, self.m_min
         neg3, run_max = self.m_neg3, self.run_max
+        neg0 = self.m_neg0
         w2, w2_min, noise, pm = self.w2, self.w2_min, list(self.noise), list(self.pm)
         if self.m_idx >= 0:
             kw = self._close_minute(self.m_e, self.m_cov)
@@ -186,6 +193,7 @@ class Acc:
                 minutes += 1
                 low += kw < LOW_KW
                 neg += kw < NEG_KW
+                neg0 += kw < 0
                 mn = kw if mn is None else min(mn, kw)
                 if kw < RUN_KW:
                     neg3 += 1
@@ -202,35 +210,45 @@ class Acc:
         return dict(pack=self.pack, trac=self.trac, regen=self.regen, sh_trac=self.sh_trac,
                     sh_regen=self.sh_regen, regen_bat=self.regen_bat, cov_s=self.cov_ms / 1000.0, neg=self.neg,
                     gaps=self.gaps, counts=list(self.counts), minutes=minutes, m_low=low,
-                    m_neg=neg, m_min=mn, m_neg3=neg3, run_max=run_max,
+                    m_neg=neg, m_min=mn, m_neg3=neg3, run_max=run_max, m_neg0=neg0,
                     w2=w2, w2_min=w2_min, noise=noise, pm=pm,
                     b12=self.b12 if self.b12_seen else None, b12_s=self.b12_cov_ms / 1000.0)
 
 
 def check(s):
-    """None when the checks pass, else the reason (same words as the Dart side)."""
+    """None when the checks pass, else the reason (same words as the Dart side).
+
+    +241 (Friend 3, 29.11), sums with two-minute windows (+238 and later): board total of the
+    trip below 0 (pack - (traction - inverter regen)), any window below -0.3 kW, at least 3
+    minutes below 0 kW that are also over 10 % of the counted minutes. The 0.2 kW share rule is
+    dropped for them. Sums before +238 (no w2) keep the old rule whole."""
     if s['regen'] > s['sh_regen'] * REGEN_K + REGEN_ABS:
         return 'regen_above_shaft'
-    run = s.get('run_max')  # None: sums written before +235, old rule
-    w2 = s.get('w2')  # None: sums written before +238, rule by run
-    if w2 is not None:
-        bad_neg = w2 > 0
-    else:
+    w2 = s.get('w2')
+    if w2 is None:
+        run = s.get('run_max')  # None: sums written before +235, old rule
         bad_neg = s['m_neg3'] > 0 if run is None else (s['m_neg'] > 0 or run >= RUN_MINUTES)
-    if s['minutes'] > 0 and (s['m_low'] > LOW_SHARE * s['minutes'] or bad_neg):
-        return 'board_minutes'
+        if s['minutes'] > 0 and (s['m_low'] > LOW_SHARE * s['minutes'] or bad_neg):
+            return 'board_minutes'
+        return None
+    if s['pack'] - (s['trac'] - s['regen']) < 0:
+        return 'board_total'
+    if w2 > 0:
+        return 'board_window'
+    neg0 = s.get('m_neg0') or 0
+    if neg0 >= NEG_MINUTES and neg0 > NEG_SHARE * s['minutes']:
+        return 'board_negative_minutes'
     return None
 
 
 def split_events(s, start_ms, end_ms):
-    """Returns dict or None (None: sums do not cover the trip, take v2s)."""
+    """+241 (owner 29.11, variant A): the sums are used at any coverage once they hold at least
+    MIN_TRIP_S covered seconds; the parts belong to the covered part and sum to the pack."""
     dur = (end_ms - start_ms) / 1000.0
     cov = min(1.0, s['cov_s'] / dur) if dur > 0 else 0.0
-    if cov < MIN_COVERAGE:
-        return None
     out = dict(model='v2', pack=s['pack'], coverage=cov, motion=None, climate=None,
                other=None, rejected=None)
-    if dur < MIN_TRIP_S or s['pack'] <= 0:
+    if dur < MIN_TRIP_S or s['cov_s'] < MIN_TRIP_S or s['pack'] <= 0:
         return out
     why = check(s)
     if why is not None:
@@ -243,6 +261,54 @@ def split_events(s, start_ms, end_ms):
     other = board12_share(s, climate)
     out.update(motion=motion, climate=climate - other, other=other)
     return out
+
+
+def sums_from_extra(extra):
+    """Mirror of EventEnergySums.fromExtra for the checks (+241: neg0 from pm for +238..+240)."""
+    import json
+    m = json.loads(extra).get('evE')
+    if not isinstance(m, dict) or m.get('f') != 1:
+        return None
+    mn = m.get('min') or {}
+    w2 = mn.get('w2')
+    if 'neg0' in mn:
+        neg0 = mn['neg0']
+    elif w2 is not None:
+        neg0 = sum(1 for x in mn.get('pm', []) if len(x) == 3 and x[1] < 0)
+    else:
+        neg0 = None
+    run = mn.get('run')
+    return dict(pack=m['pack'], trac=m['trac'], regen=m['regen'], sh_trac=m['shTrac'],
+                sh_regen=m['shRegen'], cov_s=m['covS'], minutes=mn.get('n', 0),
+                m_low=mn.get('low', 0), m_neg=mn.get('neg', 0),
+                m_neg3=mn.get('neg3') if run is not None else mn.get('neg', 0),
+                run_max=run, w2=w2, m_neg0=neg0, m_min=mn.get('minKw'),
+                b12=m.get('b12'), b12_s=m.get('b12s', 0.0), pm=mn.get('pm', []))
+
+
+def run_export(path):
+    """Verdicts on the trips of an export (samples.sqlite): stored split vs +241 rules."""
+    import sqlite3
+    c = sqlite3.connect(path)
+    rows = c.execute("select id, started_at, ended_at, energy_split_model, energy_motion_kwh, "
+                     "extra from trips where extra like '%evE%' and ended_at is not null "
+                     "order by id").fetchall()
+    changed = 0
+    for tid, st, en, model, motion, extra in rows:
+        s = sums_from_extra(extra)
+        if s is None:
+            continue
+        r = split_events(s, st * 1000, en * 1000)
+        old = 'parts' if motion is not None else ('none' if model else 'not computed')
+        new = 'parts' if r['motion'] is not None else 'none'
+        low = [round(x[1], 2) for x in s['pm'] if x[1] < 0.2]
+        flag = '' if old == new else '  <- changes'
+        changed += old != new
+        print(f"  #{tid}: {old} -> {new} ({r['rejected'] or '-'}) cov={r['coverage']:.2f} "
+              f"min={s['minutes']} neg0={s['m_neg0']} w2={s['w2']} "
+              f"board={s['pack'] - (s['trac'] - s['regen']):.3f} min_kw={s['m_min']} "
+              f"below0.2={low}{flag}")
+    print(f'export: {len(rows)} trips with sums, {changed} change verdict under +241')
 
 
 # +237 (recon v0.10.160): 12 V load current at the DC-DC output -> battery side.
@@ -471,21 +537,43 @@ def _selftest():
     # +239: the case runs whole, from minutes to the verdict (the +238 Dart test
     # had 4 minutes, where the low-minute share already rejects; CI caught it).
     s2 = minutes_acc([1.0, -1.29, 1.0, 1.0])
-    ok('+239: 4 minutes with one at -1.29 kW: the low share rejects, not the windows',
-       s2['w2'] == 0 and s2['m_low'] == 1 and check(s2) == 'board_minutes')
+    ok('+241: 4 minutes with one at -1.29 kW: windows above -0.3, one minute below 0, passes (the low share no longer decides)',
+       s2['w2'] == 0 and s2['m_low'] == 1 and s2['m_neg0'] == 1 and check(s2) is None)
     s2 = minutes_acc([1.0] * 5 + [-1.29] + [1.0] * 5)
     ok('+238: one minute -1.29 kW between 1.0 kW minutes: window above -0.3, noise listed',
        s2['w2'] == 0 and s2['noise'] == [5] and s2['m_neg'] == 1 and abs(s2['w2_min'] - (-0.145)) < 1e-9)
     ok('+238: that trip passes the check (11 minutes, one low)', s2['minutes'] == 11 and check(s2) is None)
     s2 = minutes_acc([1.0, -0.2, -0.5, 1.0])
     ok('+238: two neighbours averaging -0.35 kW: one window below -0.3', s2['w2'] == 1 and abs(s2['w2_min'] - (-0.35)) < 1e-9)
-    ok('+238: window below -0.3 rejected', check(dict(base, w2=1)) == 'board_minutes')
+    ok('+238: window below -0.3 rejected', check(dict(base, w2=1)) == 'board_window')
     s2 = minutes_acc([1.0, -0.4, 1.0, -0.4])
     ok('+238: separate minutes do not form a window', s2['w2'] == 0 and len(s2['pm']) == 4 and s2['pm'][1][0] == 1)
     ok('+238: sums before +238 keep the run rule', check(dict(base, m_neg=1, m_neg3=1, run_max=1)) == 'board_minutes')
     r = split_events(dict(base, trac=4.0, regen=0.5, sh_regen=1.0), 0, 1000000)
     ok('climate below 0 -> 0, motion = pack', r['climate'] == 0.0 and r['motion'] == 3.0)
-    ok('low coverage -> sample estimate', split_events(base, 0, 1300000) is None)
+    r = split_events(base, 0, 1300000)
+    ok('+241: coverage 0.77 still splits, parts sum to the pack of the covered part',
+       r['motion'] is not None and abs(r['coverage'] - 1000 / 1300) < 1e-9
+       and abs(r['motion'] + r['climate'] + r['other'] - base['pack']) < 1e-12)
+    ok('+241: under 3 min of covered sums -> no parts, no fallback',
+       split_events(dict(base, cov_s=170.0), 0, 1300000)['motion'] is None)
+    # +241 (Friend 3, 29.11): the new set on sums with windows.
+    new = dict(base, w2=0, m_neg0=0, m_low=5)
+    ok('+241: low share no longer rejects sums with windows', check(new) is None)
+    ok('+241: board total below 0 rejected', check(dict(new, pack=1.9)) == 'board_total')
+    ok('+241: 3 negative minutes of 16 (over 10 %) rejected',
+       check(dict(new, m_neg0=3)) == 'board_negative_minutes')
+    ok('+241: 2 negative minutes pass', check(dict(new, m_neg0=2)) is None)
+    ok('+241: 3 negative minutes of 40 (7.5 %) pass', check(dict(new, m_neg0=3, minutes=40)) is None)
+    ok('+241: 4 negative minutes of 40 (10 %, not over) pass', check(dict(new, m_neg0=4, minutes=40)) is None)
+    s2 = minutes_acc([1.0, -0.1, 1.0, -0.1, 1.0, -0.1, 1.0])
+    ok('+241: accumulator counts minutes below 0', s2['m_neg0'] == 3 and s2['w2'] == 0
+       and check(s2) == 'board_negative_minutes')
+    import json
+    ext = json.dumps({'v': 1, 'evE': {'f': 1, 'pack': 1, 'trac': 1, 'regen': 0, 'shTrac': 1, 'shRegen': 0,
+                      'covS': 600, 'min': {'n': 4, 'low': 1, 'neg': 0, 'neg3': 0, 'run': 0, 'w2': 0,
+                                           'pm': [[0, 1.0, 60], [1, -0.2, 60], [2, -0.1, 60], [3, 0.5, 60]]}}})
+    ok('+241: sums +238..+240 take minutes below 0 from pm', sums_from_extra(ext)['m_neg0'] == 2)
     ok('trip under 3 min: no parts', split_events(dict(base, cov_s=170.0), 0, 170000)['motion'] is None)
 
     # 7. Corpus reference.
@@ -522,6 +610,9 @@ def _selftest():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--export':
+        run_export(sys.argv[2])
+        sys.exit(0)
     _bad = _selftest()
     _bad = _selftest_board12() or _bad
     sys.exit(1 if _bad else 0)

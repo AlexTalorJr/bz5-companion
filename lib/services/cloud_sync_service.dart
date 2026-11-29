@@ -3285,6 +3285,7 @@ class CloudSyncService extends ChangeNotifier {
     var since = _pullCursor > 100 ? _pullCursor - 100 : 0;
     var finalCursor = _pullCursor;
     var tIns = 0, tUpd = 0, sIns = 0, srIns = 0;
+    var sRel = 0; // v0.2.42+241: снимки, привязанные к поездке
     var aIns = 0, arIns = 0; // v0.1.59+158: atlas counters
     var mapDirty = false;
     try {
@@ -3357,7 +3358,9 @@ class CloudSyncService extends ChangeNotifier {
         }
         // -- Pass 2: snapshots --
         for (final data in snapRows) {
-          if (await _applyPulledSnapshot(data)) sIns++;
+          final a = await _applyPulledSnapshot(data);
+          if (a == _SnapApply.inserted) sIns++;
+          if (a == _SnapApply.relinked) sRel++;
         }
         // -- Pass 3: trip_series (v0.1.41+140) --
         for (final data in seriesRows) {
@@ -3402,7 +3405,8 @@ class CloudSyncService extends ChangeNotifier {
         await prefs.setString(_kPullTripMap, jsonEncode(_pullTripMap));
       }
       debugPrint('CloudSync: pull -- trips +$tIns (~$tUpd upd), '
-          'snaps +$sIns, series +$srIns, atlas +$aIns/+$arIns, '
+          'snaps +$sIns (relinked $sRel), series +$srIns, '
+          'atlas +$aIns/+$arIns, '
           'cursor=$_pullCursor');
     } on _EndpointNotDeployedException {
       // Server without S4 or vehicle unknown -- silent, not an error.
@@ -3566,12 +3570,17 @@ class CloudSyncService extends ChangeNotifier {
 
   /// v0.1.37+136 (F3): apply one pulled snapshot row. Server-side
   /// snapshots are insert-only ingest -- uuid hit means skip, never
-  /// update. Returns true when a row was inserted.
-  Future<bool> _applyPulledSnapshot(Map<String, dynamic> data) async {
+  /// update.
+  /// v0.2.42+241: кроме одного — привязки к поездке ([_relinkPulledSnapshot]).
+  Future<_SnapApply> _applyPulledSnapshot(Map<String, dynamic> data) async {
     final uuid = data['client_uuid'];
     if (uuid is String) {
       final existing = await _db.getSnapshotByClientUuid(uuid);
-      if (existing != null) return false;
+      if (existing != null) {
+        return await _relinkPulledSnapshot(existing, data)
+            ? _SnapApply.relinked
+            : _SnapApply.skipped;
+      }
     } else {
       // Legacy dedup by captured_at, as in the restore.
       final capturedAtStr = data['captured_at'];
@@ -3581,11 +3590,72 @@ class CloudSyncService extends ChangeNotifier {
             ..where((s) => s.capturedAt.equals(capturedAt))
             ..limit(1))
           .getSingleOrNull();
-      if (existing != null) return false;
+      if (existing != null) return _SnapApply.skipped;
     }
-    await _db.into(_db.snapshots).insert(
-        _snapshotCompanionFromJson(data, tripId: _resolvePullTripId(data)));
+    await _db.into(_db.snapshots).insert(_snapshotCompanionFromJson(data,
+        tripId: await _resolveSnapshotTripId(data)));
+    return _SnapApply.inserted;
+  }
+
+  /// v0.2.42+241 — ПЕРЕПРИВЯЗКА СНИМКА. Снимок с этим client_uuid уже есть
+  /// локально, но без поездки, а пришедшая строка указывает на известную
+  /// поездку — снимок привязывается (Друг 2 29.11 перепривязал на сервере
+  /// 47 снимков поездки 10525; на устройствах они лежали без поездки).
+  /// Уже привязанный снимок не трогается. [pageMap] — как у
+  /// [_resolveSnapshotTripId].
+  Future<bool> _relinkPulledSnapshot(Snapshot existing, Map<String, dynamic> data,
+      [Map<int, int>? pageMap]) async {
+    if (existing.tripId != null) return false;
+    final tripId = await _resolveSnapshotTripId(data, pageMap);
+    if (tripId == null) return false;
+    await _db.setSnapshotTripId(existing.id, tripId);
     return true;
+  }
+
+  /// v0.2.42+241 — ПОЕЗДКА СНИМКА ИЗ ОБЛАКА, ОДНО МЕСТО для восстановления
+  /// и обычного приёма. Точная пара «устройство + номер» верится сразу.
+  /// Номер, найденный среди других устройств ([_resolvePullTripId]: шов
+  /// перепривязки), а у строки без device_id — по карте страницы
+  /// [pageMap], принимается, только если время снимка попадает в интервал
+  /// поездки с допуском [_kSnapTripSlack]: после переустановки головы
+  /// номера поездок разных устройств совпадают (26.11: 525). Иначе снимок
+  /// остаётся без поездки.
+  static const Duration _kSnapTripSlack = Duration(minutes: 2);
+
+  Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,
+      [Map<int, int>? pageMap]) async {
+    final ctid = data['client_trip_id'];
+    if (ctid is! int) return null;
+    final dev = data['device_id'];
+    if (dev is String) {
+      final exact = _pullTripMap['$dev:$ctid'];
+      if (exact != null) return exact;
+    }
+    final cand = _resolvePullTripId(data) ??
+        (dev is String ? null : pageMap?[ctid]);
+    if (cand == null) return null;
+    final at = data['captured_at'];
+    final trip = await _db.getTrip(cand);
+    if (at is! String || trip == null) return null;
+    final t = DateTime.parse(at).toLocal();
+    final end = trip.endedAt ?? DateTime.now();
+    if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||
+        t.isAfter(end.add(_kSnapTripSlack))) {
+      debugPrint('CloudSync: snapshot ctid=$ctid outside trip $cand '
+          '(${trip.startedAt}..$end) — left without a trip');
+      return null;
+    }
+    return cand;
+  }
+
+  /// v0.2.42+241: счётчик номеров поездок не ниже наибольшего
+  /// client_trip_id машины, увиденного восстановлением (поездки и снимки
+  /// всех устройств) — [AppDatabase.raiseTripIdFloor].
+  Future<void> _raiseTripIdFloor(int maxCtid) async {
+    if (maxCtid <= 0) return;
+    await _db.raiseTripIdFloor(maxCtid);
+    debugPrint('CloudSync: trip id floor raised to $maxCtid '
+        '(max client_trip_id of the vehicle)');
   }
 
   /// v0.1.37+136 (F3): server trip reference to local trip id via the
@@ -3665,6 +3735,9 @@ class CloudSyncService extends ChangeNotifier {
     // v0.1.29+123: per-reason skip counters, itemized in the diag line.
     var tSkipUuid = 0, tSkipLegacy = 0, tSkipBad = 0;
     var sSkipUuid = 0, sSkipLegacy = 0, sSkipBad = 0;
+    // v0.2.42+241: перепривязанные снимки и наибольший client_trip_id машины.
+    var sRelinked = 0;
+    var maxCtid = 0;
 
     final prefs = await SharedPreferences.getInstance();
 
@@ -3685,6 +3758,7 @@ class CloudSyncService extends ChangeNotifier {
         _restoreStatus = CloudRestoreStatus.cancelled;
         _restoreProgress = snap('cancelled');
         notifyListeners();
+        await _raiseTripIdFloor(maxCtid);
         return (tripsFetched, ti, snapsFetched, si);
       }
 
@@ -3761,6 +3835,9 @@ class CloudSyncService extends ChangeNotifier {
       // in an earlier page resolves through the persistent _pullTripMap.
       for (final data in tripRows) {
         final clientTripId = data['client_trip_id'];
+        if (clientTripId is int && clientTripId > maxCtid) {
+          maxCtid = clientTripId;
+        }
         final uuid = data['client_uuid'];
         Trip? existing;
         if (uuid is String) {
@@ -3815,11 +3892,16 @@ class CloudSyncService extends ChangeNotifier {
 
       // ── apply pass 2: snapshots ──
       for (final data in snapRows) {
+        final snapCtid = data['client_trip_id'];
+        if (snapCtid is int && snapCtid > maxCtid) maxCtid = snapCtid;
         final uuid = data['client_uuid'];
         if (uuid is String) {
           final existing = await _db.getSnapshotByClientUuid(uuid);
           if (existing != null) {
             sSkipUuid++;
+            if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {
+              sRelinked++;
+            }
             continue;
           }
         } else {
@@ -3838,11 +3920,11 @@ class CloudSyncService extends ChangeNotifier {
             continue;
           }
         }
-        final rawTripId = data['client_trip_id'];
-        // In-page/earlier-page map first, then the device-keyed
-        // persistent map (covers the re-pair seam).
-        final mappedTripId = (rawTripId is int ? tripIdMap[rawTripId] : null) ??
-            _resolvePullTripId(data);
+        // v0.2.42+241: точная пара «устройство + номер», иначе номер другого
+        // устройства — только по времени снимка ([_resolveSnapshotTripId]).
+        // Карта страницы по одному номеру больше не идёт первой: номера
+        // разных устройств совпадают.
+        final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);
         await _db
             .into(_db.snapshots)
             .insert(_snapshotCompanionFromJson(data, tripId: mappedTripId));
@@ -3892,11 +3974,13 @@ class CloudSyncService extends ChangeNotifier {
       since = next;
     }
 
+    await _raiseTripIdFloor(maxCtid);
     debugPrint('CloudSync: restore via /v2/sync/pull — $pages page(s), '
         'trips $tripsFetched/$ti new '
         '(skip uuid=$tSkipUuid legacy=$tSkipLegacy bad=$tSkipBad), '
         'snapshots $snapsFetched/$si new '
-        '(skip uuid=$sSkipUuid legacy=$sSkipLegacy bad=$sSkipBad), '
+        '(skip uuid=$sSkipUuid legacy=$sSkipLegacy bad=$sSkipBad, '
+        'relinked=$sRelinked), '
         'series $seriesFetched/$sri applied, '
         'atlas $atlasFetched/$ai + $revealsFetched/$ari applied');
 
@@ -4958,7 +5042,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.41+240';
+  Future<String> _readAppVersion() async => '0.2.42+241';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────
@@ -4991,6 +5075,9 @@ class _EndpointNotDeployedException implements Exception {
 /// v0.1.37+136 (F3): per-row outcome of a pulled trip application, so
 /// _syncPull can count inserts vs finalize-updates for the diag line.
 enum _PullApply { inserted, updated, skippedExisting, skippedBad }
+
+/// v0.2.42+241: итог приёма снимка из облака.
+enum _SnapApply { skipped, inserted, relinked }
 
 /// Permanent auth failure: 3+ consecutive 401s, OR a single 409
 /// already_revoked. Causes the service to wipe the stored client_token,

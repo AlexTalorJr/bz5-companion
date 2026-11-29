@@ -2857,6 +2857,28 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
+  /// v0.2.42+241: привязать снимок к поездке (снимок из облака лежал без
+  /// поездки, пришедшая строка указывает на известную).
+  Future<void> setSnapshotTripId(int id, int tripId) =>
+      (update(snapshots)..where((s) => s.id.equals(id)))
+          .write(SnapshotsCompanion(tripId: Value(tripId)));
+
+  /// v0.2.42+241 — НОМЕР СЛЕДУЮЩЕЙ ПОЕЗДКИ ПОСЛЕ ВОССТАНОВЛЕНИЯ (совет
+  /// Друга 2, 29.11). Номер новой поездки — client_trip_id на сервере.
+  /// Восстановленные поездки получают локальные номера по порядку, и
+  /// следующая поездка могла снова взять номер, уже занятый на сервере
+  /// (26.11: 525). Счётчик AUTOINCREMENT таблицы поездок поднимается не
+  /// ниже [floor]; ниже не опускается.
+  Future<void> raiseTripIdFloor(int floor) async {
+    await customStatement(
+        "UPDATE sqlite_sequence SET seq = ? WHERE name = 'trips' AND seq < ?",
+        [floor, floor]);
+    await customStatement(
+        "INSERT INTO sqlite_sequence (name, seq) SELECT 'trips', ? "
+        "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'trips')",
+        [floor]);
+  }
+
   Future<Snapshot?> getSnapshotByClientUuid(String uuid) {
     return (select(snapshots)
           ..where((s) => s.clientUuid.equals(uuid))

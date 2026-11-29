@@ -226,7 +226,9 @@ class _LeftColumn extends StatelessWidget {
                 soc: soc,
                 // v0.1.32+131: user-selected SOC source (display/precise).
                 socPrecise: resolveUiSocPct(hal, svc),
-                rangeKm: rangeKm)),
+                rangeKm: rangeKm,
+                // v0.2.42+241: ждём первый кадр остатка — прочерк.
+                rangeWait: hal.useHalForRange && rangeKm == null)),
         const SizedBox(height: 12),
         Expanded(
           flex: 3,
@@ -276,7 +278,11 @@ class _SocHero extends StatelessWidget {
   final double? soc;          // integer SOC from 790/0x0005 (fallback)
   final double? socPrecise;   // v0.1.21: precise SOC from 1FFD
   final double? rangeKm;
-  const _SocHero({this.soc, this.socPrecise, this.rangeKm});
+  // v0.2.42+241: запас ждёт первый кадр остатка (решение — в
+  // HalTelemetryService.halRangeKm); строка с прочерком.
+  final bool rangeWait;
+  const _SocHero(
+      {this.soc, this.socPrecise, this.rangeKm, this.rangeWait = false});
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +340,7 @@ class _SocHero extends StatelessWidget {
                       Text('%', style: TextStyle(fontSize: 28, color: Colors.grey)),
                 ),
                 const Spacer(),
-                if (rangeKm != null)
+                if (rangeKm != null || rangeWait)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Column(
@@ -343,7 +349,7 @@ class _SocHero extends StatelessWidget {
                         Text(S.of('dash.range'),
                             style: const TextStyle(
                                 fontSize: 12, color: Colors.grey)),
-                        Text('~${rangeKm!.toInt()} km',
+                        Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
                             style: const TextStyle(
                                 fontSize: 32, fontWeight: FontWeight.w300)),
                       ],
@@ -1299,6 +1305,9 @@ class _RightColumn extends StatelessWidget {
           maxIdx: exMaxIdx,
           cellCount: cellCount ?? 136,
           socPct: soc,
+          // v0.2.42+241: HAL живой — нет пары даёт прочерки в своей
+          // разметке, а не карточку «загрузка».
+          live: halCumulative,
         ),
         const SizedBox(height: 12),
         // Per-module list: OBD2 only. In HAL cumulative mode show a compact
@@ -1476,6 +1485,13 @@ class _PackExtremesPanel extends StatelessWidget {
   final int? maxIdx;
   final int cellCount;
   final double socPct;
+
+  /// v0.2.42+241: источник живой (HAL, обе границы приходят). Пары нет —
+  /// панель остаётся в своей разметке с «—» в минимуме, максимуме и
+  /// разбросе; серая карточка «загрузка» — только когда данных нет вовсе.
+  /// До +241 пауза пары дольше 10 с меняла панель на карточку, и разметка
+  /// экрана прыгала.
+  final bool live;
   const _PackExtremesPanel({
     this.minV,
     this.maxV,
@@ -1483,6 +1499,7 @@ class _PackExtremesPanel extends StatelessWidget {
     this.maxIdx,
     required this.cellCount,
     required this.socPct,
+    this.live = false,
   });
 
   /// Same SOC-aware thresholds as cells.dart _PackExtremesCard and
@@ -1510,7 +1527,8 @@ class _PackExtremesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (minV == null || maxV == null) {
+    final hasPair = minV != null && maxV != null;
+    if (!hasPair && !live) {
       return Card(
         color: Colors.grey.shade900,
         child: Padding(
@@ -1520,8 +1538,10 @@ class _PackExtremesPanel extends StatelessWidget {
         ),
       );
     }
-    final spread = (maxV! - minV!).round();
-    final quality = _classifySpread(spread, socPct);
+    final int? spread = hasPair ? (maxV! - minV!).round() : null;
+    final ({String label, Color color}) quality = spread == null
+        ? (label: ' ', color: Colors.grey)
+        : _classifySpread(spread, socPct);
 
     return Card(
       child: Padding(
@@ -1549,14 +1569,14 @@ class _PackExtremesPanel extends StatelessWidget {
                 Expanded(
                     child: _ExtremeTile(
                   label: S.of('dash.min_hdr'),
-                  valueMv: minV!.toInt(),
-                  cellIdx: minIdx,
+                  valueMv: hasPair ? minV!.toInt() : null,
+                  cellIdx: hasPair ? minIdx : null,
                 )),
                 Expanded(
                     child: _ExtremeTile(
                   label: S.of('dash.max_hdr'),
-                  valueMv: maxV!.toInt(),
-                  cellIdx: maxIdx,
+                  valueMv: hasPair ? maxV!.toInt() : null,
+                  cellIdx: hasPair ? maxIdx : null,
                 )),
                 Expanded(
                   child: Column(
@@ -1569,7 +1589,7 @@ class _PackExtremesPanel extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('$spread',
+                          Text(spread == null ? '—' : '$spread',
                               style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w400,
@@ -1601,7 +1621,7 @@ class _PackExtremesPanel extends StatelessWidget {
 
 class _ExtremeTile extends StatelessWidget {
   final String label;
-  final int valueMv;
+  final int? valueMv; // v0.2.42+241: null — «—»
   final int? cellIdx;
   const _ExtremeTile({
     required this.label,
@@ -1619,7 +1639,7 @@ class _ExtremeTile extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text('$valueMv',
+            Text(valueMv == null ? '—' : '$valueMv',
                 style: const TextStyle(
                     fontSize: 24, fontWeight: FontWeight.w400)),
             const Padding(

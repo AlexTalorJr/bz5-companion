@@ -525,6 +525,9 @@ class _SocCard extends StatelessWidget {
     final displaySoc = resolveUiSocPct(hal, svc) ?? socInt;
     // v0.1.29+102: EV range — HAL hybrid when SOC available via HAL, else OBD2.
     final rangeKm = hal.useHalForRange ? hal.halRangeKm : svc.rangeEstimateKm;
+    // v0.2.42+241: запас ждёт первый кадр остатка — прочерк (решение — в
+    // HalTelemetryService.halRangeKm).
+    final rangeWait = hal.useHalForRange && rangeKm == null;
 
     // Same threshold band used elsewhere in the app for consistency.
     final pct = displaySoc ?? 0;
@@ -593,12 +596,12 @@ class _SocCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            if (rangeKm != null)
+            if (rangeKm != null || rangeWait)
               Row(
                 children: [
                   const Icon(Icons.route, size: 16, color: Colors.grey),
                   const SizedBox(width: 6),
-                  Text('~ ${rangeKm.toInt()} km',
+                  Text(rangeKm == null ? '~ — km' : '~ ${rangeKm.toInt()} km',
                       style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w400,

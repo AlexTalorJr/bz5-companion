@@ -1423,11 +1423,40 @@ class HalTelemetryService extends ChangeNotifier
   /// и 99 %, 65.2 кВт·ч при 98.9 %.
   double? get halRemainingKwh => _fhFresh('gb_remaining_energy_kwh');
 
-  double? get halRangeKm {
+  /// v0.2.42+241 — ЗАПАС ХОДА ЖДЁТ ПЕРВЫЙ КАДР ОСТАТКА. Кадр 0x2EE
+  /// приходит раз в 30 с (экспорты BZ5 26.11 и BZ3 25.11). Пока его нет,
+  /// запас считался по SOC × 65.28 и с первым кадром прыгал: поездка #526,
+  /// SOC 64.6 % — 42.2 против 40.7 кВт·ч, около 8 км. Теперь при живом
+  /// потоке без свежего остатка — null (на экране прочерк) не дольше
+  /// [_kRemainingWaitMs] от первого запроса; дальше, как и при
+  /// недостоверном firehose, — SOC × ёмкость. Ожидание начинается заново
+  /// после свежего кадра и при старте потока. Телефон сюда не попадает:
+  /// у него нет потока HAL, запас считает OBD-путь.
+  static const int _kRemainingWaitMs = 75000;
+  final Stopwatch _remWaitClock = Stopwatch()..start();
+  int? _remWaitFromMs;
+
+  double? get _rangeRemainingKwh {
+    final r = halRemainingKwh;
+    if (r != null) {
+      _remWaitFromMs = null;
+      return r;
+    }
     final soc = halSocPct;
     if (soc == null) return null;
+    if (_running && _firehoseCheck.state != FirehoseCheck.mismatch) {
+      final now = _remWaitClock.elapsedMilliseconds;
+      final from = _remWaitFromMs ??= now;
+      if (now - from < _kRemainingWaitMs) return null;
+    }
+    return _halPackCapacityKwh * soc / 100.0;
+  }
+
+  double? get halRangeKm {
     // v0.2.41+240: остаток BMS первым, SOC × ёмкость — запасной.
-    final remainingKwh = halRemainingKwh ?? _halPackCapacityKwh * soc / 100.0;
+    // v0.2.42+241: решение о запасном пути — в [_rangeRemainingKwh].
+    final remainingKwh = _rangeRemainingKwh;
+    if (remainingKwh == null) return null;
 
     // Live HAL-trip consumption: only trust it once the trip is old enough
     // for the ΔSOC/distance ratio to settle (≥5 min, same gate as the OBD2
@@ -1449,6 +1478,8 @@ class HalTelemetryService extends ChangeNotifier
   /// True when the HAL range estimate can be shown (SOC available via HAL).
   /// The display substitutes hal.halRangeKm for svc.rangeEstimateKm under
   /// this flag, invisibly, like speed/SOC/odometer.
+  /// v0.2.42+241: при этом флаге halRangeKm == null значит одно — ждём
+  /// первый кадр остатка ([_rangeRemainingKwh]); экран ставит прочерк.
   bool get useHalForRange => halSocPct != null;
 
   // ── power (derived: HAL pack_current × HAL pack_voltage). Both
@@ -3306,6 +3337,12 @@ class HalTelemetryService extends ChangeNotifier
   EventEnergySums? _eventEnergyAt(_HalStopSnapshot? asOf) =>
       asOf != null ? asOf.eventEnergy : _eventEnergy?.snapshot();
 
+  /// v0.2.42+241: суммы открытой поездки [tripId] на этот момент — для
+  /// живой строки разделения (EnergySplitService.liveSums). null — поездка
+  /// не та или счёта нет.
+  EventEnergySums? liveEventSums(int tripId) =>
+      _halTripDbId == tripId ? _eventEnergy?.snapshot() : null;
+
   /// v0.2.36+235 — ПОЛЕ FIREHOSE ИЗ ЖИВОГО ПОТОКА. Подтверждённое: в
   /// hal_samples не чаще [_kFirehoseSampleEvery], в сверку и счётчики
   /// поездки. Кандидат: в hal_samples каждое пришедшее — Kotlin уже отдаёт
@@ -4697,6 +4734,8 @@ class HalTelemetryService extends ChangeNotifier
       _running = false;
     } else {
       _running = true;
+      // v0.2.42+241: новое ожидание первого кадра остатка для запаса хода.
+      _remWaitFromMs = null;
     }
   }
 

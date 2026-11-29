@@ -313,6 +313,10 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
             // killing the two-simultaneous-ACTIVE-trips bug. AA2 holds: svc
             // receives a bool callback, never the HAL class.
             widget.svc.halOwnsTripCheck = () => hal.halOwnsTrip;
+            // v0.2.42+241: живая строка разделения берёт суммы прямо из
+            // счёта HAL, а не из extra (раз в минуту со сдвигом). AA2:
+            // колбэк, не класс.
+            ctx.read<EnergySplitService>().liveSums = hal.liveEventSums;
             // v0.1.38+137: HU-gate for sync-down (F3). Wired HERE — the
             // HAL provider's ctx CAN see CloudSyncService (it's above in
             // the MultiProvider list), the reverse direction is what

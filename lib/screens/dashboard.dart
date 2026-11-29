@@ -729,6 +729,8 @@ class _Connected extends StatelessWidget {
                     // precise) — the single resolver for every shown digit.
                     socPrecise: resolveUiSocPct(hal, svc),
                     rangeKm: rangeKm,
+                    // v0.2.42+241: ждём первый кадр остатка — прочерк.
+                    rangeWait: hal.useHalForRange && rangeKm == null,
                     gear: gear,
                     parkingEngaged: parkingEngaged,
                     isCharging: isCharging,
@@ -744,7 +746,8 @@ class _Connected extends StatelessWidget {
               // Default 'display' = the instrument-cluster % (soc_display,
               // live-verified equal on 2026-06-11).
               socPrecise: resolveUiSocPct(hal, svc),
-              rangeKm: rangeKm),
+              rangeKm: rangeKm,
+              rangeWait: hal.useHalForRange && rangeKm == null),
         const SizedBox(height: 12),
         if (isCharging)
           _ChargingBanner(
@@ -1062,7 +1065,11 @@ class _SocCard extends StatelessWidget {
   final double? soc;          // integer SOC from 790/0x0005 (fallback)
   final double? socPrecise;   // v0.1.21: precise SOC from 790/0x1FFD high16/100
   final double? rangeKm;
-  const _SocCard({this.soc, this.socPrecise, this.rangeKm});
+  // v0.2.42+241: запас ждёт первый кадр остатка (решение — в
+  // HalTelemetryService.halRangeKm); строка с прочерком.
+  final bool rangeWait;
+  const _SocCard(
+      {this.soc, this.socPrecise, this.rangeKm, this.rangeWait = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1109,7 +1116,7 @@ class _SocCard extends StatelessWidget {
                   child: Text('%', style: TextStyle(fontSize: 24, color: Colors.grey)),
                 ),
                 const Spacer(),
-                if (rangeKm != null)
+                if (rangeKm != null || rangeWait)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Column(
@@ -1118,7 +1125,7 @@ class _SocCard extends StatelessWidget {
                         Text(S.of('dash.range_s'),
                             style: const TextStyle(
                                 fontSize: 11, color: Colors.grey)),
-                        Text('~${rangeKm!.toInt()} km',
+                        Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w400)),
                       ],
                     ),
@@ -1166,6 +1173,7 @@ class _TallSocCard extends StatelessWidget {
   final double? soc;
   final double? socPrecise;
   final double? rangeKm;
+  final bool rangeWait; // v0.2.42+241: см. _SocCard
   final double? gear;
   final bool? parkingEngaged;
   final bool isCharging;
@@ -1173,6 +1181,7 @@ class _TallSocCard extends StatelessWidget {
     required this.soc,
     required this.socPrecise,
     required this.rangeKm,
+    this.rangeWait = false,
     required this.gear,
     required this.parkingEngaged,
     required this.isCharging,
@@ -1237,11 +1246,12 @@ class _TallSocCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            if (rangeKm != null)
+            if (rangeKm != null || rangeWait)
               Text(
                   S
                       .of('dash.range_inline')
-                      .replaceFirst('{n}', '${rangeKm!.toInt()}'),
+                      .replaceFirst('{n}',
+                          rangeKm == null ? '—' : '${rangeKm!.toInt()}'),
                   style: const TextStyle(
                       fontSize: 11, color: Colors.white70)),
             const SizedBox(height: 4),
@@ -1505,7 +1515,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.41+240';
+const String _kDiagVersion = 'v0.2.42+241';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the

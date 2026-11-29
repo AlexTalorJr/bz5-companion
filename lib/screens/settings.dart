@@ -1457,6 +1457,27 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ),
+            // v0.2.42+241: неотправленные поездки и снимки — предупреждение
+            // перед удалением приложения (26.11 переустановка головы
+            // потеряла две поездки, которые были только здесь).
+            if (cs.stats.pendingTrips + cs.stats.pendingSnapshots > 0) ...[
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  S
+                      .of('cloud.unsent_warning')
+                      .replaceFirst('{t}', '${cs.stats.pendingTrips}')
+                      .replaceFirst('{s}', '${cs.stats.pendingSnapshots}'),
+                  style: const TextStyle(
+                      fontSize: 12, color: Colors.orangeAccent),
+                ),
+              ),
+            ],
             if (cs.lastError != null &&
                 cs.status != CloudSyncStatus.pendingApproval &&
                 cs.status != CloudSyncStatus.accessDenied) ...[
