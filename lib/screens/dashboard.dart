@@ -379,7 +379,8 @@ class _StaleDashboard extends StatelessWidget {
     final charging = s.isCharging == true;
     final powerTxt =
         (charging && s.chargingPowerKw != null && s.chargingPowerKw! > 0.05)
-            ? ' · ${s.chargingPowerKw!.toStringAsFixed(1)} kW'
+            // v0.2.44+243: мощность пака — в батарею (charging_banner).
+            ? ' · ${S.of('chg.kw_into_batt').replaceFirst('{kw}', s.chargingPowerKw!.toStringAsFixed(1))}'
             : '';
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -1515,7 +1516,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.43+242';
+const String _kDiagVersion = 'v0.2.44+243';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the

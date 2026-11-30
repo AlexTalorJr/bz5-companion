@@ -90,15 +90,129 @@ ChargeStage? chargeStageOf({
 /// состояние 15, пистолет вставлен, экран показывал «подключено, зарядка
 /// не идёт». Пистолет «нет» снимает признак, как и прежде: вынули и снова
 /// вставили на той же стоянке — снова «подключено».
+///
+/// v0.2.44+243: ставит его и признак Друга 3 (30.11): DEVICE_STATE 15,
+/// пистолет AC (шкала HAL 2) и байт 0 кадра 0x2EB [ctrlByte0] = 4
+/// («остановлено, пистолет вставлен»). Нужен, когда голова проснулась уже
+/// после зарядки, а роста остатка не видно (нет прежнего значения после
+/// переустановки, рост меньше порога). Байт 0 = 4 приходит и после
+/// вынимания (28.11: пистолет 0 в 15:09:40, байт 4 в 15:10:15), поэтому
+/// пистолет AC обязателен в том же вызове; проверка «пистолета нет» стоит
+/// первой. Свежесть байта решает вызывающий.
 bool nextChargedThisPlugIn(bool prev,
-    {double? deviceState, double? gun, bool storedRise = false}) {
+    {double? deviceState,
+    double? gun,
+    bool storedRise = false,
+    double? ctrlByte0}) {
   if (gun != null && gun.round() == 1) return false;
   if (storedRise) return true;
   if (deviceState != null) {
     final int ds = deviceState.round();
     if (ds == 1 || ds == 2) return true;
+    if (ds == 15 &&
+        gun != null &&
+        gun.round() == 2 &&
+        ctrlByte0 != null &&
+        ctrlByte0.round() == 4) {
+      return true;
+    }
   }
   return prev;
+}
+
+/// v0.2.44+243 — «МАШИНА ПОТРЕБЛЯЕТ» НА ЗАРЯДКЕ (формула Друга 3, 30.11).
+///
+/// Мощность пака на включённой машине во время зарядки — не мощность
+/// зарядного, а остаток после потребителей машины (экспорт 30.11: зарядное
+/// около 3 кВт, пак +2.0 и +1.5 кВт). Потребители — бортовая сеть 12 В и
+/// высоковольтный климат.
+///
+/// 12 В меряется и на зарядке (ток DC-DC, 23–24 А) — его даёт вызывающий
+/// живым. Климат на зарядке отдельно не виден, поэтому берётся до
+/// подключения: средняя мощность пака минус средняя 12 В за последние
+/// [windowMs] перед вставкой пистолета, пока машина стоит в P. Значение
+/// фиксируется на вставке ([freeze]) и до вынимания ([reset]) не меняется;
+/// ниже нуля — 0.
+///
+/// Окно годится, только если покрыто не меньше [minSpanMs] и последний
+/// отсчёт не старше [maxLagMs] и по монотонным, и по настенным часам.
+/// Вторые нужны из-за сна головы: монотонные часы процесса во сне могут
+/// стоять, и отсчёты до сна выглядели бы свежими; настенные во сне идут.
+/// Голова проснулась уже на кабеле — отсчётов перед вставкой нет, климат
+/// не известен ([climateKw] null), показывается только 12 В.
+class CarLoadBeforePlug {
+  static const int windowMs = 120000;
+  static const int sampleEveryMs = 1000;
+  static const int minSpanMs = 60000;
+  static const int maxLagMs = 5000;
+
+  /// Отсчётов в буфере не больше, чем помещается в окно.
+  static const int maxSamples = windowMs ~/ sampleEveryMs + 1;
+
+  final List<({int mono, int wall, double pack, double board})> _s = [];
+  bool _frozen = false;
+  double? _climate;
+  double? _packMean;
+  double? _boardMean;
+
+  bool get frozen => _frozen;
+
+  /// Климат до подключения, кВт; null — не зафиксирован или окно не
+  /// годится.
+  double? get climateKw => _frozen ? _climate : null;
+
+  /// Средние окна на момент фиксации — для строки app_log.
+  double? get packMeanKw => _frozen ? _packMean : null;
+  double? get boardMeanKw => _frozen ? _boardMean : null;
+
+  /// Отсчёт: машина стоит в P, пистолета нет, мощность пака [packKw]
+  /// (плюс — разряд) и 12 В [boardKw] известны. Не чаще [sampleEveryMs].
+  void feed(int monoMs, int wallMs, double packKw, double boardKw) {
+    if (_frozen) return;
+    if (_s.isNotEmpty && monoMs - _s.last.mono < sampleEveryMs) return;
+    _s.add((mono: monoMs, wall: wallMs, pack: packKw, board: boardKw));
+    while (_s.isNotEmpty && monoMs - _s.first.mono > windowMs) {
+      _s.removeAt(0);
+    }
+    if (_s.length > maxSamples) _s.removeAt(0);
+  }
+
+  /// Пистолет вставлен: климат по окну перед этим моментом.
+  void freeze(int monoMs, int wallMs) {
+    if (_frozen) return;
+    _frozen = true;
+    _climate = null;
+    _packMean = null;
+    _boardMean = null;
+    final win = [
+      for (final x in _s)
+        if (monoMs - x.mono <= windowMs && monoMs >= x.mono) x
+    ];
+    _s.clear();
+    if (win.isEmpty) return;
+    final lastMono = monoMs - win.last.mono;
+    final lastWall = wallMs - win.last.wall;
+    if (lastMono > maxLagMs || lastWall < 0 || lastWall > maxLagMs) return;
+    if (win.last.mono - win.first.mono < minSpanMs) return;
+    var p = 0.0, b = 0.0;
+    for (final x in win) {
+      p += x.pack;
+      b += x.board;
+    }
+    _packMean = p / win.length;
+    _boardMean = b / win.length;
+    final c = _packMean! - _boardMean!;
+    _climate = c < 0 ? 0.0 : c;
+  }
+
+  /// Пистолета нет либо поток остановлен: всё заново.
+  void reset() {
+    _frozen = false;
+    _climate = null;
+    _packMean = null;
+    _boardMean = null;
+    _s.clear();
+  }
 }
 
 /// «AC» / «DC» по пистолету (шкала HAL) либо по типу зарядки firehose.

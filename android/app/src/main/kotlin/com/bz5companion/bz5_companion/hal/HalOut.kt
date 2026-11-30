@@ -186,7 +186,8 @@ class JournalHalOut(private val ctx: Context) : HalOut {
             FirehoseFieldTable.fields.filter { it.confirmed }
                 .associate { it.name to 60_000L }
         val FIREHOSE_JOURNAL_SKIP: Set<String> =
-            FirehoseFieldTable.fields.filter { !it.confirmed }
+            (FirehoseFieldTable.fields + CompanionDecoderOverrides.extraFirehoseFields)
+                .filter { !it.confirmed }
                 .map { it.name }.toSet()
 
         /**

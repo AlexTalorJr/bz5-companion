@@ -1261,7 +1261,10 @@ class S {
     'hist.battery_temp': 'Battery temp',
     'hist.pack_voltage': 'Pack voltage',
 
-    'chg.power_hdr': 'CHARGING POWER',
+    // v0.2.44+243: pack power while charging is what goes into the battery,
+    // not the charger output: with the car on, its own loads take a share
+    // (export 30.11: ~3 kW charger, +1.5…2.0 kW into the pack).
+    'chg.power_hdr': 'POWER INTO BATTERY',
     // v0.2.17+216: the paragraph about quantization noise and three charger
     // types was engineering text at 13 dp; on the head unit power appears
     // within the 20 s debounce, so the line lives seconds and said the
@@ -1286,9 +1289,14 @@ class S {
     'chg.eta_note': 'at current power · slower near the end',
     'chg.batt_v': 'battery {v} V',
     'chg.batt_va': 'battery {v} V · {a} A',
+    // v0.2.44+243: the car's own loads while charging (12 V live, climate
+    // taken before plug-in).
+    'chg.car_load': 'car uses ~{kw} kW',
+    'chg.car_load_12v': 'car uses ~{kw} kW (12 V)',
+    'chg.kw_into_batt': '{kw} kW into battery',
     'chg.batt_v_none': 'battery —',
     'chg.collecting': 'collecting… ({n} samples)',
-    'chg.power': 'POWER',
+    'chg.power': 'POWER INTO BATTERY',
     'chg.kw_vs_min': 'kW vs minutes',
     'chg.mv_vs_min_spread': 'mV vs min · current spread {s} mV',
     'chg.mv_vs_min': 'mV vs min',
@@ -2580,7 +2588,10 @@ class S {
     'hist.battery_temp': 'Температура батареи',
     'hist.pack_voltage': 'Напряжение пака',
 
-    'chg.power_hdr': 'МОЩНОСТЬ ЗАРЯДКИ',
+    // v0.2.44+243: мощность пака на зарядке — то, что идёт в батарею, а не
+    // отдача зарядного: на включённой машине часть берут её потребители
+    // (экспорт 30.11: зарядное около 3 кВт, в пак +1.5…2.0 кВт).
+    'chg.power_hdr': 'МОЩНОСТЬ В БАТАРЕЮ',
     // v0.2.17+216: абзац про шум квантования и три типа зарядки — инженерный
     // текст в 13 dp; на голове мощность появляется за 20 с дебаунса, строка
     // живёт секунды и говорит не о том. Теперь по-водительски.
@@ -2605,9 +2616,14 @@ class S {
     // Единицы латиницей, как везде в приложении (kW, V, A, mV).
     'chg.batt_v': 'батарея {v} V',
     'chg.batt_va': 'батарея {v} V · {a} A',
+    // v0.2.44+243: потребители машины на зарядке (12 В — живое, климат —
+    // до подключения).
+    'chg.car_load': 'машина потребляет ~{kw} kW',
+    'chg.car_load_12v': 'машина потребляет ~{kw} kW (12 В)',
+    'chg.kw_into_batt': '{kw} kW в батарею',
     'chg.batt_v_none': 'батарея —',
     'chg.collecting': 'накопление… ({n} сэмплов)',
-    'chg.power': 'МОЩНОСТЬ',
+    'chg.power': 'МОЩНОСТЬ В БАТАРЕЮ',
     'chg.kw_vs_min': 'kW по минутам',
     'chg.mv_vs_min_spread': 'mV по мин · разброс {s} mV',
     'chg.mv_vs_min': 'mV по мин',

@@ -325,7 +325,8 @@ class DecodedStreamSink(
         timestampMs: Long,
     ): Boolean {
         val frame = FirehoseFieldTable.parse(bufData) ?: return false
-        val fields = FirehoseFieldTable.fieldsFor(frame.first, frame.second)
+        val fields = FirehoseFieldTable.fieldsFor(frame.first, frame.second) +
+            CompanionDecoderOverrides.extraFirehoseFor(frame.first, frame.second)
         if (fields.isEmpty()) return false
         var queued = false
         val now = SystemClock.elapsedRealtime()

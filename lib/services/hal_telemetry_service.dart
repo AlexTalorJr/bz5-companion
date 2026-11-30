@@ -1713,6 +1713,83 @@ class HalTelemetryService extends ChangeNotifier
   /// от «ещё не начиналась» при DEVICE_STATE 15.
   bool _chargedThisPlugIn = false;
   bool _chargedDivergeLogged = false;
+
+  // ── v0.2.44+243 — БАЙТ 0 КАДРА 0x2EB И «МАШИНА ПОТРЕБЛЯЕТ» ──
+  //
+  // `fh_charging_ctrl_byte0` — кандидат firehose (сырое значение, Kotlin
+  // отдаёт его не чаще раза в 5 с). В `_latest` кандидаты не идут, поэтому
+  // значение держится здесь, по монотонным часам, и читается только
+  // правилом «закончена» ([nextChargedThisPlugIn]). Недостоверный firehose
+  // байт не даёт. Свежесть — три периода кадра кандидата.
+  static const int _kCtrlByte0FreshMs = 15000;
+  double? _ctrlByte0;
+  int? _ctrlByte0AtMs;
+
+  double? get _ctrlByte0Fresh {
+    final v = _ctrlByte0, at = _ctrlByte0AtMs;
+    if (v == null || at == null) return null;
+    if (_firehoseCheck.state == FirehoseCheck.mismatch) return null;
+    if (_halDiagClock.elapsedMilliseconds - at > _kCtrlByte0FreshMs) {
+      return null;
+    }
+    return v;
+  }
+
+  /// Климат до подключения ([CarLoadBeforePlug], charge_state.dart).
+  final CarLoadBeforePlug _carLoad = CarLoadBeforePlug();
+
+  /// Пистолет на прошлом вызове [_trackCarLoadPlug]: true — вставлен,
+  /// false — нет, null — не известен.
+  bool? _carLoadGunIn;
+
+  /// Вставка пистолета фиксирует климат до подключения (строка app_log),
+  /// вынимание сбрасывает. Пистолет не известен — ничего не меняется.
+  void _trackCarLoadPlug(double? gun) {
+    if (gun == null) return;
+    final inNow = gun.round() != 1;
+    final was = _carLoadGunIn;
+    _carLoadGunIn = inNow;
+    if (!inNow) {
+      if (was == true) _carLoad.reset();
+      return;
+    }
+    if (was == true || _carLoad.frozen) return;
+    _carLoad.freeze(_halDiagClock.elapsedMilliseconds,
+        DateTime.now().millisecondsSinceEpoch);
+    final board = halBoard12Kw;
+    debugPrint('Charge: car load before plug '
+        'pack=${_carLoad.packMeanKw?.toStringAsFixed(2) ?? '-'} '
+        'dcdc=${board?.toStringAsFixed(2) ?? '-'} '
+        'climate=${_carLoad.climateKw?.toStringAsFixed(2) ?? '-'} kW'
+        '${was == null ? ' (gun first seen plugged)' : ''}');
+    _scheduleNotify();
+  }
+
+  /// Отсчёт для окна до подключения: поток идёт, пистолета нет, передача
+  /// P, мощность пака и 12 В известны. Зовётся на каждом принятом событии.
+  void _feedCarLoad() {
+    if (!_running || _carLoadGunIn != false) return;
+    final g = halGear;
+    if (g == null || g.round() != 1) return;
+    final pack = halPowerKw;
+    final board = halBoard12Kw;
+    if (pack == null || board == null) return;
+    _carLoad.feed(_halDiagClock.elapsedMilliseconds,
+        DateTime.now().millisecondsSinceEpoch, pack, board);
+  }
+
+  /// v0.2.44+243: «машина потребляет» на зарядке — 12 В живым током DC-DC
+  /// плюс климат, зафиксированный до подключения. Климата нет (голова
+  /// проснулась уже на кабеле, окно не годилось) — только 12 В,
+  /// `climateKw` null. Весь ответ null: поток стоит, пистолет не вставлен
+  /// или тока 12 В нет. Одно место решения для экрана.
+  ({double kw, double boardKw, double? climateKw})? get halCarLoad {
+    if (!_running || _carLoadGunIn != true) return null;
+    final board = halBoard12Kw;
+    if (board == null) return null;
+    final c = _carLoad.climateKw;
+    return (kw: board + (c ?? 0), boardKw: board, climateKw: c);
+  }
   int? _chargeIntegralLastMs;
 
   /// Сессия для счётчика «залито»: то же условие, что у баннера.
@@ -1726,10 +1803,15 @@ class HalTelemetryService extends ChangeNotifier
   /// ([_feedStoredEnergy]): зарядка в этом подключении шла.
   void _trackChargeStage({bool storedRise = false}) {
     final i = _chargeInputs;
+    final b0 = _ctrlByte0Fresh;
     // Память подключения — до расчёта этапа: он её читает.
     _chargedThisPlugIn = _running &&
         nextChargedThisPlugIn(_chargedThisPlugIn,
-            deviceState: i.ds, gun: i.gun, storedRise: storedRise);
+            deviceState: i.ds,
+            gun: i.gun,
+            storedRise: storedRise,
+            ctrlByte0: b0);
+    _trackCarLoadPlug(i.gun);
     final stage = halChargeStage;
     if (!_chargeStageEverLogged || stage != _chargeStageLogged) {
       debugPrint('Charge: stage ${stage?.name ?? 'unknown'}'
@@ -1737,6 +1819,7 @@ class HalTelemetryService extends ChangeNotifier
           ' src=${i.fromFirehose ? 'firehose' : (i.ds != null ? 'hal' : 'none')}'
           ' ds=${i.ds?.toStringAsFixed(0) ?? '-'}'
           ' gun=${i.gun?.toStringAsFixed(0) ?? '-'}'
+          ' b0=${b0?.toStringAsFixed(0) ?? '-'}'
           ' charged=$_chargedThisPlugIn');
       _chargeStageEverLogged = true;
       _chargeStageLogged = stage;
@@ -3373,6 +3456,12 @@ class HalTelemetryService extends ChangeNotifier
       if (e.name == 'gb_remaining_energy_kwh') _feedStoredEnergy(d);
     } else {
       _logHalDiag(e, d, every: Duration.zero);
+      // v0.2.44+243: байт 0 кадра 0x2EB — в правило «закончена».
+      if (e.name == 'fh_charging_ctrl_byte0') {
+        _ctrlByte0 = d;
+        _ctrlByte0AtMs = _halDiagClock.elapsedMilliseconds;
+        _trackChargeStage();
+      }
     }
   }
 
@@ -4706,6 +4795,12 @@ class HalTelemetryService extends ChangeNotifier
     _chargeStageEverLogged = false;
     _chargeStageLogged = null;
     _chargedThisPlugIn = false;
+    // v0.2.44+243: байт 0 и окно до подключения прошлого потока не
+    // переживают старт.
+    _ctrlByte0 = null;
+    _ctrlByte0AtMs = null;
+    _carLoad.reset();
+    _carLoadGunIn = null;
     // Listen FIRST (platform rejects start with HAL_NO_SINK otherwise).
     _sub = _hal.events.listen(_onEvent, onError: (Object _) {});
     final status = await _hal.start();
@@ -4755,6 +4850,10 @@ class HalTelemetryService extends ChangeNotifier
     if (_chargedCounter.isOpen) _logChargedSessionEnd('stream stopped');
     _chargedCounter.forget();
     _chargedThisPlugIn = false;
+    _ctrlByte0 = null;
+    _ctrlByte0AtMs = null;
+    _carLoad.reset();
+    _carLoadGunIn = null;
     _outsideTempCheck.resetForTrip();
     _fhStateLast.clear();
     // v0.1.44+143: the energy-rise detect state must not survive a stop —
@@ -4902,6 +5001,8 @@ class HalTelemetryService extends ChangeNotifier
     // v0.2.36+235: сверка firehose кормится выше, до фильтра `_range`.
     _trackChargePresence(e.name, d);
     _feedParkedClimate();
+    // v0.2.44+243: окно «машина потребляет» до подключения.
+    _feedCarLoad();
     // v0.2.0+199: замер изоляции пришёл — подтянуть норму. Место
     // выбрано здесь, а не в геттере: геттер читается на каждой
     // перерисовке панели, и побочное действие в нём — та самая

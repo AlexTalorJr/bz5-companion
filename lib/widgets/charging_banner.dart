@@ -223,7 +223,9 @@ class _ChargingBanner extends StatelessWidget {
 
     final parts = <String>[];
     if (kw > 0) {
-      parts.add('${kw.toStringAsFixed(1)} kW');
+      // v0.2.44+243: мощность пака — в батарею, не отдача зарядного.
+      parts.add(S.of('chg.kw_into_batt')
+          .replaceFirst('{kw}', kw.toStringAsFixed(1)));
     }
     if (soc != null) {
       parts.add('${soc.toStringAsFixed(0)}%');

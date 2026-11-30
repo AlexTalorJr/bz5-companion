@@ -13254,7 +13254,7 @@ if int(pv) >= 222:
     _cx5_cols = ['energyMotionKwh', 'energyClimateKwh', 'energyOtherKwh', 'energyPackKwh', 'energySplitCoverage', 'energySplitModel']
     _cx5 = [
         'if (from < 20) {' in _cx_db and all(f'_addColumnIfAbsent(m, trips, trips.{c});' in _cx_db for c in _cx5_cols),
-        "if (t.energySplitModel != null) ...<String, dynamic>{\n'energy_motion_kwh': t.energyMotionKwh," in _cx_cs,
+        ("if (t.energySplitModel != null) ...<String, dynamic>{\n'energy_motion_kwh': t.energyMotionKwh," if int(pv) < 243 else "if (closed && t.energySplitModel != null) ...<String, dynamic>{\n'energy_motion_kwh': t.energyMotionKwh,") in _cx_cs,
         "energySplitModel: parseStrN(j['energy_split_model'])," in _cx_cs,
         # +225: повторная отправка через список, не правкой множества (CZ3).
         '_repushTripIds.addAll(ids);' in _cx_cs,
@@ -13428,7 +13428,7 @@ if int(pv) >= 225:
         '_pushedTripIds' not in _cz3_rq,
         'if (!_initialized) {\n_repushTripIds.addAll(_readIntList(prefs, _kRepushTripIds));\n}' in _cz3_rq,
         -1 < _cz3_i_snap < _cz3_i_read,
-        '.where((t) => _tripNeedsPush(t, repushAtRead))' in _cz3_st,
+        ('.where((t) => _tripNeedsPush(t, repushAtRead))' if int(pv) < 243 else '.where((t) => _tripNeedsPush(t, repushAtRead) || _openTripDue(t))') in _cz3_st,
         'final resent = sent.intersection(repushAtRead);\n_repushTripIds.removeAll(resent);' in _cz3_st,
         '(!_pushedTripIds.contains(t.id) || repush.contains(t.id));' in _cz_cs,
         'allTrips.where((t) => _tripNeedsPush(t, _repushTripIds)).length;' in _cz_cs,
@@ -13490,7 +13490,7 @@ if int(pv) >= 226:
     _da1 = [
         '_repushTripIds.clear();' not in _da_cs,
         'if (_splitMissingInCloud(existing, data)) {\nsplitBehindCloud.add(existing.id);' in _da1_ex,
-        'await _db.into(_db.trips).insert(_tripCompanionFromJson(data));\nrestoredTripIds.add(newLocalId);' in _da_cs,
+        ('await _db.into(_db.trips).insert(_tripCompanionFromJson(data));\nrestoredTripIds.add(newLocalId);' if int(pv) < 243 else 'await _db.into(_db.trips).insert(_tripCompanionFromJson(data));\nif (uuid is String) await _relinkWaitingSnapshots(uuid, newLocalId);\nrestoredTripIds.add(newLocalId);') in _da_cs,
         _da1_i_tail > -1 and '_pushedTripIds.add(t.id);' in _da1_tail,
         'if (t.endedAt != null) {\n_pushedTripIds.add(t.id);' not in _da_cs,
         'if (splitBehindCloud.isNotEmpty) {\n_repushTripIds.addAll(splitBehindCloud);\nawait _saveRepushTripIds(prefs);' in _da1_tail,
@@ -14263,7 +14263,7 @@ if int(pv) >= 233:
         'if (_running) return Future<void>.value();\nfinal pending = _streamStarting;\nif (pending != null) {' in _dh5_fn and 'return pending;' in _dh5_fn,
         'final f = _startStreamOnce();\n_streamStarting = f;\nreturn f.whenComplete(() => _streamStarting = null);' in _dh5_fn,
         # v0.2.36+235: перед подпиской — сброс флагов кабеля и тока (DJ2).
-        ('Future<void> _startStreamOnce() async {\n_sub = _hal.events.listen(_onEvent' if int(pv) < 235 else 'Future<void> _startStreamOnce() async {\n_forgetChargePresence(packCurrent: true, why: \'stream start\');\n_halChargeByCurrentLogged = false;\n_sub = _hal.events.listen(_onEvent' if int(pv) < 236 else 'Future<void> _startStreamOnce() async {\n_forgetChargePresence(packCurrent: true, why: \'stream start\');\n_halChargeByCurrentLogged = false;\n_chargeStageEverLogged = false;\n_chargeStageLogged = null;\n_chargedThisPlugIn = false;\n_sub = _hal.events.listen(_onEvent') in _dh_hts,
+        ('Future<void> _startStreamOnce() async {\n_sub = _hal.events.listen(_onEvent' if int(pv) < 235 else 'Future<void> _startStreamOnce() async {\n_forgetChargePresence(packCurrent: true, why: \'stream start\');\n_halChargeByCurrentLogged = false;\n_sub = _hal.events.listen(_onEvent' if int(pv) < 236 else 'Future<void> _startStreamOnce() async {\n_forgetChargePresence(packCurrent: true, why: \'stream start\');\n_halChargeByCurrentLogged = false;\n_chargeStageEverLogged = false;\n_chargeStageLogged = null;\n_chargedThisPlugIn = false;\n' + ('' if int(pv) < 243 else '_ctrlByte0 = null;\n_ctrlByte0AtMs = null;\n_carLoad.reset();\n_carLoadGunIn = null;\n') + '_sub = _hal.events.listen(_onEvent') in _dh_hts,
     ]
     if all(_dh5): ok('DH5 a second HAL stream start joins the one in flight instead of subscribing twice')
     else: fail(f'DH5 single-flight stream start drifted: {_dh5}')
@@ -14462,7 +14462,7 @@ if int(pv) >= 235:
         # поля с потребителями идут в _latest только через _consumeFirehose
         # (DK2); кандидат по-прежнему мимо.
         (('if (e.firehose == HalEvent.firehoseConfirmed) {\n_logHalDiag(e, d, every: _kFirehoseSampleEvery);\n_feedFirehose(e, d);\n} else {\n_logHalDiag(e, d, every: Duration.zero);\n}' in _dj1_fn) if int(pv) < 236 else
-         ('if (e.firehose == HalEvent.firehoseConfirmed) {\nif (_fhStateNames.contains(e.name)) {\nfinal changed = _fhStateLast[e.name] != d;\n_fhStateLast[e.name] = d;\n_logHalDiag(e, d,\nevery: changed ? Duration.zero : _kFirehoseStateEvery);\n} else {\n_logHalDiag(e, d, every: _kFirehoseSampleEvery);\n}\n_feedFirehose(e, d);\n_consumeFirehose(e.name, d);\n' + ("" if int(pv) < 238 else "if (e.name == 'gb_remaining_energy_kwh') _feedStoredEnergy(d);\n") + '} else {\n_logHalDiag(e, d, every: Duration.zero);\n}' in _dj1_fn))
+         ('if (e.firehose == HalEvent.firehoseConfirmed) {\nif (_fhStateNames.contains(e.name)) {\nfinal changed = _fhStateLast[e.name] != d;\n_fhStateLast[e.name] = d;\n_logHalDiag(e, d,\nevery: changed ? Duration.zero : _kFirehoseStateEvery);\n} else {\n_logHalDiag(e, d, every: _kFirehoseSampleEvery);\n}\n_feedFirehose(e, d);\n_consumeFirehose(e.name, d);\n' + ("" if int(pv) < 238 else "if (e.name == 'gb_remaining_energy_kwh') _feedStoredEnergy(d);\n") + ('} else {\n_logHalDiag(e, d, every: Duration.zero);\n}' if int(pv) < 243 else "} else {\n_logHalDiag(e, d, every: Duration.zero);\nif (e.name == 'fh_charging_ctrl_byte0') {\n_ctrlByte0 = d;\n_ctrlByte0AtMs = _halDiagClock.elapsedMilliseconds;\n_trackChargeStage();\n}\n}") in _dj1_fn))
         and '_latest' not in _dj1_fn,
         'static const Duration _kFirehoseSampleEvery = Duration(seconds: 1);' in _dj_hts,
         'final nowMs = _halDiagClock.elapsedMilliseconds;' in _dj1_log and 'DateTime.now()' not in _dj1_log and 'if (last != null && nowMs - last < every.inMilliseconds) return;' in _dj1_log and 'final Stopwatch _halDiagClock = Stopwatch()..start();' in _dj_hts,
@@ -14596,8 +14596,8 @@ if int(pv) >= 236:
         # Память подключения: ставят 1 и 2, снимает только «пистолета нет»;
         # ведёт её _trackChargeStage до расчёта этапа, сбрасывают старт и
         # остановка потока и сброс флагов кабеля.
-        and ("if (gun != null && gun.round() == 1) return false;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev, {double? deviceState, double? gun}) {') if int(pv) < 240 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState, double? gun, bool storedRise = false}) {'))
-        and -1 < _dk2_trk.find(('_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun);' if int(pv) < 240 else '_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun, storedRise: storedRise);')) < _dk2_trk.find('final stage = halChargeStage;')
+        and ("if (gun != null && gun.round() == 1) return false;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev, {double? deviceState, double? gun}) {') if int(pv) < 240 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState, double? gun, bool storedRise = false}) {') if int(pv) < 243 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\nif (ds == 15 &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0}) {'))
+        and -1 < _dk2_trk.find(('_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun);' if int(pv) < 240 else ('_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun, storedRise: storedRise);' if int(pv) < 243 else '_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds,\ngun: i.gun,\nstoredRise: storedRise,\nctrlByte0: b0);'))) < _dk2_trk.find('final stage = halChargeStage;')
         and '_gunConnectLastVal = null;\n_chargedThisPlugIn = false;' in _dk_hts and _dk_hts.count('_chargedThisPlugIn = false;') == 4,
         "final fds = _fhFresh('fh_charging_device_state');\nfinal fgun = _fhFresh('fh_charging_gun_connect_state');" in _dk2_in and "ds: fds ?? halValue('charging_device_state')," in _dk2_in and "gun: fgun != null ? fgun + 1 : halValue('charging_gun_connect_state')," in _dk2_in and 'double? _fhFresh(String name) => halFresh(name) ? halValue(name) : null;' in _dk_hts,
         'if (!_running) return null;\nfinal i = _chargeInputs;\nreturn chargeStageOf(\ndeviceState: i.ds,\ngun: i.gun,\nchargedThisPlugIn: _chargedThisPlugIn,\n);' in _dk2_get and 'if (!_running) return false;\nfinal stage = halChargeStage;\nif (stage != null) return stage == ChargeStage.charging;' in _dk_fn(_dk_hts, 'bool get halChargingActive {'),
@@ -14655,7 +14655,7 @@ if int(pv) >= 236:
         -1 < _dk4_p_hal < _dk4_p_ac and '_outsideTempCheck.feedHal(\nv.toDouble(), _halDiagClock.elapsedMilliseconds);' in _dk_on,
         'static const int holdMs = 10000;' in _dk_cs and 'if ((c - e).abs() < 0.5) {\n_expect = null;\n_sinceMs = null;\nreturn false;\n}\nif (untrusted || nowMs - since < holdMs) return false;\nuntrusted = true;' in _dk4_ff,
         "if (name == 'fh_temp_out_c') {\nif (_outsideTempCheck.feedFirehose(\nd, _halDiagClock.elapsedMilliseconds)) {" in _dk2_use and 'if (_outsideTempCheck.untrusted) {\n_latest.remove(name);\nreturn;\n}' in _dk2_use,
-        '_firehoseCheck.resetForTrip();\n_outsideTempCheck.resetForTrip();' in _dk_hts and '_chargedCounter.forget();\n_chargedThisPlugIn = false;\n_outsideTempCheck.resetForTrip();' in _dk_hts,
+        '_firehoseCheck.resetForTrip();\n_outsideTempCheck.resetForTrip();' in _dk_hts and ('_chargedCounter.forget();\n_chargedThisPlugIn = false;\n_outsideTempCheck.resetForTrip();' if int(pv) < 243 else '_chargedCounter.forget();\n_chargedThisPlugIn = false;\n_ctrlByte0 = null;\n_ctrlByte0AtMs = null;\n_carLoad.reset();\n_carLoadGunIn = null;\n_outsideTempCheck.resetForTrip();') in _dk_hts,
         'bool get halOutsideTempUntrusted;\n}' in _dk_hts and 'bool get halOutsideTempUntrusted =>\n_outsideTempCheck.untrusted ||\n_firehoseCheck.state == FirehoseCheck.mismatch;' in _dk_hts,
         "debugPrint('Atlas: outside temperature DIVERGES from HAL '" in _dk_hts,
         "test('расхождение держится 10 с — недостоверно до новой поездки', () {" in _dk_t1,
@@ -14985,7 +14985,7 @@ if int(pv) >= 240:
     _do2 = [
         'if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;' in _do_cs,
         '_persistStoredEnergy(sum: true);\n_trackChargeStage(storedRise: true);\n_scheduleNotify();' in _do_ht,
-        'deviceState: i.ds, gun: i.gun, storedRise: storedRise);' in _do_ht,
+        ('deviceState: i.ds, gun: i.gun, storedRise: storedRise);' if int(pv) < 243 else 'deviceState: i.ds,\ngun: i.gun,\nstoredRise: storedRise,\nctrlByte0: b0);') in _do_ht,
         "test('+240: рост остатка после сна — «закончена», пока пистолет '" in _do_t_cs and 'ChargeStage.finished);' in _do_t_cs,
     ]
     if all(_do2): ok('DO2 finished after head-unit sleep: a confirmed rise of the remaining energy sets the plug-in memory, gun out clears it, the stage is still decided in chargeStageOf')
@@ -15102,7 +15102,7 @@ if int(pv) >= 241:
         'if (clientTripId is int && clientTripId > maxCtid) {\nmaxCtid = clientTripId;\n}' in _dp_cs and 'if (snapCtid is int && snapCtid > maxCtid) maxCtid = snapCtid;' in _dp_cs and _dp_cs.count('await _raiseTripIdFloor(maxCtid);') == 2,
         'if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {\nsRelinked++;\n}' in _dp_cs and 'return await _relinkPulledSnapshot(existing, data)\n? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp_cs and 'if (existing.tripId != null) return false;' in _dp_cs and 'if (a == _SnapApply.relinked) sRel++;' in _dp_cs,
         "final exact = _pullTripMap['$dev:$ctid'];\nif (exact != null) return exact;" in _dp3_rs and 'if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||\nt.isAfter(end.add(_kSnapTripSlack))) {' in _dp3_rs and 'static const Duration _kSnapTripSlack = Duration(minutes: 2);' in _dp_cs,
-        'final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);' in _dp_cs and 'tripIdMap[rawTripId]' not in _dp_cs and 'tripId: await _resolveSnapshotTripId(data)));' in _dp_cs,
+        'final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);' in _dp_cs and 'tripIdMap[rawTripId]' not in _dp_cs and ('tripId: await _resolveSnapshotTripId(data)));' if int(pv) < 243 else 'final tripId = await _resolveSnapshotTripId(data);\nfinal snapId = await _db.into(_db.snapshots)\n.insert(_snapshotCompanionFromJson(data, tripId: tripId));') in _dp_cs,
         # v0.2.43+242: каждый выход приёма снимка — _SnapApply; в +241 одна
         # ветка осталась `return false` от прежнего bool, сборка CI упала.
         int(pv) < 242 or (_dp3_ap.count('return _SnapApply.') == 3 and '? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp3_ap and re.search(r'return (true|false);', _dp3_ap) is None),
@@ -15135,6 +15135,127 @@ if int(pv) >= 241:
     else: fail(f'DP5 range wait drifted: {_dp5}')
 else:
     ok(f"Part DP skipped (build +{pv}, Friend 3 rules of 29.11 and cloud after restore land in +241)")
+
+# ─────────────── Part DQ — +243: открытая поездка в облако, trip_client_uuid у снимка, AC-зарядка ───────────────
+if int(pv) >= 243:
+    _dq_rd = lambda pth: re.sub(r'\n\s*\n', '\n', re.sub(r'\n[ \t]+', '\n', _strip_comments_safe((root / pth).read_text())))
+    _dq_cs = _dq_rd('lib/services/cloud_sync_service.dart')
+    _dq_ht = _dq_rd('lib/services/hal_telemetry_service.dart')
+    _dq_ch = _dq_rd('lib/services/charge_state.dart')
+    _dq_cv = _dq_rd('lib/screens/wide/charging_view_wide.dart')
+    _dq_bn = _dq_rd('lib/widgets/charging_banner.dart')
+    _dq_da = _dq_rd('lib/screens/dashboard.dart')
+    _dq_l10n = (root / 'lib/l10n/strings.dart').read_text()
+    _dq_k = 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/hal/'
+    _dq_ov = _dq_rd(_dq_k + 'CompanionDecoderOverrides.kt')
+    _dq_sk = _dq_rd(_dq_k + 'DecodedStreamSink.kt')
+    _dq_ho = _dq_rd(_dq_k + 'HalOut.kt')
+    _dq_fh = (root / (_dq_k + 'FirehoseFieldTable.kt')).read_text()
+    _dq_test = (root / 'test/charge_state_test.dart').read_text()
+
+    # DQ1: ОТКРЫТАЯ ПОЕЗДКА В ОБЛАКО. Первая отправка — через 3 минуты после
+    # того, как процесс увидел поездку открытой, дальше раз в 5 минут, по
+    # Stopwatch; только с client_uuid; отправленной открытая не становится;
+    # без ended_at, разделения и extra; строки app_log.
+    _dq1_due = _dk_fn(_dq_cs, 'bool _openTripDue(Trip t) {')
+    _dq1_st = _dk_fn(_dq_cs, 'Future<void> _syncTrips() async {')
+    _dq1_js = _dk_fn(_dq_cs, 'Map<String, dynamic> _tripToJson(Trip t) {')
+    _dq1 = [
+        'static const int _kOpenTripFirstMs = 3 * 60 * 1000;' in _dq_cs and 'static const int _kOpenTripEveryMs = 5 * 60 * 1000;' in _dq_cs,
+        'if (t.endedAt != null) return false;\nif (!_uuidMapInitialDone || t.clientUuid == null) return false;\nfinal seen = _openSeen[t.id];\nif (seen == null || seen.elapsedMilliseconds < _kOpenTripFirstMs) {\nreturn false;\n}\nfinal sent = _openSentAt[t.id];\nreturn sent == null || sent.elapsedMilliseconds >= _kOpenTripEveryMs;' in _dq1_due and 'DateTime' not in _dq1_due,
+        '_trackOpenTrips(all);\nfinal pending = all\n.where((t) => _tripNeedsPush(t, repushAtRead) || _openTripDue(t))' in _dq1_st and '_openSeen.removeWhere((id, _) => !open.contains(id));\n_openSentAt.removeWhere((id, _) => !open.contains(id));' in _dq_cs and "_openSeen.putIfAbsent(id, () => Stopwatch()..start());" in _dq_cs,
+        'final sent = {\nfor (final t in batch)\nif (t.endedAt != null) t.id,\n};\n_pushedTripIds.addAll(sent);' in _dq1_st and '_noteOpenTripsSent(sentOpen, batch.where((t) => t.endedAt != null));' in _dq1_st and '_openSentAt[t.id] = Stopwatch()..start();' in _dq_cs,
+        "final closed = t.endedAt != null;" in _dq1_js and "if (closed) 'ended_at': t.endedAt!.toUtc().toIso8601String()," in _dq1_js and "if (closed && t.energySplitModel != null) ...<String, dynamic>{" in _dq1_js and "if (closed) 'extra': _decodeExtraOrNull(t.extra)," in _dq1_js and all(("'" + k + "': t.") in _dq1_js for k in ('end_soc', 'end_odometer', 'avg_consumption_kwh_100km', 'avg_moving_speed_kmh', 'notes')),
+        "debugPrint('CloudSync: open trip ${t.id} sent '" in _dq_cs and "debugPrint('CloudSync: closed trip ${t.id} sent (was sent open)');" in _dq_cs,
+    ]
+    if all(_dq1): ok('DQ1 open trip to the cloud during the drive: first send 3 min after the process saw it open, then every 5 min, Stopwatch only, needs client_uuid, never marked pushed, sent without ended_at, split and extra (end_soc, end_odometer, averages and notes always), app_log markers for open and closed')
+    else: fail(f'DQ1 open trip push drifted: {_dq1}')
+
+    # DQ2: trip_client_uuid У СНИМКА. Отправка — по локальной поездке, только
+    # uuid правильной формы; приём — uuid первым; снимок без своей поездки
+    # ждёт её (карта с потолком, сохраняется в обоих проходах), вставка
+    # поездки привязывает ждущие.
+    _dq2_js = _dk_fn(_dq_cs, 'Map<String, dynamic> _snapshotToJson(\nSnapshot s, Map<int, String> tripUuids) {')
+    _dq2_rs = _dk_fn(_dq_cs, 'Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,\n[Map<int, int>? pageMap]) async {')
+    _dq2 = [
+        "final tripUuid = u != null && _kUuidShape.hasMatch(u) ? u : null;" in _dq2_js and "if (_uuidMapInitialDone && tripUuid != null)\n'trip_client_uuid': tripUuid," in _dq2_js and "'items': [for (final s in batch) _snapshotToJson(s, tripUuids)]," in _dq_cs,
+        _dq2_rs.find("final tripUuid = data['trip_client_uuid'];\nif (tripUuid is String) {\nreturn (await _db.getTripByClientUuid(tripUuid))?.id;\n}") > -1 and _dq2_rs.find("final tripUuid = data['trip_client_uuid'];") < _dq2_rs.find("final ctid = data['client_trip_id'];"),
+        _dq_cs.count('_noteSnapWait(') == 4 and 'if (tripId == null) _noteSnapWait(snapId, data);' in _dq_cs and 'if (mappedTripId == null) _noteSnapWait(snapId, data);' in _dq_cs and 'if (tripId == null) {\n_noteSnapWait(existing.id, data);\nreturn false;\n}' in _dq_cs,
+        'static const int _kSnapWaitMax = 2000;' in _dq_cs and 'if (_snapWait.length > _kSnapWaitMax) {' in _dq_cs and _dq_cs.count('await _saveSnapWait(prefs);') == 2 and 'final waitRaw = prefs.getString(_kPullSnapWait);' in _dq_cs,
+        _dq_cs.count('_relinkWaitingSnapshots(uuid, ') == 2 and 'await _db.setSnapshotTripId(id, tripId);\n_snapWait.remove(id);' in _dq_cs,
+    ]
+    if all(_dq2): ok('DQ2 trip_client_uuid on snapshots: sent from the local trip with a uuid-shaped value only, taken first on pull, a snapshot without its trip waits in a capped persisted map, inserting the trip relinks the waiting ones (pull and restore)')
+    else: fail(f'DQ2 snapshot trip uuid drifted: {_dq2}')
+
+    # DQ3: ОТКРЫТАЯ ПОЕЗДКА ИЗ ОБЛАКА НЕ ВСТАВЛЯЕТСЯ — ни приёмом, ни
+    # Restore; номер её всё равно поднимает счётчик.
+    _dq3_ap = _dk_fn(_dq_cs, 'Future<_PullApply> _applyPulledTrip(Map<String, dynamic> data) async {')
+    _dq3 = [
+        "if (existing == null) {\nif (data['ended_at'] == null) return _PullApply.skippedOpen;\nfinal newId =" in _dq3_ap and 'skippedBad, skippedOpen }' in _dq_cs and 'if (r != _PullApply.skippedBad && r != _PullApply.skippedOpen) {' in _dq_cs,
+        "if (data['ended_at'] == null) {\ntSkipOpen++;\ncontinue;\n}\nfinal newLocalId =" in _dq_cs and _dq_cs.find('if (clientTripId is int && clientTripId > maxCtid) {') < _dq_cs.find('tSkipOpen++;'),
+    ]
+    if all(_dq3): ok('DQ3 an open trip from the cloud is not inserted by the pull or the restore (the orphan close of the OBD path would close it its own way), its number still raises the trip id floor')
+    else: fail(f'DQ3 open trip from the cloud drifted: {_dq3}')
+
+    # DQ4: «ЗАКОНЧЕНА» ПО БАЙТУ 0 = 4. Правило в charge_state.dart: 15 +
+    # пистолет AC + байт 4, «пистолета нет» первым; байт держит сервис по
+    # монотонным часам, не дольше 15 с, при недостоверном firehose — нет.
+    _dq4_nc = _dk_fn(_dq_ch, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0}) {')
+    _dq4_fr = _dk_fn(_dq_ht, 'double? get _ctrlByte0Fresh {')
+    _dq4 = [
+        _dq4_nc.find('if (gun != null && gun.round() == 1) return false;') > -1 and _dq4_nc.find('if (gun != null && gun.round() == 1) return false;') < _dq4_nc.find('ctrlByte0.round() == 4') and 'if (ds == 15 &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}' in _dq4_nc,
+        'if (_firehoseCheck.state == FirehoseCheck.mismatch) return null;' in _dq4_fr and 'if (_halDiagClock.elapsedMilliseconds - at > _kCtrlByte0FreshMs) {' in _dq4_fr and 'static const int _kCtrlByte0FreshMs = 15000;' in _dq_ht,
+        "if (e.name == 'fh_charging_ctrl_byte0') {\n_ctrlByte0 = d;\n_ctrlByte0AtMs = _halDiagClock.elapsedMilliseconds;\n_trackChargeStage();\n}" in _dq_ht and 'final b0 = _ctrlByte0Fresh;' in _dq_ht and "' b0=${b0?.toStringAsFixed(0) ?? '-'}'" in _dq_ht,
+    ]
+    if all(_dq4): ok('DQ4 finished by byte 0 = 4: rule in charge_state.dart (state 15, AC gun, byte 4; gun out checked first, so byte 4 after unplug does nothing), the byte held by the service on the monotonic clock for 15 s, not used while the firehose is untrusted, stage line logs it')
+    else: fail(f'DQ4 byte 0 rule drifted: {_dq4}')
+
+    # DQ5: «МАШИНА ПОТРЕБЛЯЕТ». Климат до подключения фиксирует
+    # CarLoadBeforePlug (окно 120 с, покрытие 60 с, отставание 5 с по обоим
+    # часам, ниже нуля — 0); сервис кормит его в P без пистолета и
+    # фиксирует на вставке; экран только подписывает halCarLoad.
+    _dq5_fz = _dk_fn(_dq_ch, 'void freeze(int monoMs, int wallMs) {')
+    _dq5_fd = _dk_fn(_dq_ht, 'void _feedCarLoad() {')
+    _dq5_pl = _dk_fn(_dq_ht, 'void _trackCarLoadPlug(double? gun) {')
+    _dq5 = [
+        'static const int windowMs = 120000;' in _dq_ch and 'static const int minSpanMs = 60000;' in _dq_ch and 'static const int maxLagMs = 5000;' in _dq_ch and 'static const int maxSamples = windowMs ~/ sampleEveryMs + 1;' in _dq_ch and 'if (_s.length > maxSamples) _s.removeAt(0);' in _dq_ch,
+        'if (lastMono > maxLagMs || lastWall < 0 || lastWall > maxLagMs) return;\nif (win.last.mono - win.first.mono < minSpanMs) return;' in _dq5_fz and '_climate = c < 0 ? 0.0 : c;' in _dq5_fz,
+        'if (!_running || _carLoadGunIn != false) return;\nfinal g = halGear;\nif (g == null || g.round() != 1) return;' in _dq5_fd and '_feedParkedClimate();\n_feedCarLoad();' in _dq_ht,
+        'if (!inNow) {\nif (was == true) _carLoad.reset();\nreturn;\n}\nif (was == true || _carLoad.frozen) return;\n_carLoad.freeze(' in _dq5_pl and "debugPrint('Charge: car load before plug '" in _dq5_pl and '_trackCarLoadPlug(i.gun);\nfinal stage = halChargeStage;' in _dq_ht,
+        'return (kw: board + (c ?? 0), boardKw: board, climateKw: c);' in _dq_ht and 'final carLoad = hal.halCarLoad;' in _dq_cv and "else if (carLoad != null)\nS.of(carLoad.climateKw != null\n? 'chg.car_load'\n: 'chg.car_load_12v')" in _dq_cv and 'CarLoadBeforePlug' not in _dq_cv and 'board12' not in _dq_cv,
+    ]
+    if all(_dq5): ok('DQ5 car load while charging: 12 V live plus climate taken from the 120 s before plug-in (60 s coverage, last sample within 5 s on both clocks, below 0 is 0), fed in P without the gun, frozen at plug-in with an app_log line, the screen only labels halCarLoad')
+    else: fail(f'DQ5 car load drifted: {_dq5}')
+
+    # DQ6: ПОДПИСИ «В БАТАРЕЮ». Плитка, график, баннер и строка дашборда.
+    _dq6 = [
+        "'chg.power_hdr': 'POWER INTO BATTERY'," in _dq_l10n and "'chg.power_hdr': 'МОЩНОСТЬ В БАТАРЕЮ'," in _dq_l10n and "'chg.power': 'МОЩНОСТЬ В БАТАРЕЮ'," in _dq_l10n,
+        all(_dq_l10n.count("'" + k + "':") == 2 for k in ('chg.car_load', 'chg.car_load_12v', 'chg.kw_into_batt')),
+        "parts.add(S.of('chg.kw_into_batt')\n.replaceFirst('{kw}', kw.toStringAsFixed(1)));" in _dq_bn and "S.of('chg.kw_into_batt').replaceFirst('{kw}', s.chargingPowerKw!.toStringAsFixed(1))" in _dq_da,
+    ]
+    if all(_dq6): ok('DQ6 pack power labelled into the battery on the tile, the chart, the banner and the dashboard line, both languages')
+    else: fail(f'DQ6 into-battery labels drifted: {_dq6}')
+
+    # DQ7: ДИАГНОСТИКА В СЛОЕ COMPANION. Две подписки зарядки (state_raw),
+    # поле firehose 0x448 байт 5 кандидатом; вендорная таблица не тронута.
+    _dq7 = [
+        'val extraChargingFids: IntArray = intArrayOf(0x44900842, 0x0A50000E, 0x44F00831)' in _dq_ov and '"BYDAutoChargingDevice" to extraChargingFids' in _dq_ov,
+        'FirehoseField("fh_448_b5_raw", 0x0448, 0, 40, 8,' in _dq_ov and 'thermal' not in _dq_ov.lower() and 'confirmed = true' not in _dq_ov[_dq_ov.find('val extraFirehoseFields'):_dq_ov.find('private val extraFirehoseByFrame')] and _dq_ov.find('private val extraFirehoseByFrame') > _dq_ov.find('val extraFirehoseFields') > -1 and 'fh_448_b5_raw' not in _dq_fh,
+        'val fields = FirehoseFieldTable.fieldsFor(frame.first, frame.second) +\nCompanionDecoderOverrides.extraFirehoseFor(frame.first, frame.second)' in _dq_sk,
+        '(FirehoseFieldTable.fields + CompanionDecoderOverrides.extraFirehoseFields)\n.filter { !it.confirmed }' in _dq_ho,
+    ]
+    if all(_dq7): ok('DQ7 diagnostics in the companion layer: charging schedule state and AC current type subscribed as state_raw, firehose 0x448 byte 5 as a raw candidate of unknown purpose (not a climate flag) kept out of the journal, vendored tables untouched')
+    else: fail(f'DQ7 diagnostics drifted: {_dq7}')
+
+    # DQ8: ТЕСТЫ.
+    _dq8 = [
+        "test('+243: DEVICE_STATE 15, пистолет AC и байт 0 = 4 — «закончена»'" in _dq_test and "test('+243: 28.11 — байт 0 = 4 после вынимания не ставит «закончена»'" in _dq_test,
+        "test('+243: голова проснулась на кабеле — климата нет'" in _dq_test and "expect(c.climateKw, closeTo(1.24, 1e-9));" in _dq_test,
+    ]
+    if all(_dq8): ok('DQ8 tests: byte 0 rule incl. the 28.11 unplug case, car load window incl. sleep and short window')
+    else: fail(f'DQ8 tests drifted: {_dq8}')
+else:
+    ok(f"Part DQ skipped (build +{pv}, open trip push and AC charging items land in +243)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -324,4 +324,104 @@ void main() {
       expect(fresh.lastKwh, 50);
     });
   });
+
+  group('+243: байт 0 = 4 и «машина потребляет»', () {
+    test('+243: DEVICE_STATE 15, пистолет AC и байт 0 = 4 — «закончена»', () {
+      // Утро после зарядки во сне: голова проснулась, роста остатка не
+      // видно (нет прежнего значения), байт 0 = 4 при вставленном AC.
+      final charged =
+          nextChargedThisPlugIn(false, deviceState: 15, gun: 2, ctrlByte0: 4);
+      expect(charged, isTrue);
+      expect(
+          chargeStageOf(deviceState: 15, gun: 2, chargedThisPlugIn: charged),
+          ChargeStage.finished);
+      // Покой без зарядки (6) и зарядка (5) признака не ставят.
+      expect(nextChargedThisPlugIn(false, deviceState: 15, gun: 2, ctrlByte0: 6),
+          isFalse);
+      expect(nextChargedThisPlugIn(false, deviceState: 15, gun: 2, ctrlByte0: 5),
+          isFalse);
+      // Только AC: DC-пистолет (3) и пистолет не известен — нет.
+      expect(nextChargedThisPlugIn(false, deviceState: 15, gun: 3, ctrlByte0: 4),
+          isFalse);
+      expect(nextChargedThisPlugIn(false, deviceState: 15, ctrlByte0: 4),
+          isFalse);
+      // Байт не известен — прежнее поведение.
+      expect(nextChargedThisPlugIn(false, deviceState: 15, gun: 2), isFalse);
+    });
+
+    test('+243: 28.11 — байт 0 = 4 после вынимания не ставит «закончена»',
+        () {
+      // 15:09:40 пистолет 0 (HAL 1), 15:10:15 байт 0 = 4.
+      var charged = true;
+      charged = nextChargedThisPlugIn(charged, deviceState: 15, gun: 1);
+      expect(charged, isFalse);
+      charged =
+          nextChargedThisPlugIn(charged, deviceState: 15, gun: 1, ctrlByte0: 4);
+      expect(charged, isFalse);
+      expect(
+          chargeStageOf(deviceState: 15, gun: 1, chargedThisPlugIn: charged),
+          ChargeStage.none);
+    });
+
+    test('+243: климат до подключения — пак минус 12 В за окно перед вставкой',
+        () {
+      final c = CarLoadBeforePlug();
+      // 27.11: пак разряд ~1.6 кВт, из них 12 В ~0.36 кВт; 120 с по секунде.
+      for (var t = 0; t <= 120; t++) {
+        c.feed(t * 1000, 1000000 + t * 1000, 1.6, 0.36);
+      }
+      c.freeze(121000, 1000000 + 121000);
+      expect(c.frozen, isTrue);
+      expect(c.climateKw, closeTo(1.24, 1e-9));
+      expect(c.packMeanKw, closeTo(1.6, 1e-9));
+      // Значение зафиксировано: новые отсчёты его не меняют.
+      c.feed(130000, 1000000 + 130000, 5.0, 0.3);
+      expect(c.climateKw, closeTo(1.24, 1e-9));
+      c.reset();
+      expect(c.frozen, isFalse);
+      expect(c.climateKw, isNull);
+    });
+
+    test('+243: климат ниже нуля — 0', () {
+      final c = CarLoadBeforePlug();
+      for (var t = 0; t <= 90; t++) {
+        c.feed(t * 1000, t * 1000, 0.3, 0.38);
+      }
+      c.freeze(91000, 91000);
+      expect(c.climateKw, 0.0);
+    });
+
+    test('+243: голова проснулась на кабеле — климата нет', () {
+      // Отсчётов перед вставкой нет вовсе.
+      final empty = CarLoadBeforePlug()..freeze(5000, 5000);
+      expect(empty.frozen, isTrue);
+      expect(empty.climateKw, isNull);
+      // Отсчёты до сна: монотонные часы стояли, настенные ушли на 8 часов.
+      final slept = CarLoadBeforePlug();
+      for (var t = 0; t <= 120; t++) {
+        slept.feed(t * 1000, t * 1000, 1.6, 0.36);
+      }
+      slept.freeze(121000, 121000 + 8 * 3600 * 1000);
+      expect(slept.climateKw, isNull);
+    });
+
+    test('+243: окно короче минуты — климата нет', () {
+      final c = CarLoadBeforePlug();
+      for (var t = 0; t <= 40; t++) {
+        c.feed(t * 1000, t * 1000, 1.6, 0.36);
+      }
+      c.freeze(41000, 41000);
+      expect(c.climateKw, isNull);
+    });
+
+    test('+243: в окно идут только последние 120 с, буфер ограничен', () {
+      final c = CarLoadBeforePlug();
+      // 10 минут: первые 8 — климат 3 кВт, последние 2 — 1 кВт.
+      for (var t = 0; t <= 600; t++) {
+        c.feed(t * 1000, t * 1000, t <= 480 ? 3.36 : 1.36, 0.36);
+      }
+      c.freeze(600500, 600500);
+      expect(c.climateKw, closeTo(1.0, 0.05));
+    });
+  });
 }

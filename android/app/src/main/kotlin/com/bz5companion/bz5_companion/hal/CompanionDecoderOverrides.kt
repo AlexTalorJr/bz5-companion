@@ -160,8 +160,45 @@ object CompanionDecoderOverrides {
         0x48D00008, 0x48D0000B, 0x48600008, 0x48600010,
         0x31000040
     )
-    val extraChargingFids: IntArray = intArrayOf(0x44900842)
+    /*
+     * v0.2.44+243: ещё два сигнала зарядки, только для диагностики (сырой
+     * записью state_raw_<FID>, на экран не идут). Оба в каталоге bZ5 —
+     * push, класс Charging. В явном списке Charging вендорных
+     * streamingTargets их нет; 0x44F00831 стоял только в defaultTargets
+     * recon, поэтому у companion не пришёл ни разу.
+     *   0x0A50000E CHARGING_SCHEDULE_ENABLE_STATE — зарядка по расписанию
+     *     включена: тогда старт зарядки не совпадает с подключением.
+     *   0x44F00831 CHARGING_AC_CHARGING_CURRENT_TYPE — тип тока AC-зарядки.
+     */
+    val extraChargingFids: IntArray = intArrayOf(0x44900842, 0x0A50000E, 0x44F00831)
     val statisticStateFids: IntArray = intArrayOf(0x2F300030)
+
+    /**
+     * v0.2.44+243 — ПОЛЯ FIREHOSE СЛОЯ COMPANION. Вендорная таблица
+     * (FirehoseFieldTable, SHA-пиннута) не правится; кандидаты, которых в
+     * ней ещё нет, лежат здесь и идут тем же путём, что кандидаты таблицы:
+     * сырыми, не чаще раза в 5 с на имя, только в живой поток (в журнал —
+     * нет, HalOut.FIREHOSE_JOURNAL_SKIP). Переносятся в recon через Друга 3.
+     *
+     * fh_448_b5_raw — кадр 0x448, бит 40, 8 бит. Друг 3, 01.12: не
+     * признак климата, как предполагалось 30.11 (тот байт — другой в
+     * единой нумерации данных). На стоянке 0x20/0x24, в движении 0–254
+     * примерно пропорционально скорости; назначение не ясно. Пишется
+     * сырым, ни в какой признак не входит. Имя нейтральное, без намёка
+     * на климат; то же имя Друг 3 возьмёт при внесении в recon.
+     */
+    val extraFirehoseFields: List<FirehoseField> = listOf(
+        FirehoseField("fh_448_b5_raw", 0x0448, 0, 40, 8,
+            notes = "CANDIDATE, purpose unknown (Friend 3, 01.12): parked 0x20/0x24, " +
+                "driving 0-254 roughly with speed; not a climate flag")
+    )
+
+    private val extraFirehoseByFrame: Map<Long, List<FirehoseField>> =
+        extraFirehoseFields.groupBy { (it.canId.toLong() shl 8) or it.page.toLong() }
+
+    /** Поля слоя companion для кадра, либо пустой список. */
+    fun extraFirehoseFor(canId: Int, page: Int): List<FirehoseField> =
+        extraFirehoseByFrame[(canId.toLong() shl 8) or page.toLong()] ?: emptyList()
 
     /** Device key → fids written raw as `state_raw_<FID>` by the sink. */
     val stateRawFids: Map<String, Set<Long>> = mapOf(

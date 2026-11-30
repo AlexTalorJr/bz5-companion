@@ -396,6 +396,7 @@ class _TopHeroRow extends StatelessWidget {
     // v0.2.24+223: ток батареи в той же строке, что напряжение. На зарядке
     // он отрицательный — направление очевидно из экрана, знак не нужен.
     final amps = resolvePackCurrent(hal, svc)?.amps;
+    final carLoad = hal.halCarLoad;
     // v0.1.26+17: мощность держит 0 первые ~7 минут AC-сессии — точный SOC
     // растёт шагами по 0.1 %, и до трёх шагов роста числу верить нельзя.
     // Большое «—» без объяснения выглядит поломкой, поэтому подпись меняем.
@@ -474,6 +475,14 @@ class _TopHeroRow extends StatelessWidget {
                   '{n}', '${hal.halPackCurrentAgeMin ?? 0}')
             else if (isCalibrating)
               S.of('chg.calc_note')
+            // v0.2.44+243: потребители машины вместо строки-формулы (плитка
+            // держит две строки подписи). Решение — в сервисе
+            // ([HalTelemetryService.halCarLoad]), здесь только подпись.
+            else if (carLoad != null)
+              S.of(carLoad.climateKw != null
+                      ? 'chg.car_load'
+                      : 'chg.car_load_12v')
+                  .replaceFirst('{kw}', carLoad.kw.toStringAsFixed(1))
             else
               S.of('chg.power_formula'),
           ],
