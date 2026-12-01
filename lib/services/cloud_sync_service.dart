@@ -540,13 +540,18 @@ class CloudSyncService extends ChangeNotifier {
   // Открытая поездка из облака на устройство не вставляется (финальное
   // правило [_applyPulledTrip] теперь и для вставки), а её снимки приходят
   // раньше закрытия. Снимок с `trip_client_uuid` (миграция 0024 Друга 2),
-  // чьей поездки локально ещё нет, ложится без поездки, и его id
-  // запоминается здесь: локальный id снимка → uuid поездки. Вставка
-  // поездки с этим uuid (приём или Restore) привязывает их
-  // ([_relinkWaitingSnapshots]). Сохраняется рядом с картой поездок; не
-  // больше [_kSnapWaitMax] строк — лишние уходят с наименьшего id.
+  // чьей поездки локально ещё нет, ложится без поездки и запоминается
+  // здесь: client_uuid снимка → uuid поездки. Вставка поездки с этим uuid
+  // (приём или Restore) привязывает их ([_relinkWaitingSnapshots]).
+  // Сохраняется рядом с картой поездок; не больше [_kSnapWaitMax] строк —
+  // лишние уходят с самых старых записей.
+  //
+  // v0.2.45+244: ключ — client_uuid снимка, а не локальный id (+243).
+  // После импорта архива с заменой базы тот же id принадлежит другому
+  // снимку, и он привязался бы к чужой поездке. Записи +243 с числовым
+  // ключом при чтении отбрасываются.
   static const int _kSnapWaitMax = 2000;
-  final Map<int, String> _snapWait = {};
+  final Map<String, String> _snapWait = {};
   bool _snapWaitDirty = false;
 
   // ── v0.2.44+243 — ОТКРЫТАЯ ПОЕЗДКА В ОБЛАКО ВО ВРЕМЯ ЕЗДЫ ──
@@ -566,6 +571,13 @@ class CloudSyncService extends ChangeNotifier {
   static const int _kOpenTripEveryMs = 5 * 60 * 1000;
   final Map<int, Stopwatch> _openSeen = {};
   final Map<int, Stopwatch> _openSentAt = {};
+
+  /// v0.2.45+244: поездки, уходившие открытыми, — для строки app_log при
+  /// отправке закрытия. В +243 строка искала поездку в [_openSeen], а
+  /// оттуда закрытую уже снял [_trackOpenTrips], и строка не печаталась
+  /// никогда. Запись снимается при отправке закрытия либо когда поездки
+  /// больше нет в базе.
+  final Set<int> _openEverSent = <int>{};
 
   // v0.1.29+20: tracks which trip ids have been successfully pushed
   // since this device's registration. Loaded from SharedPrefs as a
@@ -826,8 +838,7 @@ class CloudSyncService extends ChangeNotifier {
         final decoded = jsonDecode(waitRaw);
         if (decoded is Map<String, dynamic>) {
           decoded.forEach((k, v) {
-            final id = int.tryParse(k);
-            if (id != null && v is String) _snapWait[id] = v;
+            if (_kUuidShape.hasMatch(k) && v is String) _snapWait[k] = v;
           });
         }
       } catch (_) {
@@ -2057,6 +2068,8 @@ class CloudSyncService extends ChangeNotifier {
     };
     _openSeen.removeWhere((id, _) => !open.contains(id));
     _openSentAt.removeWhere((id, _) => !open.contains(id));
+    final known = {for (final t in all) t.id};
+    _openEverSent.removeWhere((id) => !known.contains(id));
     for (final id in open) {
       _openSeen.putIfAbsent(id, () => Stopwatch()..start());
     }
@@ -2083,13 +2096,13 @@ class CloudSyncService extends ChangeNotifier {
     final now = DateTime.now();
     for (final t in open) {
       _openSentAt[t.id] = Stopwatch()..start();
+      _openEverSent.add(t.id);
       debugPrint('CloudSync: open trip ${t.id} sent '
           '(age ${now.difference(t.startedAt).inSeconds}s, '
           'seen ${(_openSeen[t.id]?.elapsedMilliseconds ?? 0) ~/ 1000}s)');
     }
     for (final t in closed) {
-      if (_openSeen.remove(t.id) == null) continue;
-      _openSentAt.remove(t.id);
+      if (!_openEverSent.remove(t.id)) continue;
       debugPrint('CloudSync: closed trip ${t.id} sent (was sent open)');
     }
   }
@@ -3720,9 +3733,9 @@ class CloudSyncService extends ChangeNotifier {
       if (existing != null) return _SnapApply.skipped;
     }
     final tripId = await _resolveSnapshotTripId(data);
-    final snapId = await _db.into(_db.snapshots)
+    await _db.into(_db.snapshots)
         .insert(_snapshotCompanionFromJson(data, tripId: tripId));
-    if (tripId == null) _noteSnapWait(snapId, data);
+    if (tripId == null) _noteSnapWait(data);
     return _SnapApply.inserted;
   }
 
@@ -3737,7 +3750,7 @@ class CloudSyncService extends ChangeNotifier {
     if (existing.tripId != null) return false;
     final tripId = await _resolveSnapshotTripId(data, pageMap);
     if (tripId == null) {
-      _noteSnapWait(existing.id, data);
+      _noteSnapWait(data);
       return false;
     }
     await _db.setSnapshotTripId(existing.id, tripId);
@@ -3788,41 +3801,49 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   /// v0.2.44+243: снимок без поездки, у которого есть `trip_client_uuid`,
-  /// ждёт её вставки. Потолок [_kSnapWaitMax] — уходят наименьшие id.
-  void _noteSnapWait(int snapId, Map<String, dynamic> data) {
+  /// ждёт её вставки. Потолок [_kSnapWaitMax] — уходят самые старые
+  /// записи (карта хранит порядок вставки). v0.2.45+244: ключ —
+  /// client_uuid снимка; без него снимок не ждёт.
+  void _noteSnapWait(Map<String, dynamic> data) {
     final tripUuid = data['trip_client_uuid'];
-    if (tripUuid is! String) return;
-    _snapWait[snapId] = tripUuid;
-    if (_snapWait.length > _kSnapWaitMax) {
-      final ids = _snapWait.keys.toList()..sort();
-      for (final id in ids.take(_snapWait.length - _kSnapWaitMax)) {
-        _snapWait.remove(id);
-      }
+    final snapUuid = data['client_uuid'];
+    if (tripUuid is! String || snapUuid is! String) return;
+    _snapWait.remove(snapUuid);
+    _snapWait[snapUuid] = tripUuid;
+    while (_snapWait.length > _kSnapWaitMax) {
+      _snapWait.remove(_snapWait.keys.first);
     }
     _snapWaitDirty = true;
   }
 
   /// v0.2.44+243: поездка [tripUuid] вставлена локально как [tripId] —
-  /// ждущие её снимки привязываются.
+  /// ждущие её снимки привязываются. v0.2.45+244: снимок ищется по
+  /// client_uuid и привязывается, только если он есть и всё ещё без
+  /// поездки; запись из карты уходит в любом случае.
   Future<void> _relinkWaitingSnapshots(String tripUuid, int tripId) async {
-    final ids = [
+    final uuids = [
       for (final e in _snapWait.entries)
         if (e.value == tripUuid) e.key,
     ];
-    if (ids.isEmpty) return;
-    for (final id in ids) {
-      await _db.setSnapshotTripId(id, tripId);
-      _snapWait.remove(id);
+    if (uuids.isEmpty) return;
+    var linked = 0;
+    for (final u in uuids) {
+      final s = await _db.getSnapshotByClientUuid(u);
+      if (s != null && s.tripId == null) {
+        await _db.setSnapshotTripId(s.id, tripId);
+        linked++;
+      }
+      _snapWait.remove(u);
     }
     _snapWaitDirty = true;
-    debugPrint('CloudSync: ${ids.length} waiting snapshot(s) relinked '
-        'to trip $tripId');
+    debugPrint('CloudSync: $linked waiting snapshot(s) relinked '
+        'to trip $tripId (waited ${uuids.length})');
   }
 
   Future<void> _saveSnapWait(SharedPreferences prefs) async {
     if (!_snapWaitDirty) return;
     await prefs.setString(_kPullSnapWait,
-        jsonEncode({for (final e in _snapWait.entries) '${e.key}': e.value}));
+        jsonEncode(_snapWait));
     _snapWaitDirty = false;
   }
 
@@ -4112,10 +4133,10 @@ class CloudSyncService extends ChangeNotifier {
         // Карта страницы по одному номеру больше не идёт первой: номера
         // разных устройств совпадают.
         final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);
-        final snapId = await _db
+        await _db
             .into(_db.snapshots)
             .insert(_snapshotCompanionFromJson(data, tripId: mappedTripId));
-        if (mappedTripId == null) _noteSnapWait(snapId, data);
+        if (mappedTripId == null) _noteSnapWait(data);
         si++;
       }
 
@@ -5251,7 +5272,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.44+243';
+  Future<String> _readAppVersion() async => '0.2.45+244';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────

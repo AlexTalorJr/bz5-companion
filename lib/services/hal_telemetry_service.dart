@@ -1725,6 +1725,9 @@ class HalTelemetryService extends ChangeNotifier
   double? _ctrlByte0;
   int? _ctrlByte0AtMs;
 
+  /// v0.2.45+244: пистолет хоть раз увиден вынутым с начала потока.
+  bool _gunSeenOut = false;
+
   double? get _ctrlByte0Fresh {
     final v = _ctrlByte0, at = _ctrlByte0AtMs;
     if (v == null || at == null) return null;
@@ -1804,13 +1807,18 @@ class HalTelemetryService extends ChangeNotifier
   void _trackChargeStage({bool storedRise = false}) {
     final i = _chargeInputs;
     final b0 = _ctrlByte0Fresh;
+    // v0.2.45+244: пистолет увиден вынутым в этом потоке — байт 0 больше
+    // не признак ([nextChargedThisPlugIn]).
+    final g = i.gun;
+    if (g != null && g.round() == 1) _gunSeenOut = true;
     // Память подключения — до расчёта этапа: он её читает.
     _chargedThisPlugIn = _running &&
         nextChargedThisPlugIn(_chargedThisPlugIn,
             deviceState: i.ds,
             gun: i.gun,
             storedRise: storedRise,
-            ctrlByte0: b0);
+            ctrlByte0: b0,
+            gunSeenOut: _gunSeenOut);
     _trackCarLoadPlug(i.gun);
     final stage = halChargeStage;
     if (!_chargeStageEverLogged || stage != _chargeStageLogged) {
@@ -1820,6 +1828,7 @@ class HalTelemetryService extends ChangeNotifier
           ' ds=${i.ds?.toStringAsFixed(0) ?? '-'}'
           ' gun=${i.gun?.toStringAsFixed(0) ?? '-'}'
           ' b0=${b0?.toStringAsFixed(0) ?? '-'}'
+          '${_gunSeenOut ? ' gun-seen-out' : ''}'
           ' charged=$_chargedThisPlugIn');
       _chargeStageEverLogged = true;
       _chargeStageLogged = stage;
@@ -4799,6 +4808,7 @@ class HalTelemetryService extends ChangeNotifier
     // переживают старт.
     _ctrlByte0 = null;
     _ctrlByte0AtMs = null;
+    _gunSeenOut = false;
     _carLoad.reset();
     _carLoadGunIn = null;
     // Listen FIRST (platform rejects start with HAL_NO_SINK otherwise).
@@ -4852,6 +4862,7 @@ class HalTelemetryService extends ChangeNotifier
     _chargedThisPlugIn = false;
     _ctrlByte0 = null;
     _ctrlByte0AtMs = null;
+    _gunSeenOut = false;
     _carLoad.reset();
     _carLoadGunIn = null;
     _outsideTempCheck.resetForTrip();

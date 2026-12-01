@@ -99,17 +99,26 @@ ChargeStage? chargeStageOf({
 /// вынимания (28.11: пистолет 0 в 15:09:40, байт 4 в 15:10:15), поэтому
 /// пистолет AC обязателен в том же вызове; проверка «пистолета нет» стоит
 /// первой. Свежесть байта решает вызывающий.
+///
+/// v0.2.45+244: байт считается, только пока пистолет в этом потоке ни
+/// разу не был увиден вынутым ([gunSeenOut] false) — то есть голова
+/// проснулась уже на кабеле. Значение 4 держится и после вынимания, и при
+/// повторной вставке AC на бодрствующей голове (DEVICE_STATE ещё 15) этап
+/// встал бы «закончена» до старта зарядки. Вставку, увиденную вживую,
+/// ведут состояния 0/1/2.
 bool nextChargedThisPlugIn(bool prev,
     {double? deviceState,
     double? gun,
     bool storedRise = false,
-    double? ctrlByte0}) {
+    double? ctrlByte0,
+    bool gunSeenOut = false}) {
   if (gun != null && gun.round() == 1) return false;
   if (storedRise) return true;
   if (deviceState != null) {
     final int ds = deviceState.round();
     if (ds == 1 || ds == 2) return true;
     if (ds == 15 &&
+        !gunSeenOut &&
         gun != null &&
         gun.round() == 2 &&
         ctrlByte0 != null &&

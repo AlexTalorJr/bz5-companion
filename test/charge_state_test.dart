@@ -424,4 +424,35 @@ void main() {
       expect(c.climateKw, closeTo(1.0, 0.05));
     });
   });
+
+  group('+244: байт 0 = 4 только после пробуждения на кабеле', () {
+    test('+244: повторная вставка AC на бодрствующей голове — не «закончена»',
+        () {
+      // Зарядка окончена, байт 0 = 4. Вынули: пистолет «нет» увиден.
+      var charged = nextChargedThisPlugIn(true,
+          deviceState: 15, gun: 1, ctrlByte0: 4, gunSeenOut: true);
+      expect(charged, isFalse);
+      // Вставили снова: DEVICE_STATE ещё 15, байт всё ещё 4.
+      charged = nextChargedThisPlugIn(charged,
+          deviceState: 15, gun: 2, ctrlByte0: 4, gunSeenOut: true);
+      expect(charged, isFalse);
+      expect(
+          chargeStageOf(deviceState: 15, gun: 2, chargedThisPlugIn: charged),
+          ChargeStage.plugged);
+      // Зарядка пошла и кончилась — «закончена» по состояниям, как раньше.
+      charged = nextChargedThisPlugIn(charged,
+          deviceState: 1, gun: 2, ctrlByte0: 5, gunSeenOut: true);
+      charged = nextChargedThisPlugIn(charged,
+          deviceState: 15, gun: 2, ctrlByte0: 4, gunSeenOut: true);
+      expect(charged, isTrue);
+    });
+
+    test('+244: голова проснулась на кабеле — байт 0 = 4 ставит «закончена»',
+        () {
+      expect(
+          nextChargedThisPlugIn(false,
+              deviceState: 15, gun: 2, ctrlByte0: 4, gunSeenOut: false),
+          isTrue);
+    });
+  });
 }

@@ -325,8 +325,12 @@ class DecodedStreamSink(
         timestampMs: Long,
     ): Boolean {
         val frame = FirehoseFieldTable.parse(bufData) ?: return false
-        val fields = FirehoseFieldTable.fieldsFor(frame.first, frame.second) +
-            CompanionDecoderOverrides.extraFirehoseFor(frame.first, frame.second)
+        // v0.2.45+244: списки складываются, только когда у кадра есть поле
+        // слоя companion. В +243 `+` создавал новый список на каждый кадр
+        // потока, включая кадры без полей.
+        val base = FirehoseFieldTable.fieldsFor(frame.first, frame.second)
+        val extra = CompanionDecoderOverrides.extraFirehoseFor(frame.first, frame.second)
+        val fields = if (extra.isEmpty()) base else base + extra
         if (fields.isEmpty()) return false
         var queued = false
         val now = SystemClock.elapsedRealtime()
