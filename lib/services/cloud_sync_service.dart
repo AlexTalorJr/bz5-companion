@@ -567,8 +567,17 @@ class CloudSyncService extends ChangeNotifier {
   // открытая поездка уйдёт ещё раз — сервер сливает строку по client_uuid,
   // вреда нет. Строки поездок, которые больше не открыты, снимаются на
   // каждом проходе [_syncTrips].
+  //
+  // v0.2.46+245: шаг повторной отправки — порог 4.5 минуты, а не 5.
+  // Порог проверяется на минутном такте, и часы отправки идут с конца
+  // POST, а проверка на следующих тактах — с их начала плюс время до
+  // прохода поездок. На пятом такте прошло чуть меньше пяти минут, и
+  // открытая поездка уходила на шестом: на сервере шаг ровно 6:00 во
+  // всех поездках (справка Друга 2 по +244). Запас в полминуты покрывает
+  // разброс начала прохода внутри такта. Чаще раза в 4.5 минуты отправка
+  // не уходит; на деле шаг — пять тактов, около 5:00.
   static const int _kOpenTripFirstMs = 3 * 60 * 1000;
-  static const int _kOpenTripEveryMs = 5 * 60 * 1000;
+  static const int _kOpenTripEveryMs = 4 * 60 * 1000 + 30 * 1000;
   final Map<int, Stopwatch> _openSeen = {};
   final Map<int, Stopwatch> _openSentAt = {};
 
@@ -578,6 +587,33 @@ class CloudSyncService extends ChangeNotifier {
   /// никогда. Запись снимается при отправке закрытия либо когда поездки
   /// больше нет в базе.
   final Set<int> _openEverSent = <int>{};
+
+  // ── v0.2.46+245 — ОДНА ОТПРАВКА ЗАКРЫТОЙ ПОЕЗДКИ ──
+  //
+  // Справка Друга 2 по +244: на старте следующей поездки закрытая
+  // приходила дважды с интервалом в минуту. Причина по коду и app_log
+  // 02.12: при старте процесса восстановление закрывает поездку-сироту
+  // (20:17:15.332), разделение энергии считается по этому закрытию и
+  // ставит её в список повторной отправки (.333), а синхронизация старта
+  // (`syncOnce(reason: 'enable')`) в это же время уже взяла снимок списка
+  // и прочитала поездку закрытой. Поездка уходит как новая, запись в
+  // списке остаётся — так задумано в +225: что встало в список после
+  // снимка, уходит следующим проходом (20:18:19 `re-sent`). Попала ли
+  // запись разделения в первое чтение, зависит от порядка двух записей в
+  // базе, и по снимку списка это не определить.
+  //
+  // Поэтому решает содержимое: для каждой закрытой поездки, отправленной
+  // этим процессом, хранится отпечаток отправленной строки (хэш JSON).
+  // Поездка из списка повторной отправки, уже отправленная, у которой
+  // строка совпадает с отправленной, из списка снимается без отправки
+  // (строка `unchanged since sent`). Разделение досчитано позже первой
+  // отправки — строка другая, вторая отправка уходит, как раньше.
+  // Отпечаток снимают пути, где облако показало, что у него не то, что
+  // отправлено ([_queueCloudBehind]), и сброс множества отправленных.
+  // Карта в памяти: после смерти процесса её нет, и повтор уходит, как в
+  // +244. Потолок [_kSentPrintMax] — уходят самые старые записи.
+  static const int _kSentPrintMax = 500;
+  final Map<int, int> _sentTripPrint = <int, int>{};
 
   // v0.1.29+20: tracks which trip ids have been successfully pushed
   // since this device's registration. Loaded from SharedPrefs as a
@@ -1724,6 +1760,7 @@ class CloudSyncService extends ChangeNotifier {
     _cursorLiveLog = 0;
     _cursorCanMonitor = 0;  // v0.1.29+29
     _pushedTripIds.clear();
+    _sentTripPrint.clear();
     _enabled = true;
     _lastError = null;
     _samplesRejectedAt = null;
@@ -1779,6 +1816,7 @@ class CloudSyncService extends ChangeNotifier {
     _cursorLiveLog = 0;
     _cursorCanMonitor = 0;  // v0.1.29+29
     _pushedTripIds.clear();
+    _sentTripPrint.clear();
     _enabled = false;
     _lastSuccessAt = null;
     _lastError = null;
@@ -1820,6 +1858,7 @@ class CloudSyncService extends ChangeNotifier {
     _cursorLiveLog = 0;
     _cursorCanMonitor = 0;  // v0.1.29+29
     _pushedTripIds.clear();
+    _sentTripPrint.clear();
     notifyListeners();
     await syncOnce(reason: 'force-resync');
   }
@@ -2058,6 +2097,19 @@ class CloudSyncService extends ChangeNotifier {
       t.endedAt != null &&
       (!_pushedTripIds.contains(t.id) || repush.contains(t.id));
 
+  /// v0.2.46+245: отпечаток строки поездки, как она уходит на сервер.
+  int _tripPrint(Map<String, dynamic> json) => jsonEncode(json).hashCode;
+
+  /// v0.2.46+245: облако не держит того, что отправлено (пришла строка
+  /// без разделения), — поездки в список повторной отправки, отпечатки
+  /// снимаются, чтобы правило «строка не менялась» их не отменило.
+  void _queueCloudBehind(Iterable<int> ids) {
+    for (final id in ids) {
+      _repushTripIds.add(id);
+      _sentTripPrint.remove(id);
+    }
+  }
+
   /// v0.2.44+243: часы открытых поездок. Новая открытая — часы «увидена»
   /// пошли; поездки, которых среди открытых больше нет, из обеих карт
   /// снимаются (закрытая, удалённая).
@@ -2164,6 +2216,22 @@ class CloudSyncService extends ChangeNotifier {
         debugPrint('CloudSync: ${gone.length} deleted trip(s) dropped '
             'from the re-send list');
       }
+      // v0.2.46+245: строка не менялась с отправки этим процессом —
+      // повторная отправка не нужна ([_sentTripPrint]).
+      final unchanged = <int>[];
+      for (final t in all) {
+        if (t.endedAt == null || !repushAtRead.contains(t.id)) continue;
+        if (!_pushedTripIds.contains(t.id)) continue;
+        final p = _sentTripPrint[t.id];
+        if (p != null && p == _tripPrint(_tripToJson(t))) unchanged.add(t.id);
+      }
+      if (unchanged.isNotEmpty) {
+        _repushTripIds.removeAll(unchanged);
+        repushAtRead.removeAll(unchanged);
+        await _saveRepushTripIds(await SharedPreferences.getInstance());
+        debugPrint('CloudSync: ${unchanged.length} trip(s) dropped from the '
+            're-send list, unchanged since sent (${unchanged.join(',')})');
+      }
       // v0.2.44+243: открытые поездки — по своему расписанию.
       _trackOpenTrips(all);
       final pending = all
@@ -2173,10 +2241,20 @@ class CloudSyncService extends ChangeNotifier {
       if (pending.isEmpty) break;
       const batchSize = 50;
       final batch = pending.take(batchSize).toList();
+      final items = batch.map(_tripToJson).toList();
       final body = {
-        'items': batch.map(_tripToJson).toList(),
+        'items': items,
       };
       await _postIngest('/v1/data/ingest/trips', body);
+      // v0.2.46+245: отпечатки отправленных закрытых строк.
+      for (var k = 0; k < batch.length; k++) {
+        if (batch[k].endedAt == null) continue;
+        _sentTripPrint.remove(batch[k].id);
+        _sentTripPrint[batch[k].id] = _tripPrint(items[k]);
+      }
+      while (_sentTripPrint.length > _kSentPrintMax) {
+        _sentTripPrint.remove(_sentTripPrint.keys.first);
+      }
       // Mark pushed only after POST succeeds. _postIngest throws on
       // any non-2xx (and the server-side UPSERT, once deployed,
       // guarantees a duplicate replay is a safe no-op).
@@ -3622,6 +3700,7 @@ class CloudSyncService extends ChangeNotifier {
     await _db.deleteTripWithSeries(t.id, uuid);
     _pushedTripIds.remove(t.id);
     _repushTripIds.remove(t.id);
+    _sentTripPrint.remove(t.id);
     final before = _pullTripMap.length;
     _pullTripMap.removeWhere((_, v) => v == t.id);
     final prefs = await SharedPreferences.getInstance();
@@ -3702,7 +3781,7 @@ class CloudSyncService extends ChangeNotifier {
           ..where((t) => t.clientUuid.equals(uuid)))
         .write(companion);
     _pushedTripIds.add(existing.id);
-    if (_splitMissingInCloud(existing, data)) _repushTripIds.add(existing.id);
+    if (_splitMissingInCloud(existing, data)) _queueCloudBehind([existing.id]);
     return _PullApply.updated;
   }
 
@@ -3762,10 +3841,19 @@ class CloudSyncService extends ChangeNotifier {
   /// Номер, найденный среди других устройств ([_resolvePullTripId]: шов
   /// перепривязки), а у строки без device_id — по карте страницы
   /// [pageMap], принимается, только если время снимка попадает в интервал
-  /// поездки с допуском [_kSnapTripSlack]: после переустановки головы
-  /// номера поездок разных устройств совпадают (26.11: 525). Иначе снимок
-  /// остаётся без поездки.
-  static const Duration _kSnapTripSlack = Duration(minutes: 2);
+  /// поездки с допуском: после переустановки головы номера поездок разных
+  /// устройств совпадают (26.11: 525). Иначе снимок остаётся без поездки.
+  ///
+  /// v0.2.46+245: допуск несимметричный, как на сервере (Друг 2, коммит
+  /// ca8f541): до начала [_kSnapBeforeStart] 2 минуты, после конца
+  /// [_kSnapAfterEnd] 10 минут. Поездка закрывается только через 10
+  /// минут стоянки (`_kHalParkClose` в hal_telemetry_service.dart), и всё
+  /// это время снимки идут под её номером. Когда закрытие вызвано началом
+  /// зарядки, конец переносится назад, на момент остановки, и снимки
+  /// стоянки до зарядки оказываются позже конца — до тех же 10 минут.
+  /// С +243 допуск действует только для снимка без `trip_client_uuid`.
+  static const Duration _kSnapBeforeStart = Duration(minutes: 2);
+  static const Duration _kSnapAfterEnd = Duration(minutes: 10);
 
   Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,
       [Map<int, int>? pageMap]) async {
@@ -3791,8 +3879,8 @@ class CloudSyncService extends ChangeNotifier {
     if (at is! String || trip == null) return null;
     final t = DateTime.parse(at).toLocal();
     final end = trip.endedAt ?? DateTime.now();
-    if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||
-        t.isAfter(end.add(_kSnapTripSlack))) {
+    if (t.isBefore(trip.startedAt.subtract(_kSnapBeforeStart)) ||
+        t.isAfter(end.add(_kSnapAfterEnd))) {
       debugPrint('CloudSync: snapshot ctid=$ctid outside trip $cand '
           '(${trip.startedAt}..$end) — left without a trip');
       return null;
@@ -4366,7 +4454,7 @@ class CloudSyncService extends ChangeNotifier {
       await prefs.setString(_kPushedTripIds,
           jsonEncode(_pushedTripIds.toList()));
       if (splitBehindCloud.isNotEmpty) {
-        _repushTripIds.addAll(splitBehindCloud);
+        _queueCloudBehind(splitBehindCloud);
         await _saveRepushTripIds(prefs);
         debugPrint('CloudSync: restore — ${splitBehindCloud.length} trip(s) '
             'with energy split missing in the cloud queued for re-send '
@@ -5272,7 +5360,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.45+244';
+  Future<String> _readAppVersion() async => '0.2.46+245';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────

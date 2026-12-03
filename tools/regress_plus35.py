@@ -13493,7 +13493,7 @@ if int(pv) >= 226:
         ('await _db.into(_db.trips).insert(_tripCompanionFromJson(data));\nrestoredTripIds.add(newLocalId);' if int(pv) < 243 else 'await _db.into(_db.trips).insert(_tripCompanionFromJson(data));\nif (uuid is String) await _relinkWaitingSnapshots(uuid, newLocalId);\nrestoredTripIds.add(newLocalId);') in _da_cs,
         _da1_i_tail > -1 and '_pushedTripIds.add(t.id);' in _da1_tail,
         'if (t.endedAt != null) {\n_pushedTripIds.add(t.id);' not in _da_cs,
-        'if (splitBehindCloud.isNotEmpty) {\n_repushTripIds.addAll(splitBehindCloud);\nawait _saveRepushTripIds(prefs);' in _da1_tail,
+        ('if (splitBehindCloud.isNotEmpty) {\n_repushTripIds.addAll(splitBehindCloud);\nawait _saveRepushTripIds(prefs);' if int(pv) < 245 else 'if (splitBehindCloud.isNotEmpty) {\n_queueCloudBehind(splitBehindCloud);\nawait _saveRepushTripIds(prefs);') in _da1_tail,
         'local.energySplitModel != null && data[\'energy_split_model\'] == null;' in _da_cs,
     ]
     if all(_da1): ok('DA1 Restore keeps the re-send list, marks pushed only trips it inserted or matched, and queues matched trips whose split the cloud lacks')
@@ -13510,7 +13510,7 @@ if int(pv) >= 226:
     _da2_i_write = _da2_fn.find('.write(companion);')
     _da2 = [
         _da2_fn.count('_pushedTripIds.add(newId);') == 2,
-        '.write(companion);\n_pushedTripIds.add(existing.id);\nif (_splitMissingInCloud(existing, data)) _repushTripIds.add(existing.id);' in _da2_fn,
+        ('.write(companion);\n_pushedTripIds.add(existing.id);\nif (_splitMissingInCloud(existing, data)) _repushTripIds.add(existing.id);' if int(pv) < 245 else '.write(companion);\n_pushedTripIds.add(existing.id);\nif (_splitMissingInCloud(existing, data)) _queueCloudBehind([existing.id]);') in _da2_fn,
         -1 < _da2_i_strip < _da2_i_write,
         all(f'{c}: const Value.absent(),' in _da2_fn for c in ('energyMotionKwh', 'energyClimateKwh', 'energyOtherKwh', 'energyPackKwh', 'energySplitCoverage', 'energySplitModel')),
         'if (tripRows.isNotEmpty) {\nfinal pagePrefs = await SharedPreferences.getInstance();\nawait pagePrefs.setString(\n_kPushedTripIds, jsonEncode(_pushedTripIds.toList()));\nawait _saveRepushTripIds(pagePrefs);' in _da_cs,
@@ -14592,11 +14592,11 @@ if int(pv) >= 236:
     _dk2_prs = _dk_fn(_dk_hts, 'void _trackChargePresence(String name, double v) {')
     _dk2 = [
         'enum ChargeStage {\nnone,\nplugged,\nhandshake,\ncharging,\nfinished,\n}' in _dk_cs,
-        'if (deviceState == null) return null;\nfinal int ds = deviceState.round();\nif (ds != 0 && ds != 1 && ds != 2 && ds != 15) return null;\nif (gun != null && gun.round() == 1) return ChargeStage.none;\nswitch (ds) {\ncase 0:\nreturn ChargeStage.handshake;\ncase 1:\nreturn ChargeStage.charging;\ncase 2:\nreturn ChargeStage.finished;\ndefault:\nif (gun == null) return ChargeStage.none;\nreturn chargedThisPlugIn ? ChargeStage.finished : ChargeStage.plugged;\n}' in _dk2_stage
+        ('if (deviceState == null) return null;\nfinal int ds = deviceState.round();\nif (ds != 0 && ds != 1 && ds != 2 && ds != 15) return null;\nif (gun != null && gun.round() == 1) return ChargeStage.none;\nswitch (ds) {\ncase 0:\nreturn ChargeStage.handshake;\ncase 1:\nreturn ChargeStage.charging;\ncase 2:\nreturn ChargeStage.finished;\ndefault:\nif (gun == null) return ChargeStage.none;\nreturn chargedThisPlugIn ? ChargeStage.finished : ChargeStage.plugged;\n}' if int(pv) < 245 else 'if (deviceState == null) return null;\nfinal int ds = deviceState.round();\nif (ds != 0 && ds != 1 && ds != 2 && ds != 5 && ds != 15) return null;\nif (gun != null && gun.round() == 1) return ChargeStage.none;\nswitch (ds) {\ncase 0:\nreturn ChargeStage.handshake;\ncase 1:\nreturn ChargeStage.charging;\ncase 2:\ncase 5:\nreturn ChargeStage.finished;\ndefault:\nif (gun == null) return ChargeStage.none;\nreturn chargedThisPlugIn ? ChargeStage.finished : ChargeStage.plugged;\n}') in _dk2_stage
         # Память подключения: ставят 1 и 2, снимает только «пистолета нет»;
         # ведёт её _trackChargeStage до расчёта этапа, сбрасывают старт и
         # остановка потока и сброс флагов кабеля.
-        and ("if (gun != null && gun.round() == 1) return false;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev, {double? deviceState, double? gun}) {') if int(pv) < 240 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState, double? gun, bool storedRise = false}) {') if int(pv) < 243 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n" + ("if (ds == 15 &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}" if int(pv) < 244 else "if (ds == 15 &&\n!gunSeenOut &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}") + "\n}\nreturn prev;" in _dk_fn(_dk_cs, '' + ('bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0}) {' if int(pv) < 244 else 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0,\nbool gunSeenOut = false}) {') + ''))
+        and ("if (gun != null && gun.round() == 1) return false;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev, {double? deviceState, double? gun}) {') if int(pv) < 240 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\nif (ds == 1 || ds == 2) return true;\n}\nreturn prev;" in _dk_fn(_dk_cs, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState, double? gun, bool storedRise = false}) {') if int(pv) < 243 else "if (gun != null && gun.round() == 1) return false;\nif (storedRise) return true;\nif (deviceState != null) {\nfinal int ds = deviceState.round();\n" + ("if (ds == 1 || ds == 2) return true;\n" if int(pv) < 245 else "if (ds == 1 || ds == 2 || ds == 5) return true;\n") + ("if (ds == 15 &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}" if int(pv) < 244 else "if (ds == 15 &&\n!gunSeenOut &&\ngun != null &&\ngun.round() == 2 &&\nctrlByte0 != null &&\nctrlByte0.round() == 4) {\nreturn true;\n}") + "\n}\nreturn prev;" in _dk_fn(_dk_cs, '' + ('bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0}) {' if int(pv) < 244 else 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0,\nbool gunSeenOut = false}) {') + ''))
         and -1 < _dk2_trk.find(('_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun);' if int(pv) < 240 else ('_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\ndeviceState: i.ds, gun: i.gun, storedRise: storedRise);' if int(pv) < 243 else '_chargedThisPlugIn = _running &&\nnextChargedThisPlugIn(_chargedThisPlugIn,\n' + ('deviceState: i.ds,\ngun: i.gun,\nstoredRise: storedRise,\nctrlByte0: b0);' if int(pv) < 244 else 'deviceState: i.ds,\ngun: i.gun,\nstoredRise: storedRise,\nctrlByte0: b0,\ngunSeenOut: _gunSeenOut);') + ''))) < _dk2_trk.find('final stage = halChargeStage;')
         and '_gunConnectLastVal = null;\n_chargedThisPlugIn = false;' in _dk_hts and _dk_hts.count('_chargedThisPlugIn = false;') == 4,
         "final fds = _fhFresh('fh_charging_device_state');\nfinal fgun = _fhFresh('fh_charging_gun_connect_state');" in _dk2_in and "ds: fds ?? halValue('charging_device_state')," in _dk2_in and "gun: fgun != null ? fgun + 1 : halValue('charging_gun_connect_state')," in _dk2_in and 'double? _fhFresh(String name) => halFresh(name) ? halValue(name) : null;' in _dk_hts,
@@ -15101,7 +15101,7 @@ if int(pv) >= 241:
         "\"UPDATE sqlite_sequence SET seq = ? WHERE name = 'trips' AND seq < ?\",\n[floor, floor]);" in _dp_db and "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'trips')\"," in _dp_db,
         'if (clientTripId is int && clientTripId > maxCtid) {\nmaxCtid = clientTripId;\n}' in _dp_cs and 'if (snapCtid is int && snapCtid > maxCtid) maxCtid = snapCtid;' in _dp_cs and _dp_cs.count('await _raiseTripIdFloor(maxCtid);') == 2,
         'if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {\nsRelinked++;\n}' in _dp_cs and 'return await _relinkPulledSnapshot(existing, data)\n? _SnapApply.relinked\n: _SnapApply.skipped;' in _dp_cs and 'if (existing.tripId != null) return false;' in _dp_cs and 'if (a == _SnapApply.relinked) sRel++;' in _dp_cs,
-        "final exact = _pullTripMap['$dev:$ctid'];\nif (exact != null) return exact;" in _dp3_rs and 'if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||\nt.isAfter(end.add(_kSnapTripSlack))) {' in _dp3_rs and 'static const Duration _kSnapTripSlack = Duration(minutes: 2);' in _dp_cs,
+        "final exact = _pullTripMap['$dev:$ctid'];\nif (exact != null) return exact;" in _dp3_rs and (('if (t.isBefore(trip.startedAt.subtract(_kSnapTripSlack)) ||\nt.isAfter(end.add(_kSnapTripSlack))) {' in _dp3_rs and 'static const Duration _kSnapTripSlack = Duration(minutes: 2);' in _dp_cs) if int(pv) < 245 else ('if (t.isBefore(trip.startedAt.subtract(_kSnapBeforeStart)) ||\nt.isAfter(end.add(_kSnapAfterEnd))) {' in _dp3_rs and 'static const Duration _kSnapBeforeStart = Duration(minutes: 2);' in _dp_cs and 'static const Duration _kSnapAfterEnd = Duration(minutes: 10);' in _dp_cs and '_kSnapTripSlack' not in _dp_cs)),
         'final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);' in _dp_cs and 'tripIdMap[rawTripId]' not in _dp_cs and ('tripId: await _resolveSnapshotTripId(data)));' if int(pv) < 243 else ('final tripId = await _resolveSnapshotTripId(data);\nfinal snapId = await _db.into(_db.snapshots)\n.insert(_snapshotCompanionFromJson(data, tripId: tripId));' if int(pv) < 244 else 'final tripId = await _resolveSnapshotTripId(data);\nawait _db.into(_db.snapshots)\n.insert(_snapshotCompanionFromJson(data, tripId: tripId));\nif (tripId == null) _noteSnapWait(data);')) in _dp_cs,
         # v0.2.43+242: каждый выход приёма снимка — _SnapApply; в +241 одна
         # ветка осталась `return false` от прежнего bool, сборка CI упала.
@@ -15161,7 +15161,7 @@ if int(pv) >= 243:
     _dq1_st = _dk_fn(_dq_cs, 'Future<void> _syncTrips() async {')
     _dq1_js = _dk_fn(_dq_cs, 'Map<String, dynamic> _tripToJson(Trip t) {')
     _dq1 = [
-        'static const int _kOpenTripFirstMs = 3 * 60 * 1000;' in _dq_cs and 'static const int _kOpenTripEveryMs = 5 * 60 * 1000;' in _dq_cs,
+        'static const int _kOpenTripFirstMs = 3 * 60 * 1000;' in _dq_cs and ('static const int _kOpenTripEveryMs = 5 * 60 * 1000;' if int(pv) < 245 else 'static const int _kOpenTripEveryMs = 4 * 60 * 1000 + 30 * 1000;') in _dq_cs,
         'if (t.endedAt != null) return false;\nif (!_uuidMapInitialDone || t.clientUuid == null) return false;\nfinal seen = _openSeen[t.id];\nif (seen == null || seen.elapsedMilliseconds < _kOpenTripFirstMs) {\nreturn false;\n}\nfinal sent = _openSentAt[t.id];\nreturn sent == null || sent.elapsedMilliseconds >= _kOpenTripEveryMs;' in _dq1_due and 'DateTime' not in _dq1_due,
         '_trackOpenTrips(all);\nfinal pending = all\n.where((t) => _tripNeedsPush(t, repushAtRead) || _openTripDue(t))' in _dq1_st and '_openSeen.removeWhere((id, _) => !open.contains(id));\n_openSentAt.removeWhere((id, _) => !open.contains(id));' in _dq_cs and "_openSeen.putIfAbsent(id, () => Stopwatch()..start());" in _dq_cs,
         'final sent = {\nfor (final t in batch)\nif (t.endedAt != null) t.id,\n};\n_pushedTripIds.addAll(sent);' in _dq1_st and '_noteOpenTripsSent(sentOpen, batch.where((t) => t.endedAt != null));' in _dq1_st and '_openSentAt[t.id] = Stopwatch()..start();' in _dq_cs,
@@ -15218,7 +15218,7 @@ if int(pv) >= 243:
     _dq5_fd = _dk_fn(_dq_ht, 'void _feedCarLoad() {')
     _dq5_pl = _dk_fn(_dq_ht, 'void _trackCarLoadPlug(double? gun) {')
     _dq5 = [
-        'static const int windowMs = 120000;' in _dq_ch and 'static const int minSpanMs = 60000;' in _dq_ch and 'static const int maxLagMs = 5000;' in _dq_ch and 'static const int maxSamples = windowMs ~/ sampleEveryMs + 1;' in _dq_ch and 'if (_s.length > maxSamples) _s.removeAt(0);' in _dq_ch,
+        'static const int windowMs = 120000;' in _dq_ch and ('static const int minSpanMs = 60000;' if int(pv) < 245 else 'static const int minSpanMs = 15000;') in _dq_ch and 'static const int maxLagMs = 5000;' in _dq_ch and 'static const int maxSamples = windowMs ~/ sampleEveryMs + 1;' in _dq_ch and 'if (_s.length > maxSamples) _s.removeAt(0);' in _dq_ch,
         'if (lastMono > maxLagMs || lastWall < 0 || lastWall > maxLagMs) return;\nif (win.last.mono - win.first.mono < minSpanMs) return;' in _dq5_fz and '_climate = c < 0 ? 0.0 : c;' in _dq5_fz,
         'if (!_running || _carLoadGunIn != false) return;\nfinal g = halGear;\nif (g == null || g.round() != 1) return;' in _dq5_fd and '_feedParkedClimate();\n_feedCarLoad();' in _dq_ht,
         'if (!inNow) {\nif (was == true) _carLoad.reset();\nreturn;\n}\nif (was == true || _carLoad.frozen) return;\n_carLoad.freeze(' in _dq5_pl and "debugPrint('Charge: car load before plug '" in _dq5_pl and '_trackCarLoadPlug(i.gun);\nfinal stage = halChargeStage;' in _dq_ht,
@@ -15315,6 +15315,94 @@ if int(pv) >= 244:
     else: fail(f'DR4 firehose sink allocation drifted: {_dr4}')
 else:
     ok(f"Part DR skipped (build +{pv}, review fixes of +243 land in +244)")
+
+# ─────────────── Part DS — +245: DEVICE_STATE 5, окно климата, допуск снимков, шаг открытой отправки, одна отправка закрытой, кадр 0x44F ───────────────
+if int(pv) >= 245:
+    _ds_rd = lambda pth: re.sub(r'\n\s*\n', '\n', re.sub(r'\n[ \t]+', '\n', _strip_comments_safe((root / pth).read_text())))
+    _ds_cs = _ds_rd('lib/services/cloud_sync_service.dart')
+    _ds_ch = _ds_rd('lib/services/charge_state.dart')
+    _ds_ov = _ds_rd('android/app/src/main/kotlin/com/bz5companion/bz5_companion/hal/CompanionDecoderOverrides.kt')
+    _ds_fh = (root / 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/hal/FirehoseFieldTable.kt').read_text()
+    _ds_test = (root / 'test/charge_state_test.dart').read_text()
+    _ds_mir = (root / 'tools/mirror_plus236_charge.py').read_text()
+
+    # DS1: DEVICE_STATE 5 — ОСТАНОВКА, КАК 2. DC 02.12: 1 → 5 → 15 без
+    # двойки (остановка в приложении станции). «Пистолета нет» — первым.
+    _ds1_st = _dk_fn(_ds_ch, 'ChargeStage? chargeStageOf({\ndouble? deviceState,\ndouble? gun,\nbool chargedThisPlugIn = false,\n}) {')
+    _ds1_nc = _dk_fn(_ds_ch, 'bool nextChargedThisPlugIn(bool prev,\n{double? deviceState,\ndouble? gun,\nbool storedRise = false,\ndouble? ctrlByte0,\nbool gunSeenOut = false}) {')
+    _ds1 = [
+        'if (ds != 0 && ds != 1 && ds != 2 && ds != 5 && ds != 15) return null;' in _ds1_st,
+        'case 2:\ncase 5:\nreturn ChargeStage.finished;' in _ds1_st and _ds1_st.find('if (gun != null && gun.round() == 1) return ChargeStage.none;') < _ds1_st.find('switch (ds) {'),
+        'if (ds == 1 || ds == 2 || ds == 5) return true;' in _ds1_nc and -1 < _ds1_nc.find('if (gun != null && gun.round() == 1) return false;') < _ds1_nc.find('ds == 5'),
+        "test('+245: DC 02.12 — 1 → 5 → пистолет вынут → 15'" in _ds_test and "expect(step(5, 3), ChargeStage.finished);" in _ds_test and "expect(step(5, 1), ChargeStage.none);" in _ds_test,
+        "if d not in (0, 1, 2, 5, 15):" in _ds_mir and "round(ds) in (1, 2, 5)" in _ds_mir and "'+245: DC 02.12 stop by state 5'" in _ds_mir,
+    ]
+    if all(_ds1): ok('DS1 DEVICE_STATE 5 is a stop like 2: finished with the gun in, sets the plug-in memory, gun out still checked first; Dart test and Python mirror on DC 02.12 (1 -> 5 -> gun out -> 15)')
+    else: fail(f'DS1 device state 5 drifted: {_ds1}')
+
+    # DS2: ОКНО КЛИМАТА 15 с ВМЕСТО 60. Владелец вставляет пистолет через
+    # 26–57 с после P. Остальные условия окна прежние.
+    _ds2_fz = _dk_fn(_ds_ch, 'void freeze(int monoMs, int wallMs) {')
+    _ds2 = [
+        'static const int minSpanMs = 15000;' in _ds_ch and 'static const int windowMs = 120000;' in _ds_ch and 'static const int maxLagMs = 5000;' in _ds_ch,
+        'if (win.last.mono - win.first.mono < minSpanMs) return;' in _ds2_fz,
+        "test('+245: DC 02.12 — 26 с в P до вставки дают климат'" in _ds_test and "test('+245: окно короче 15 с — климата нет'" in _ds_test and 'окно короче минуты' not in _ds_test,
+    ]
+    if all(_ds2): ok('DS2 climate window coverage is 15 s (the owner plugs in 26-57 s after P), window 120 s and 5 s lag unchanged; tests for 26 s and for less than 15 s')
+    else: fail(f'DS2 climate window drifted: {_ds2}')
+
+    # DS3: ДОПУСК СНИМКА К ПОЕЗДКЕ НЕСИММЕТРИЧНЫЙ, КАК НА СЕРВЕРЕ: 2 минуты
+    # до начала, 10 после конца.
+    _ds3_rs = _dk_fn(_ds_cs, 'Future<int?> _resolveSnapshotTripId(Map<String, dynamic> data,\n[Map<int, int>? pageMap]) async {')
+    _ds3 = [
+        'static const Duration _kSnapBeforeStart = Duration(minutes: 2);' in _ds_cs and 'static const Duration _kSnapAfterEnd = Duration(minutes: 10);' in _ds_cs and '_kSnapTripSlack' not in _ds_cs,
+        'if (t.isBefore(trip.startedAt.subtract(_kSnapBeforeStart)) ||\nt.isAfter(end.add(_kSnapAfterEnd))) {' in _ds3_rs,
+        -1 < _ds3_rs.find("final tripUuid = data['trip_client_uuid'];") < _ds3_rs.find('_kSnapAfterEnd'),
+    ]
+    if all(_ds3): ok('DS3 snapshot-to-trip tolerance is 2 min before the start and 10 min after the end (as on the server), only for snapshots without trip_client_uuid')
+    else: fail(f'DS3 snapshot tolerance drifted: {_ds3}')
+
+    # DS4: ШАГ ОТКРЫТОЙ ОТПРАВКИ — ПОРОГ 4.5 МИНУТЫ. На минутном такте порог
+    # 5 минут срабатывал на шестом такте (на сервере шаг 6:00).
+    _ds4_due = _dk_fn(_ds_cs, 'bool _openTripDue(Trip t) {')
+    _ds4 = [
+        'static const int _kOpenTripEveryMs = 4 * 60 * 1000 + 30 * 1000;' in _ds_cs and 'static const int _kOpenTripFirstMs = 3 * 60 * 1000;' in _ds_cs,
+        'return sent == null || sent.elapsedMilliseconds >= _kOpenTripEveryMs;' in _ds4_due,
+    ]
+    if all(_ds4): ok('DS4 open trip re-send threshold is 4.5 min so it fires on the fifth one-minute tick; first send at 3 min unchanged')
+    else: fail(f'DS4 open trip step drifted: {_ds4}')
+
+    # DS5: ОДНА ОТПРАВКА ЗАКРЫТОЙ ПОЕЗДКИ. Поездка из списка повторной
+    # отправки, уже отправленная этим процессом с той же строкой, снимается
+    # без отправки; отпечаток пишется после удачного POST; облако без
+    # разделения снимает отпечаток; потолок карты.
+    _ds5_st = _dk_fn(_ds_cs, 'Future<void> _syncTrips() async {')
+    _ds5_qb = _dk_fn(_ds_cs, 'void _queueCloudBehind(Iterable<int> ids) {')
+    _ds5 = [
+        'static const int _kSentPrintMax = 500;\nfinal Map<int, int> _sentTripPrint = <int, int>{};' in _ds_cs and 'int _tripPrint(Map<String, dynamic> json) => jsonEncode(json).hashCode;' in _ds_cs,
+        'if (t.endedAt == null || !repushAtRead.contains(t.id)) continue;\nif (!_pushedTripIds.contains(t.id)) continue;\nfinal p = _sentTripPrint[t.id];\nif (p != null && p == _tripPrint(_tripToJson(t))) unchanged.add(t.id);' in _ds5_st and -1 < _ds5_st.find('unchanged.add(t.id);') < _ds5_st.find('final pending = all'),
+        '_repushTripIds.removeAll(unchanged);\nrepushAtRead.removeAll(unchanged);\nawait _saveRepushTripIds(await SharedPreferences.getInstance());' in _ds5_st and "unchanged since sent (${unchanged.join(',')})');" in _ds5_st,
+        -1 < _ds5_st.find("await _postIngest('/v1/data/ingest/trips', body);") < _ds5_st.find('_sentTripPrint[batch[k].id] = _tripPrint(items[k]);') and 'if (batch[k].endedAt == null) continue;' in _ds5_st and "'items': items," in _ds5_st and 'while (_sentTripPrint.length > _kSentPrintMax) {\n_sentTripPrint.remove(_sentTripPrint.keys.first);\n}' in _ds5_st,
+        '_repushTripIds.add(id);\n_sentTripPrint.remove(id);' in _ds5_qb and _ds_cs.count('_queueCloudBehind(') == 3 and '_repushTripIds.add(existing.id)' not in _ds_cs and '_repushTripIds.addAll(splitBehindCloud)' not in _ds_cs,
+        _ds_cs.count('_pushedTripIds.clear();\n_sentTripPrint.clear();') == 3 and _ds_cs.count('_pushedTripIds.clear();') == 3 and '_repushTripIds.remove(t.id);\n_sentTripPrint.remove(t.id);' in _ds_cs,
+    ]
+    if all(_ds5): ok('DS5 one send of a closed trip: a re-send entry whose row equals the row this process already sent is dropped without a send (app_log line), fingerprints written after a successful POST and capped, cloud-behind paths and pushed-set resets drop them')
+    else: fail(f'DS5 single closed-trip send drifted: {_ds5}')
+
+    # DS6: КАДР 0x44F — ШЕСТЬ СЫРЫХ КАНДИДАТОВ В СЛОЕ COMPANION (Друг 3,
+    # 02.12). Позиции — сквозные биты от младшего бита байта 0 данных;
+    # ни одно не подтверждено; вендорная таблица не правится.
+    _ds6_fl = _ds_ov[_ds_ov.find('val extraFirehoseFields'):_ds_ov.find('private val extraFirehoseByFrame')]
+    _ds6 = [
+        all(('FirehoseField("' + n + '", 0x044F, 0, ' + pos + ',') in _ds6_fl for n, pos in (('fh_44f_b0_raw', '0, 8'), ('fh_44f_b1_raw', '8, 8'), ('fh_44f_b2_raw', '16, 8'), ('fh_44f_b3_raw', '24, 8'), ('fh_44f_bit41_raw', '41, 1'), ('fh_44f_bit43_raw', '43, 1'))),
+        _ds6_fl.count('0x044F') == 6 and 'confirmed = true' not in _ds6_fl and 'FirehoseField("fh_448_b5_raw", 0x0448, 0, 40, 8,' in _ds6_fl,
+        '0x044F' not in _ds_fh and 'fh_44f_' not in _ds_fh,
+        'if ((byte ushr (bit % 8)) and 1 == 1) v = v or (1L shl i)' in _ds_fh and 'val byte = buf[PAYLOAD_OFFSET + bit / 8].toInt() and 0xff' in _ds_fh,
+    ]
+    if all(_ds6): ok('DS6 frame 0x44F: six raw candidates (bytes 0-3, bits 41 and 43) in the companion layer, none confirmed, vendor table untouched, extraction is bit N = byte N/8 bit N%8 from the low bit')
+    else: fail(f'DS6 frame 0x44F candidates drifted: {_ds6}')
+else:
+    ok(f"Part DS skipped (build +{pv}, DEVICE_STATE 5, climate window, snapshot tolerance, open trip step, single send and 0x44F land in +245)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

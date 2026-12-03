@@ -11,6 +11,8 @@ Rules (recon v0.10.159, Friend 3; AC 13-14.11 and DC 20.11):
     plug-in; 15 with no gun value -> none. State 15 is NOT "no session": on DC 20.11 it
     stayed 15 for 135 s after plug-in, and after a charge 2 lasts seconds, then 15.
   - "charged in this plug-in" is set by state 1 or 2 and cleared only by gun 1.
+  - +245: state 5 is a stop too (DC 02.12, charge stopped in the station app: 1 -> 5
+    -> 15, no 2; Friend 3: count 5 as 2) -> finished, and it sets the memory.
   - charged energy: sum of increments of gb_cycle_regen_kwh (0x2D0, step 0.1 kWh, one
     frame per 30 s) since the session opened.
   - +237 (recon v0.10.160): the counter resets at every power-on and a single 0 right
@@ -41,7 +43,7 @@ def stage_of(ds=None, gun=None, charged=False):
     if ds is None:
         return None
     d = round(ds)
-    if d not in (0, 1, 2, 15):
+    if d not in (0, 1, 2, 5, 15):
         return None
     if gun is not None and round(gun) == 1:
         return NONE
@@ -49,13 +51,13 @@ def stage_of(ds=None, gun=None, charged=False):
         if gun is None:
             return NONE
         return FINISHED if charged else PLUGGED
-    return {0: HANDSHAKE, 1: CHARGING, 2: FINISHED}[d]
+    return {0: HANDSHAKE, 1: CHARGING, 2: FINISHED, 5: FINISHED}[d]
 
 
 def next_charged(prev, ds=None, gun=None):
     if gun is not None and round(gun) == 1:
         return False
-    if ds is not None and round(ds) in (1, 2):
+    if ds is not None and round(ds) in (1, 2, 5):
         return True
     return prev
 
@@ -340,6 +342,15 @@ def _tests():
     eq(stage_of(None, 2), None, 'unknown state')
     eq(stage_of(7, 2), None, 'state outside the table')
     eq(stage_of(1), CHARGING, 'no gun value')
+    # +245: DC 02.12, stop in the station app: 1 -> 5 -> gun out -> 15
+    ch = False
+    seq = []
+    for ds, gun in ((1, 3), (5, 3), (5, 1), (15, 1)):
+        ch = next_charged(ch, ds, gun)
+        seq.append(stage_of(ds, gun, ch))
+    eq(seq, [CHARGING, FINISHED, NONE, NONE], '+245: DC 02.12 stop by state 5')
+    eq(next_charged(False, 5, 3), True, '+245: state 5 sets the memory')
+    eq(stage_of(5), FINISHED, '+245: state 5 without a gun value')
     # type
     eq(type_of(2), 'AC', 'gun AC')
     eq(type_of(3), 'DC', 'gun DC')

@@ -405,13 +405,31 @@ void main() {
       expect(slept.climateKw, isNull);
     });
 
-    test('+243: окно короче минуты — климата нет', () {
+    test('+245: окно короче 15 с — климата нет', () {
       final c = CarLoadBeforePlug();
-      for (var t = 0; t <= 40; t++) {
+      for (var t = 0; t <= 10; t++) {
         c.feed(t * 1000, t * 1000, 1.6, 0.36);
       }
-      c.freeze(41000, 41000);
+      c.freeze(11000, 11000);
+      expect(c.frozen, isTrue);
       expect(c.climateKw, isNull);
+    });
+
+    test('+245: DC 02.12 — 26 с в P до вставки дают климат', () {
+      // P 18:45:51, пистолет 18:46:17; пак 3.8 кВт, 12 В 0.36 кВт.
+      final c = CarLoadBeforePlug();
+      for (var t = 0; t <= 25; t++) {
+        c.feed(t * 1000, 5000000 + t * 1000, 3.8, 0.36);
+      }
+      c.freeze(26000, 5000000 + 26000);
+      expect(c.climateKw, closeTo(3.44, 1e-9));
+      // Ровно 15 с покрытия — годится.
+      final e = CarLoadBeforePlug();
+      for (var t = 0; t <= 15; t++) {
+        e.feed(t * 1000, t * 1000, 1.1, 0.36);
+      }
+      e.freeze(16000, 16000);
+      expect(e.climateKw, closeTo(0.74, 1e-9));
     });
 
     test('+243: в окно идут только последние 120 с, буфер ограничен', () {
@@ -422,6 +440,34 @@ void main() {
       }
       c.freeze(600500, 600500);
       expect(c.climateKw, closeTo(1.0, 0.05));
+    });
+  });
+
+  group('+245: DEVICE_STATE 5 — остановка, как 2', () {
+    test('+245: DC 02.12 — 1 → 5 → пистолет вынут → 15', () {
+      var charged = false;
+      ChargeStage? step(double ds, double gun) {
+        charged = nextChargedThisPlugIn(charged, deviceState: ds, gun: gun);
+        return chargeStageOf(
+            deviceState: ds, gun: gun, chargedThisPlugIn: charged);
+      }
+
+      expect(step(1, 3), ChargeStage.charging);
+      expect(step(5, 3), ChargeStage.finished); // 19:11:51
+      expect(charged, isTrue);
+      expect(step(5, 1), ChargeStage.none); // 19:11:56, пистолет вынут
+      expect(charged, isFalse);
+      expect(step(15, 1), ChargeStage.none); // 19:12:01
+    });
+
+    test('+245: 5 ставит память подключения и без единицы', () {
+      expect(nextChargedThisPlugIn(false, deviceState: 5, gun: 3), isTrue);
+      expect(nextChargedThisPlugIn(false, deviceState: 5, gun: 1), isFalse);
+      expect(chargeStageOf(deviceState: 5), ChargeStage.finished);
+      // Кабель после 5 остался в порту — «закончена».
+      expect(
+          chargeStageOf(deviceState: 15, gun: 3, chargedThisPlugIn: true),
+          ChargeStage.finished);
     });
   });
 

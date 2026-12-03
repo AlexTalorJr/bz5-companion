@@ -186,11 +186,38 @@ object CompanionDecoderOverrides {
      * примерно пропорционально скорости; назначение не ясно. Пишется
      * сырым, ни в какой признак не входит. Имя нейтральное, без намёка
      * на климат; то же имя Друг 3 возьмёт при внесении в recon.
+     *
+     * v0.2.46+245 — кадр 0x44F, шесть сырых кандидатов (Друг 3, 02.12).
+     * Нумерация: страница 0, байты от начала данных (после 6 байт
+     * заголовка), биты сквозные от младшего бита байта 0 — так же считает
+     * [FirehoseFieldTable.extractRaw]. Кадр идёт раз в ~20 с, на экран и в
+     * признаки поля не идут. Гипотезы Друга 3:
+     *   fh_44f_b0_raw, fh_44f_b1_raw — напряжение сети, младший и старший
+     *     байт (0x00E9 = 233 В; 0xFF43 — значения нет);
+     *   fh_44f_b2_raw — ток, масштаб не ясен (51–52 на AC; сверка с выходом
+     *     бортового зарядного по формуле Друга 3);
+     *   fh_44f_b3_raw — частота сети, 50;
+     *   fh_44f_bit41_raw — CHARGING_AC_CHARGING_CURRENT_TYPE (0x44F00831),
+     *     всегда 0;
+     *   fh_44f_bit43_raw — CHARGING_AC_CHARGING_CURRENT (0x44F00833): 1 на
+     *     DC, 0 иначе.
      */
     val extraFirehoseFields: List<FirehoseField> = listOf(
         FirehoseField("fh_448_b5_raw", 0x0448, 0, 40, 8,
             notes = "CANDIDATE, purpose unknown (Friend 3, 01.12): parked 0x20/0x24, " +
-                "driving 0-254 roughly with speed; not a climate flag")
+                "driving 0-254 roughly with speed; not a climate flag"),
+        FirehoseField("fh_44f_b0_raw", 0x044F, 0, 0, 8,
+            notes = "CANDIDATE (Friend 3, 02.12): mains voltage, low byte"),
+        FirehoseField("fh_44f_b1_raw", 0x044F, 0, 8, 8,
+            notes = "CANDIDATE (Friend 3, 02.12): mains voltage, high byte; 0xFF43 = no value"),
+        FirehoseField("fh_44f_b2_raw", 0x044F, 0, 16, 8,
+            notes = "CANDIDATE (Friend 3, 02.12): AC current, scale unknown (51-52 on AC)"),
+        FirehoseField("fh_44f_b3_raw", 0x044F, 0, 24, 8,
+            notes = "CANDIDATE (Friend 3, 02.12): mains frequency, 50"),
+        FirehoseField("fh_44f_bit41_raw", 0x044F, 0, 41, 1,
+            notes = "CANDIDATE (Friend 3, 02.12): CHARGING_AC_CHARGING_CURRENT_TYPE 0x44F00831, always 0"),
+        FirehoseField("fh_44f_bit43_raw", 0x044F, 0, 43, 1,
+            notes = "CANDIDATE (Friend 3, 02.12): CHARGING_AC_CHARGING_CURRENT 0x44F00833, 1 on DC")
     )
 
     private val extraFirehoseByFrame: Map<Long, List<FirehoseField>> =
