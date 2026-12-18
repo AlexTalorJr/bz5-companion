@@ -255,6 +255,12 @@ class S {
     'appdiag.export': 'Export',
     'appdiag.clear': 'Clear',
     'appdiag.copied': 'Log copied to clipboard',
+    'appdiag.location.header': 'Location for the theme',
+    'appdiag.location.hint':
+        'Asks for approximate location once and tries one fix from GPS '
+            'and from the network (up to 30 s). Coordinates are not shown '
+            'or saved; the result goes to the app log.',
+    'appdiag.location.check': 'Check location',
 
     // Account (email OTP) — v0.1.29+124 (C2)
     'account.title': 'Account',
@@ -1586,6 +1592,12 @@ class S {
     'appdiag.export': 'Экспорт',
     'appdiag.clear': 'Очистить',
     'appdiag.copied': 'Журнал скопирован в буфер обмена',
+    'appdiag.location.header': 'Местоположение для темы',
+    'appdiag.location.hint':
+        'Один раз запрашивает приблизительное местоположение и пробует '
+            'получить точку от GPS и от сети (до 30 с). Координаты не '
+            'показываются и не сохраняются, итог уходит в журнал.',
+    'appdiag.location.check': 'Проверить местоположение',
 
     // Account (email OTP) — v0.1.29+124 (C2)
     'account.title': 'Аккаунт',

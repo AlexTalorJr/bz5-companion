@@ -14,6 +14,7 @@ import '../data/database.dart';
 import 'app_diag_log.dart';
 import 'energy_dump_store.dart';
 import 'import_service.dart';
+import 'theme_probe.dart';
 
 /// v0.1.11: bundles all app data into one timestamped zip and hands it off
 /// to the system share sheet for the user to save (e.g. to a USB flash via
@@ -339,6 +340,11 @@ class ExportService {
     }
 
     onProgress?.call('metadata');
+    // v0.2.47+246: зонд источников темы — ночной режим Android, пояс и
+    // смещение (местные метки архива пишутся без смещения, здесь оно
+    // есть), провайдеры местоположения без координат. Ключа нет, если
+    // канал не ответил за 3 с.
+    final themeProbe = await ThemeProbe.snapshot();
     final metadata = {
       'app': 'BZ5 Companion',
       'schema_version': db.schemaVersion,
@@ -350,6 +356,7 @@ class ExportService {
       // v0.1.97+196: ключа нет, пока экран ни разу не собирался.
       if (ScreenGeometry.snapshot() != null)
         'screen': ScreenGeometry.snapshot(),
+      if (themeProbe != null) 'theme_probe': themeProbe,
       'counts': counts,
       'includes': {
         'trips': includeTrips,

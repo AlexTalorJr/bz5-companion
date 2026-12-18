@@ -2,6 +2,7 @@ package com.bz5companion.bz5_companion
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,9 +24,24 @@ class MainActivity : FlutterActivity() {
         const val REQ_STORAGE_PERM = 0x5A11
     }
 
+    /** v0.2.47+246: зонд источников темы (см. ThemeProbe). Живёт вместе
+     *  с движком: создаётся в configureFlutterEngine, снимается в
+     *  cleanUpFlutterEngine. */
+    private var themeProbe: ThemeProbe? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(BydNativePlugin())
+        val probeChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ThemeProbe.CHANNEL
+        )
+        val probe = ThemeProbe(this, probeChannel)
+        probeChannel.setMethodCallHandler { call, result ->
+            probe.handle(call.method, result)
+        }
+        probe.start()
+        themeProbe = probe
         // v0.1.56+155: autostart net arm/disarm. Dart calls "arm" once
         // per launch on the head unit (canUseHal gate) — the initial
         // manual wind-up that the START_STICKY contract requires.
@@ -373,6 +389,29 @@ class MainActivity : FlutterActivity() {
             }
             main.post { result.success(out) }
         }.start()
+    }
+
+    /** v0.2.47+246: движок уходит — зонд снимает приёмник времени. */
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        themeProbe?.stop()
+        themeProbe = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** v0.2.47+246: uiMode входит в configChanges манифеста, поэтому
+     *  смена ночного режима приходит сюда, а не пересозданием активити. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        themeProbe?.onConfigurationChanged(newConfig)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        themeProbe?.onPermissionResult(requestCode, grantResults)
     }
 
     /**

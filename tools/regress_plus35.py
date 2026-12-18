@@ -15404,6 +15404,132 @@ if int(pv) >= 245:
 else:
     ok(f"Part DS skipped (build +{pv}, DEVICE_STATE 5, climate window, snapshot tolerance, open trip step, single send and 0x44F land in +245)")
 
+# ═══════════════════════ +246: ЧАСТЬ DT ═══════════════════════
+# Три пункта проверки +245, зонд источников темы (uiMode, пояс и часы,
+# провайдеры местоположения без координат, кнопка в диагностике),
+# тема в одной функции и golden-снимки тёмной темы.
+if int(pv) >= 246:
+    _dt_rd = lambda pth: re.sub(r'\n\s*\n', '\n', re.sub(r'\n[ \t]+', '\n', _strip_comments_safe((root / pth).read_text())))
+    _dt_raw = lambda pth: (root / pth).read_text()
+    _dt_kt = 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/'
+    _dt_cs = _dt_rd('lib/services/cloud_sync_service.dart')
+    _dt_pk = _dt_rd(_dt_kt + 'ThemeProbe.kt')
+    _dt_pk_raw = _dt_raw(_dt_kt + 'ThemeProbe.kt')
+    _dt_ma = _dt_rd(_dt_kt + 'MainActivity.kt')
+    _dt_pd = _dt_rd('lib/services/theme_probe.dart')
+    _dt_pd_raw = _dt_raw('lib/services/theme_probe.dart')
+    _dt_main = _dt_rd('lib/main.dart')
+    _dt_es = _dt_rd('lib/services/export_service.dart')
+    _dt_ad = _dt_rd('lib/screens/app_diag.dart')
+    _dt_l10 = _dt_raw('lib/l10n/strings.dart')
+    _dt_mf = _dt_raw('android/app/src/main/AndroidManifest.xml')
+    _dt_th = _dt_rd('lib/theme/app_theme.dart')
+
+    # DT1: ТРИ ПУНКТА ПРОВЕРКИ +245. Покрытие 15 с — 16 отсчётов; причина
+    # двойной отправки — по коду и по времени строк app_log; каждая
+    # отправка закрытых — одна строка на пакет со всеми номерами, до
+    # строк «was sent open», и без построчного вывода в цикле.
+    _dt1_nt = _dk_fn(_dt_cs, 'void _noteOpenTripsSent(List<Trip> open, Iterable<Trip> closed) {')
+    _dt1_ch_raw = _dt_raw('lib/services/charge_state.dart')
+    _dt1_cs_raw = _dt_raw('lib/services/cloud_sync_service.dart')
+    _dt1 = [
+        'Покрытие 15 с — это 16\n/// отсчётов по секунде' in _dt1_ch_raw and '15 с — это 15 отсчётов' not in _dt1_ch_raw,
+        'Причина найдена по коду,\n  // по времени строк app_log 02.12:' in _dt1_cs_raw and 'Причина по коду и app_log' not in _dt1_cs_raw,
+        "final closedIds = [for (final t in closed) t.id];\nif (closedIds.length == 1) {\ndebugPrint('CloudSync: closed trip ${closedIds.first} sent');\n} else if (closedIds.length > 1) {\ndebugPrint('CloudSync: closed trips ${closedIds.join(',')} sent');\n}" in _dt1_nt,
+        -1 < _dt1_nt.find('final closedIds') < _dt1_nt.find('for (final t in closed) {\nif (!_openEverSent.remove(t.id)) continue;') and _dt1_nt.count('debugPrint(') == 4,
+    ]
+    if all(_dt1): ok('DT1 +245 review items: comment says 15 s of coverage is 16 samples, the double-send cause is by code and by app_log line times, every closed-trip send prints one line per batch with all ids')
+    else: fail(f'DT1 +245 review items drifted: {_dt1}')
+
+    # DT2: ЗОНД, KOTLIN. Свой канал; приёмник трёх действий времени
+    # ставится и снимается вместе с движком; строка uiMode — только при
+    # смене ночного режима; разрешение запрашивается в одном месте (кнопка);
+    # координаты не читаются; ответ кнопке ровно один (флаг answered),
+    # таймаут точки 30 с, брошенный запрос освобождается через 60 с.
+    _dt2_st = _dk_fn(_dt_pk, 'fun start() {')
+    _dt2_sp = _dk_fn(_dt_pk, 'fun stop() {')
+    _dt2_cf = _dk_fn(_dt_pk, 'fun onConfigurationChanged(config: Configuration) {')
+    _dt2_cl = _dk_fn(_dt_pk, 'private fun checkLocation(result: MethodChannel.Result) {')
+    _dt2_rf = _dk_fn(_dt_pk, 'private fun requestFixes(result: MethodChannel.Result, asked: Boolean) {')
+    _dt2_cfg = _dk_fn(_dt_ma, 'override fun configureFlutterEngine(flutterEngine: FlutterEngine) {')
+    _dt2 = [
+        'const val CHANNEL = "bz5/theme_probe"' in _dt_pk and 'const val REQ_COARSE = 0x5A12' in _dt_pk and 'const val REQ_STORAGE_PERM = 0x5A11' in _dt_ma,
+        all(('f.addAction(Intent.' + a + ')') in _dt2_st for a in ('ACTION_TIME_CHANGED', 'ACTION_TIMEZONE_CHANGED', 'ACTION_DATE_CHANGED')) and 'activity.registerReceiver(timeReceiver, f)' in _dt2_st and 'activity.unregisterReceiver(timeReceiver)' in _dt2_sp,
+        'ThemeProbe(this, probeChannel)' in _dt2_cfg and 'probe.handle(call.method, result)' in _dt2_cfg and 'probe.start()' in _dt2_cfg and 'themeProbe?.stop()' in _dk_fn(_dt_ma, 'override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {') and 'themeProbe?.onConfigurationChanged(newConfig)' in _dt_ma and 'themeProbe?.onPermissionResult(requestCode, grantResults)' in _dt_ma,
+        'if (night == lastNight) return' in _dt2_cf and '"kind" to "uimode"' in _dt2_cf,
+        _dt_pk.count('requestPermissions(') == 1 and 'ActivityCompat.requestPermissions(activity, arrayOf(perm), REQ_COARSE)' in _dt2_cl and 'Manifest.permission.ACCESS_COARSE_LOCATION' in _dt2_cl and 'ACCESS_FINE_LOCATION' not in _dt2_cl,
+        all(w not in _dt_pk_raw for w in ('latitude', 'longitude', '.altitude', 'getLatitude', 'getLongitude')),
+        'private const val FIX_TIMEOUT_MS = 30_000L' in _dt_pk and 'private const val PENDING_STALE_MS = 60_000L' in _dt_pk and 'if (answered) return\nanswered = true' in _dt2_rf and 'handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)' in _dt2_rf and _dt2_rf.count('result.success(') == 1,
+        'if (SystemClock.elapsedRealtime() - pendingAt < PENDING_STALE_MS) {' in _dt2_cl and 'busy.success(mapOf<String, Any?>("ok" to false, "error" to "no-result"))' in _dt2_cl,
+    ]
+    if all(_dt2): ok('DT2 theme probe (Kotlin): own channel and request code, time/zone/date receiver lives with the engine, uiMode line only on a night-mode change, coarse permission requested only by the diagnostics button, no coordinates read, one answer per press (30 s fix timeout, stale request freed after 60 s)')
+    else: fail(f'DT2 theme probe Kotlin drifted: {_dt2}')
+
+    # DT3: ЗОНД, DART. Тот же канал; install до первого снимка; строка при
+    # запуске и при возврате (не чаще раза в минуту); снимок в metadata.json
+    # экспорта; кнопка — единственный вызов checkLocation; строки кнопки в
+    # обеих картах; координат нет.
+    _dt3_lg = _dk_fn(_dt_pd, 'static Future<Map<String, dynamic>?> log(String reason) async {')
+    _dt3_lc = _dk_fn(_dt_main, 'void didChangeAppLifecycleState(AppLifecycleState state) {')
+    _dt3_lib = ''.join(p.read_text() for p in (root / 'lib').rglob('*.dart'))
+    _dt3 = [
+        "static const MethodChannel _ch = MethodChannel('bz5/theme_probe');" in _dt_pd,
+        -1 < _dt_main.find('ThemeProbe.install();') < _dt_main.find("final probe = await ThemeProbe.log('start');") < _dt_main.find('await _requestPermissions(sdk is int ? sdk : null);'),
+        "unawaited(ThemeProbe.log('resume'));" in _dt3_lc and 'static const int kResumeGapMs = 60000;' in _dt_pd and "if (reason == 'resume' &&\nlast != null &&\nlast.elapsedMilliseconds < kResumeGapMs) {\nreturn null;\n}" in _dt3_lg,
+        'final themeProbe = await ThemeProbe.snapshot();' in _dt_es and "if (themeProbe != null) 'theme_probe': themeProbe," in _dt_es,
+        _dt3_lib.count('ThemeProbe.checkLocation(') == 1 and 'final line = await ThemeProbe.checkLocation();' in _dt_ad and 'onPressed: _checkingLocation ? null : _checkLocation,' in _dt_ad,
+        all(_dt_l10.count("'" + k + "':") == 2 for k in ('appdiag.location.header', 'appdiag.location.hint', 'appdiag.location.check')),
+        all(w not in _dt_pd_raw for w in ('latitude', 'longitude', "'lat'", "'lon'")),
+        "test('снимок: все поля по порядку, провайдеры через запятую'" in _dt_raw('test/theme_probe_test.dart') and '@Tags' not in _dt_raw('test/theme_probe_test.dart'),
+    ]
+    if all(_dt3): ok('DT3 theme probe (Dart): same channel, installed before the start snapshot, start and resume lines (resume at most once a minute), snapshot in export metadata.json, the diagnostics button is the only checkLocation caller, strings in en and ru, no coordinates, format test in the Tests run')
+    else: fail(f'DT3 theme probe Dart drifted: {_dt3}')
+
+    # DT4: РАЗРЕШЕНИЕ. COARSE объявлено для всех версий (тема на Android
+    # 12+), FINE — по-прежнему только до 30. Стартовый запрос просит
+    # местоположение только на Android 11 и ниже — иначе диалог на каждом
+    # запуске головы.
+    _dt4_rp = _dk_fn(_dt_main, 'Future<void> _requestPermissions(int? sdk) async {')
+    _dt4 = [
+        '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />' in _dt_mf and 'ACCESS_COARSE_LOCATION" android:maxSdkVersion' not in _dt_mf,
+        '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />' in _dt_mf,
+        'if (sdk != null && sdk <= 30) Permission.location,' in _dt4_rp and _dt_main.count('Permission.location') == 1,
+    ]
+    if all(_dt4): ok('DT4 location permission: COARSE declared for every SDK (theme on Android 12+), FINE still capped at 30, the start-up request asks for location only on SDK 30 and below')
+    else: fail(f'DT4 location permission drifted: {_dt4}')
+
+    # DT5: ТЕМА В ОДНОЙ ФУНКЦИИ. buildDarkTheme() — те же значения, что
+    # стояли в MaterialApp; main.dart зовёт её и своей ThemeData не держит;
+    # golden-стенд строит виджеты на ней же.
+    _dt5 = [
+        'ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\n);' in _dt_th,
+        'theme: buildDarkTheme(),' in _dt_main and 'ThemeData(' not in _dt_main and 'ColorScheme' not in _dt_main,
+        'theme: buildDarkTheme(),' in _dt_raw('test/golden/support/golden_harness.dart'),
+    ]
+    if all(_dt5): ok('DT5 app theme in one function: buildDarkTheme() holds the former MaterialApp values bit for bit, main.dart calls it and keeps no ThemeData, the golden harness builds on it')
+    else: fail(f'DT5 app theme drifted: {_dt5}')
+
+    # DT6: GOLDEN. Тег golden; Tests его исключает; Golden снимает и
+    # выкладывает артефактом; эталоны не коммитятся; три устройства с
+    # измеренной геометрией головы; семь целей на каждом устройстве;
+    # сервисы через .value (dispose HAL зовёт канал, которого в тесте нет).
+    _dt6_h = _dt_raw('test/golden/support/golden_harness.dart')
+    _dt6_files = sorted((root / 'test/golden').glob('*_test.dart'))
+    _dt6_all = ''.join(p.read_text() for p in _dt6_files)
+    _dt6_gy = _dt_raw('.github/workflows/golden.yml')
+    _dt6 = [
+        'tags:\n  golden:' in _dt_raw('dart_test.yaml') and 'flutter test --exclude-tags golden' in _dt_raw('.github/workflows/test.yml'),
+        'flutter test --tags golden --update-goldens' in _dt6_gy and 'path: test/golden/goldens/' in _dt6_gy and 'uses: actions/upload-artifact@v4' in _dt6_gy and '\ntest/golden/goldens/\n' in _dt_raw('.gitignore'),
+        len(_dt6_files) == 3 and all(p.read_text().startswith('//') and "@Tags(['golden'])\nlibrary;" in p.read_text() for p in _dt6_files),
+        "const kPhone = GoldenDevice('phone', Size(411, 891), 1.0);" in _dt6_h and "const kBz5 = GoldenDevice('bz5', Size(1280, 656), 1.5);" in _dt6_h and "const kBz3 = GoldenDevice('bz3', Size(720, 1106), 1.0);" in _dt6_h and 'tester.view.physicalSize = device.dp * device.dpr;' in _dt6_h and 'addTearDown(tester.view.reset);' in _dt6_h,
+        all(("matchesGoldenFile(goldenPath('" + t + "', d))") in _dt6_all for t in ('energy_split_bar', 'band_card', 'atlas_grid', 'trip_cell', 'trip_metrics_panel', 'charging_banner', 'settings_screen')) and _dt6_all.count('for (final d in kDevices)') == 3,
+        'create:' not in _dt6_all and 'HalTelemetryService()' in _dt6_all,
+    ]
+    if all(_dt6): ok('DT6 golden: tag golden excluded from Tests, the Golden workflow snapshots and uploads PNGs, PNGs never committed, three devices with the measured head-unit geometry, seven targets on every device, services passed by value')
+    else: fail(f'DT6 golden setup drifted: {_dt6}')
+else:
+    ok(f"Part DT skipped (build +{pv}, theme probe, app theme function and golden snapshots land in +246)")
+
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)
 print(f"+35→+51 REGRESSION — build +{pv}")

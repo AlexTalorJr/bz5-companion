@@ -30,7 +30,13 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+    <!-- v0.2.47+246: COARSE без maxSdkVersion. На Android 12+ (голова) оно
+         нужно не для BLE, а для местоположения темы: зонд в диагностике
+         (+246) и режим «Автоматически» (+248). Запрашивается только по
+         действию владельца; стартовый запрос в main.dart просит
+         местоположение лишь на Android 11 и ниже, как и раньше. FINE не
+         нужно ни для чего — точности ±1 км теме хватает. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- v0.1.2: keep BLE/CPU alive during long polling sessions in-car.
          Required for stable monitoring on head units that aggressively
          throttle background apps. -->

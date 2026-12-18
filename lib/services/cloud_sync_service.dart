@@ -591,8 +591,8 @@ class CloudSyncService extends ChangeNotifier {
   // ── v0.2.46+245 — ОДНА ОТПРАВКА ЗАКРЫТОЙ ПОЕЗДКИ ──
   //
   // Справка Друга 2 по +244: на старте следующей поездки закрытая
-  // приходила дважды с интервалом в минуту. Причина по коду и app_log
-  // 02.12: при старте процесса восстановление закрывает поездку-сироту
+  // приходила дважды с интервалом в минуту. Причина найдена по коду,
+  // по времени строк app_log 02.12: при старте процесса восстановление закрывает поездку-сироту
   // (20:17:15.332), разделение энергии считается по этому закрытию и
   // ставит её в список повторной отправки (.333), а синхронизация старта
   // (`syncOnce(reason: 'enable')`) в это же время уже взяла снимок списка
@@ -2144,6 +2144,13 @@ class CloudSyncService extends ChangeNotifier {
 
   /// v0.2.44+243: после удачного POST — часы отправки открытых и строки
   /// app_log; закрытая поездка, уходившая открытой, получает свою строку.
+  ///
+  /// v0.2.47+246: каждая отправка закрытых тоже видна в app_log — одна
+  /// строка на пакет со всеми номерами (`closed trip N sent` для одной,
+  /// `closed trips N,M,… sent` для нескольких). Одна строка на пакет, а не
+  /// на поездку: после сброса множества отправленных уходят все закрытые
+  /// пакетами по 50, и построчный вывод вытеснил бы из кольца app_log всё
+  /// остальное.
   void _noteOpenTripsSent(List<Trip> open, Iterable<Trip> closed) {
     final now = DateTime.now();
     for (final t in open) {
@@ -2152,6 +2159,12 @@ class CloudSyncService extends ChangeNotifier {
       debugPrint('CloudSync: open trip ${t.id} sent '
           '(age ${now.difference(t.startedAt).inSeconds}s, '
           'seen ${(_openSeen[t.id]?.elapsedMilliseconds ?? 0) ~/ 1000}s)');
+    }
+    final closedIds = [for (final t in closed) t.id];
+    if (closedIds.length == 1) {
+      debugPrint('CloudSync: closed trip ${closedIds.first} sent');
+    } else if (closedIds.length > 1) {
+      debugPrint('CloudSync: closed trips ${closedIds.join(',')} sent');
     }
     for (final t in closed) {
       if (!_openEverSent.remove(t.id)) continue;
@@ -5360,7 +5373,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.46+245';
+  Future<String> _readAppVersion() async => '0.2.47+246';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────

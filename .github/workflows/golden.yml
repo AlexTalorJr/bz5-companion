@@ -1,0 +1,74 @@
+# v0.2.47+246 — GOLDEN-СНИМКИ ЭКРАНОВ ТЁМНОЙ ТЕМЫ.
+#
+# Зачем: патч +247 переводит все цвета приложения на токены темы и
+# обязан не изменить тёмную тему ни на один пиксель. Проверять это
+# глазами на голове нельзя — нужно сравнение картинок «до» и «после».
+#
+# +246 (этот файл): снимает эталоны на текущем коде и выкладывает PNG
+# артефактом `golden-<sha>`. Сравнивать пока не с чем.
+#
+# +247: тот же прогон дополнительно поднимет рабочую копию родительского
+# коммита (git worktree), скопирует туда test/golden/ текущего коммита,
+# снимет там эталоны (--update-goldens), перенесёт PNG сюда и запустит
+# `flutter test --tags golden` без обновления: любое различие — FAIL.
+# Эталоны в репозиторий не коммитятся (.gitignore) и сами не обновляются.
+#
+# Шрифт в тестах — тестовый (квадраты Ahem): сравниваются цвет и
+# разметка, начертание нет.
+#
+# НЕЗАВИСИМ от build.yml и Tests: красный golden не мешает сборке APK.
+
+name: Golden
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Create Android project files
+        run: |
+          flutter create --platforms=android \
+            --org com.bz5companion \
+            --project-name bz5_companion .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate Drift code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Golden snapshots (dark theme, current code)
+        run: >
+          flutter test --tags golden --update-goldens
+          --reporter expanded --timeout 120s test/golden
+
+      - name: Upload golden PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-${{ github.sha }}
+          path: test/golden/goldens/
+          if-no-files-found: warn
+          retention-days: 30

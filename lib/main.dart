@@ -19,6 +19,8 @@ import 'services/vehicle_catalog_service.dart';
 import 'services/bridge_diag_service.dart';
 import 'services/autostart_arm.dart';
 import 'services/locale_service.dart';
+import 'services/theme_probe.dart';
+import 'theme/app_theme.dart';
 import 'services/speed_profile_service.dart';
 import 'services/energy_split_service.dart';
 import 'screens/dashboard.dart' show kAppVersion;
@@ -68,7 +70,13 @@ void main() async {
   // avoids an en→ru flash on Russian-configured installs.
   final localeService = LocaleService();
   await localeService.load();
-  await _requestPermissions();
+  // v0.2.47+246: зонд источников темы — строка при запуске (и при
+  // возврате из фона, см. didChangeAppLifecycleState). Из того же
+  // снимка — версия SDK для стартового запроса разрешений ниже.
+  ThemeProbe.install();
+  final probe = await ThemeProbe.log('start');
+  final sdk = probe?['sdk'];
+  await _requestPermissions(sdk is int ? sdk : null);
   // v0.1.81+180: ОБМЕН ФАЙЛА БАЗЫ ЗДЕСЬ, И ТОЛЬКО ЗДЕСЬ.
   //
   // Импорт из архива не подменяет базу под живым дескриптором Drift —
@@ -122,11 +130,17 @@ void main() async {
   runApp(BZ5App(db: db, svc: svc, localeService: localeService));
 }
 
-Future<void> _requestPermissions() async {
+/// v0.2.47+246: местоположение — только на Android 11 и ниже (SDK ≤ 30),
+/// где оно нужно BLE-сканированию. С +246 COARSE объявлено в манифесте и
+/// для Android 12+ (для темы), и прежний безусловный запрос показал бы
+/// там диалог местоположения на каждом запуске. Версия неизвестна (канал
+/// зонда не ответил) — не просим: на Android 12+ BLE обходится без
+/// местоположения, а лишний диалог на голове хуже.
+Future<void> _requestPermissions(int? sdk) async {
   await [
     Permission.bluetoothScan,
     Permission.bluetoothConnect,
-    Permission.location, // на старых Android для BLE
+    if (sdk != null && sdk <= 30) Permission.location,
   ].request();
 }
 
@@ -171,6 +185,8 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
       // between attempts) so flipping focus rapidly doesn't queue scans.
       // No-op if already connected, or if user disabled auto-connect.
       widget.svc.tryAutoConnect();
+      // v0.2.47+246: строка зонда темы, не чаще раза в минуту.
+      unawaited(ThemeProbe.log('resume'));
     }
   }
 
@@ -396,14 +412,8 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
       child: MaterialApp(
         title: 'BZ5 Companion',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1976D2),
-            brightness: Brightness.dark,
-          ),
-          useMaterial3: true,
-          fontFamily: 'Roboto',
-        ),
+        // v0.2.47+246: та же тема, вынесена в lib/theme/app_theme.dart.
+        theme: buildDarkTheme(),
         home: const HomeScreen(),
       ),
     );

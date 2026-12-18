@@ -1,0 +1,4 @@
+# v0.2.47+246: тег golden-тестов (test/golden/). Обычный прогон Tests их
+# исключает (--exclude-tags golden), снимает их отдельный workflow Golden.
+tags:
+  golden:

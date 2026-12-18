@@ -9,6 +9,7 @@ import '../services/cloud_sync_service.dart';
 import '../services/diag_dump_file.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
+import '../services/theme_probe.dart';
 import '../services/vehicle_catalog_service.dart';
 import 'dashboard.dart' show kAppVersion;
 
@@ -39,6 +40,22 @@ class AppDiagScreen extends StatefulWidget {
 
 class _AppDiagScreenState extends State<AppDiagScreen> {
   bool _exporting = false;
+  // v0.2.47+246: кнопка зонда местоположения. Итог — та же строка, что
+  // уходит в app_log; держится на экране до ухода с него.
+  bool _checkingLocation = false;
+  String? _locationResult;
+
+  Future<void> _checkLocation() async {
+    if (_checkingLocation) return;
+    setState(() => _checkingLocation = true);
+    try {
+      final line = await ThemeProbe.checkLocation();
+      if (!mounted) return;
+      setState(() => _locationResult = line);
+    } finally {
+      if (mounted) setState(() => _checkingLocation = false);
+    }
+  }
 
   Future<void> _copyAll() async {
     await Clipboard.setData(
@@ -115,6 +132,7 @@ class _AppDiagScreenState extends State<AppDiagScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _cloudCard(context),
+        _locationCard(context),
         Card(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -163,6 +181,47 @@ class _AppDiagScreenState extends State<AppDiagScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// v0.2.47+246: проверка местоположения для темы. Разрешение COARSE
+  /// запрашивается только этим нажатием; без нажатия — никогда.
+  Widget _locationCard(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(S.of('appdiag.location.header'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(S.of('appdiag.location.hint'),
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              icon: _checkingLocation
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location, size: 16),
+              label: Text(S.of('appdiag.location.check')),
+              onPressed: _checkingLocation ? null : _checkLocation,
+            ),
+            if (_locationResult != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: SelectableText(
+                  _locationResult!,
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: 11, height: 1.25),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
