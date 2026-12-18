@@ -5,7 +5,8 @@
 # глазами на голове нельзя — нужно сравнение картинок «до» и «после».
 #
 # v0.2.48+247 — СРАВНЕНИЕ С РОДИТЕЛЬСКИМ КОММИТОМ. Один прогон:
-#   1. рабочая копия родителя (HEAD~1) поднимается рядом (git worktree);
+#   1. рабочая копия родителя (HEAD~1; при ручном запуске — поле
+#      parent) поднимается рядом (git worktree);
 #   2. туда копируется test/golden/ ТЕКУЩЕГО коммита — обе стороны
 #      снимают одни и те же сцены одним и тем же стендом, разница только
 #      в коде приложения;
@@ -17,6 +18,16 @@
 # Эталоны в репозиторий не коммитятся (.gitignore) и сами не обновляются.
 # Артефакт golden-<sha>: эталоны родителя, снимки текущего коммита и
 # картинки различий (test/golden/failures/), если они есть.
+#
+# v0.2.49+248 — РОДИТЕЛЬ ВЫБИРАЕТСЯ ПРИ РУЧНОМ ЗАПУСКЕ. На push родитель
+# — HEAD~1, как раньше. Ручной запуск (Actions → Golden → Run workflow)
+# принимает поле parent: sha, тег или ветка; пусто — HEAD~1. Зачем:
+# патч, меняющий только тесты, на push сравнивается с родителем, у
+# которого тот же код приложения, — это ничего не говорит о патче
+# раньше. Пример: parent=026a237 сравнивает +246 с текущим кодом через
+# несколько патчей. Тесты берутся из текущего коммита, поэтому обязаны
+# компилироваться и на коде выбранного родителя. Checkout берёт всю
+# историю (fetch-depth: 0), чтобы любой родитель был доступен.
 #
 # Шрифты в снимках настоящие (Roboto и MaterialIcons из кэша SDK,
 # test/golden/support/golden_harness.dart); шаг ниже печатает каталог,
@@ -30,6 +41,11 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      parent:
+        description: 'Родитель для сравнения: sha, тег или ветка. Пусто — HEAD~1'
+        required: false
+        default: ''
 
 jobs:
   golden:
@@ -40,17 +56,31 @@ jobs:
       PARENT_DIR: ${{ github.workspace }}/../golden-parent
 
     steps:
-      - name: Checkout (with parent commit)
+      - name: Checkout (full history)
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          # Вся история: при ручном запуске родитель может быть любым
+          # коммитом. Выражение «ручной ? 0 : 2» не годится — в выражениях
+          # Actions значение 0 ложно, и подставилось бы 2.
+          fetch-depth: 0
+
+      # Родитель: поле parent ручного запуска, иначе HEAD~1. Значение
+      # приходит через env, а не подставляется в команду.
+      - name: Resolve the parent commit
+        env:
+          PARENT_INPUT: ${{ github.event.inputs.parent }}
+        run: |
+          if [ -n "$PARENT_INPUT" ]; then PARENT_REF="$PARENT_INPUT"; else PARENT_REF="HEAD~1"; fi
+          PARENT_SHA="$(git rev-parse --verify "$PARENT_REF^{commit}")"
+          echo "parent: $PARENT_REF -> $PARENT_SHA"
+          echo "PARENT_SHA=$PARENT_SHA" >> "$GITHUB_ENV"
 
       # Сверка ARGB по коду: каждая цветовая ссылка текущего коммита
       # даёт в тёмной теме тот же цвет, что у родителя (литерал, токен
       # атласа или токен AppColors). Быстро и без Flutter; снимки ниже —
       # вторая, независимая проверка того же.
       - name: ARGB of every colour reference vs the parent
-        run: python3 tools/argb_diff_check.py HEAD~1 .
+        run: python3 tools/argb_diff_check.py "$PARENT_SHA" .
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -74,7 +104,6 @@ jobs:
 
       - name: Parent worktree with the current golden tests
         run: |
-          PARENT_SHA="$(git rev-parse HEAD~1)"
           echo "parent: $PARENT_SHA"
           git worktree add "$PARENT_DIR" "$PARENT_SHA"
           rm -rf "$PARENT_DIR/test/golden"

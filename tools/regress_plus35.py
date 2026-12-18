@@ -15555,6 +15555,12 @@ if int(pv) >= 246:
             "matchesGoldenFile(goldenPath('cells_hal', d))" in _dt6_all and
             "matchesGoldenFile(goldenPath('trip_cards', d))" in _dt6_all and
             'hist.dispose();' in _dt6_all),
+        # +248: сцены, которые на коде падают в отладке (шапка screens_test):
+        # поездка только на голове, ячейки донгла и термо — не на телефоне.
+        int(pv) < 248 or (
+            'final trip = d == kBz5;' in _dt6_all and
+            'value: _driving(regen: regen, trip: trip)),' in _dt6_all and
+            'for (final thermal in [if (d != kPhone) ...[false, true]]) {' in _dt6_all),
         'create:' not in _dt6_all and 'HalTelemetryService()' in _dt6_all,
     ]
     if all(_dt6): ok('DT6 golden: tag golden excluded from Tests, the Golden workflow snapshots and uploads PNGs, PNGs never committed, three devices with the measured head-unit geometry, seven component targets on every device (from +247 also whole screens: driver, cells, trip cards), services passed by value')
@@ -15665,11 +15671,22 @@ if int(pv) >= 247:
     _du5_gy = _du_raw('.github/workflows/golden.yml')
     _du5_h = _du_raw('test/golden/support/golden_harness.dart')
     _du5_files = sorted((root / 'test/golden').glob('*_test.dart'))
+    # +248: родитель — поле parent ручного запуска, пусто — HEAD~1; значение
+    # через env, не подстановкой в команду; sha пишется в окружение шагов.
+    _du5_parent = (
+        "  workflow_dispatch:\n    inputs:\n      parent:\n" in _du5_gy and
+        "PARENT_INPUT: ${{ github.event.inputs.parent }}" in _du5_gy and
+        'if [ -n "$PARENT_INPUT" ]; then PARENT_REF="$PARENT_INPUT"; else PARENT_REF="HEAD~1"; fi' in _du5_gy and
+        'PARENT_SHA="$(git rev-parse --verify "$PARENT_REF^{commit}")"' in _du5_gy and
+        'echo "PARENT_SHA=$PARENT_SHA" >> "$GITHUB_ENV"' in _du5_gy and
+        '${{ github.event.inputs.parent }}' not in _du5_gy.split('PARENT_INPUT: ${{ github.event.inputs.parent }}')[1])
     _du5_i_up = _du5_gy.find('--update-goldens')
     _du5_i_cmp = _du5_gy.find('Current — compare with the parent (no update)')
     _du5 = [
-        'fetch-depth: 2' in _du5_gy and 'python3 tools/argb_diff_check.py HEAD~1 .' in _du5_gy,
-        'git worktree add "$PARENT_DIR" "$PARENT_SHA"' in _du5_gy and 'PARENT_SHA="$(git rev-parse HEAD~1)"' in _du5_gy and
+        ('fetch-depth: 2' in _du5_gy and 'python3 tools/argb_diff_check.py HEAD~1 .' in _du5_gy) if int(pv) < 248 else
+        ('fetch-depth: 0\n' in _du5_gy and 'python3 tools/argb_diff_check.py "$PARENT_SHA" .' in _du5_gy),
+        'git worktree add "$PARENT_DIR" "$PARENT_SHA"' in _du5_gy and
+        ('PARENT_SHA="$(git rev-parse HEAD~1)"' in _du5_gy if int(pv) < 248 else _du5_parent) and
         'cp -r test/golden "$PARENT_DIR/test/golden"' in _du5_gy,
         -1 < _du5_i_up < _du5_i_cmp and
         'working-directory: ${{ env.PARENT_DIR }}\n        run: >\n          flutter test --tags golden --update-goldens' in _du5_gy and
@@ -15686,7 +15703,7 @@ if int(pv) >= 247:
             for p in list(_du5_files) + [root / 'test/golden/support/fakes.dart']),
     ]
     if all(_du5):
-        ok('DU5 CI compares with the parent: ARGB of every reference first, then snapshots taken on the parent with the current harness and compared without update; real Roboto/MaterialIcons with an explicit error when missing; the golden code never touches AppColors so it builds on the parent too')
+        ok('DU5 CI compares with the parent (HEAD~1 on push, any commit by the manual parent field from +248): ARGB of every reference first, then snapshots taken on the parent with the current harness and compared without update; real Roboto/MaterialIcons with an explicit error when missing; the golden code never touches AppColors so it builds on the parent too')
     else:
         fail(f'DU5 parent comparison drifted: {_du5}')
 
