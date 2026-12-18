@@ -13,6 +13,7 @@ import '../../services/hal_telemetry_service.dart';
 import '../../services/locale_service.dart';
 import '../trends.dart';
 import '../trip_detail.dart';
+import '../../theme/app_colors.dart';
 
 /// v0.1.9: Wide layout for History on head unit.
 ///
@@ -53,11 +54,11 @@ class _HistoryWideScreenState extends State<HistoryWideScreen> {
           Row(
             children: [
               Text(S.of('hist.hdr'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       letterSpacing: 2.0,
                       fontWeight: FontWeight.w500,
-                      color: Colors.grey)),
+                      color: context.colors.fg.grey)),
               const SizedBox(width: 16),
               SegmentedButton<_Tab>(
                 segments: [
@@ -124,7 +125,7 @@ class _TripsBody extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.route_outlined,
-                      size: 80, color: Colors.grey.shade600),
+                      size: 80, color: context.colors.fg.grey600),
                   const SizedBox(height: 20),
                   Text(S.of('hist.empty_title'),
                       style: const TextStyle(fontSize: 18)),
@@ -132,7 +133,7 @@ class _TripsBody extends StatelessWidget {
                   Text(
                     S.of('hist.empty_hint'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 13, color: context.colors.fg.grey600),
                   ),
                 ],
               ),
@@ -243,7 +244,7 @@ class _TripsListColumnState extends State<_TripsListColumn> {
         separatorBuilder: (_, __) => Divider(
           height: 1,
           thickness: 1,
-          color: Colors.white.withValues(alpha: 0.08),
+          color: context.colors.line.white.withValues(alpha: 0.08),
           indent: 16,
           endIndent: 16,
         ),
@@ -261,7 +262,7 @@ class _TripsListColumnState extends State<_TripsListColumn> {
           final isActive = t.endedAt == null;
           return Container(
             color: selected
-                ? Colors.lightBlueAccent.withValues(alpha: 0.1)
+                ? context.colors.bg.lightBlueAccent.withValues(alpha: 0.1)
                 : null,
             child: ListTile(
               dense: true,
@@ -270,8 +271,8 @@ class _TripsListColumnState extends State<_TripsListColumn> {
                   ? Container(
                       width: 10,
                       height: 10,
-                      decoration: const BoxDecoration(
-                        color: Colors.greenAccent,
+                      decoration: BoxDecoration(
+                        color: context.colors.bg.greenAccent,
                         shape: BoxShape.circle,
                       ),
                     )
@@ -290,12 +291,12 @@ class _TripsListColumnState extends State<_TripsListColumn> {
                       '${dist != null ? ' · ${dist.toStringAsFixed(1)} km' : ''}',
                 style: TextStyle(
                   fontSize: 11,
-                  color: isActive ? Colors.greenAccent : null,
+                  color: isActive ? context.colors.fg.greenAccent : null,
                 ),
               ),
               trailing: Text('#${t.id}',
                   style:
-                      const TextStyle(fontSize: 10, color: Colors.grey)),
+                      TextStyle(fontSize: 10, color: context.colors.fg.grey)),
             ),
           );
         },
@@ -362,20 +363,20 @@ class _SelectedTripDetail extends StatelessWidget {
                               fontSize: 18, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 4),
                       Text(_fmtDuration(duration),
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 13, color: context.colors.fg.grey)),
                     ],
                   ),
                 ),
-                _bigMetric(S.of('hist.distance'),
+                _bigMetric(context.colors, S.of('hist.distance'),
                     trip.distanceKm != null
                         ? '${trip.distanceKm!.toStringAsFixed(1)} km'
                         : '—'),
-                _bigMetric(S.of('hist.energy'),
+                _bigMetric(context.colors, S.of('hist.energy'),
                     trip.energyUsedKwh != null
                         ? '${trip.energyUsedKwh!.toStringAsFixed(2)} kWh'
                         : '—'),
-                _bigMetric('AVG',
+                _bigMetric(context.colors, 'AVG',
                     trip.avgConsumptionKwh100km != null
                         ? '${trip.avgConsumptionKwh100km!.toStringAsFixed(1)}'
                         : '—',
@@ -411,7 +412,7 @@ class _SelectedTripDetail extends StatelessWidget {
               halName: 'soc_precise|soc_display',
               snapshotField: 'soc',
                 seriesName: 'soc',
-              color: Colors.greenAccent,
+              color: context.colors.fg.greenAccent,
               unit: '%',
               svc: svc,
             ),
@@ -423,7 +424,7 @@ class _SelectedTripDetail extends StatelessWidget {
               halName: 'probe_highest_temp|battery_temp_bigdata',
               snapshotField: 'batteryTempC',
                 seriesName: 'battery_temp_c',
-              color: Colors.orangeAccent,
+              color: context.colors.fg.orangeAccent,
               unit: '°C',
               // v0.1.26+9: NO valueTransform — registry already
               // applies offset -40 (see trip_detail.dart for the
@@ -444,7 +445,7 @@ class _SelectedTripDetail extends StatelessWidget {
               halName: 'pack_voltage',
               snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
-              color: Colors.yellowAccent,
+              color: context.colors.fg.yellowAccent,
               unit: 'V',
               // No valueTransform — registry decoder already applies scale.
               svc: svc,
@@ -462,15 +463,15 @@ class _SelectedTripDetail extends StatelessWidget {
     );
   }
 
-  Widget _bigMetric(String label, String value, {String? unit}) {
+  Widget _bigMetric(AppColors colors, String label, String value, {String? unit}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 10, letterSpacing: 1.5, color: Colors.grey)),
+              style: TextStyle(
+                  fontSize: 10, letterSpacing: 1.5, color: colors.fg.grey)),
           const SizedBox(height: 2),
           Text(value,
               style: const TextStyle(
@@ -479,7 +480,7 @@ class _SelectedTripDetail extends StatelessWidget {
                   fontFeatures: [FontFeature.tabularFigures()])),
           if (unit != null)
             Text(unit,
-                style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                style: TextStyle(fontSize: 10, color: colors.fg.grey)),
         ],
       ),
     );
@@ -504,9 +505,9 @@ class _ActiveTripWideView extends StatelessWidget {
       children: [
         // Top bar: ACTIVE + date + time
         Card(
-          color: Colors.green.shade900.withValues(alpha: 0.25),
+          color: context.colors.bg.green900.withValues(alpha: 0.25),
           shape: RoundedRectangleBorder(
-            side: const BorderSide(color: Colors.greenAccent, width: 1),
+            side: BorderSide(color: context.colors.line.greenAccent, width: 1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Padding(
@@ -515,26 +516,26 @@ class _ActiveTripWideView extends StatelessWidget {
               children: [
                 Container(
                   width: 12, height: 12,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.greenAccent,
+                    color: context.colors.bg.greenAccent,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(S.of('hist.active_trip'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         letterSpacing: 2.0,
                         fontWeight: FontWeight.w500,
-                        color: Colors.greenAccent)),
+                        color: context.colors.fg.greenAccent)),
                 const SizedBox(width: 16),
                 Text(dateStr,
-                    style: const TextStyle(
-                        fontSize: 18, color: Colors.white)),
+                    style: TextStyle(
+                        fontSize: 18, color: context.colors.fg.white)),
                 const Spacer(),
                 Text('#${trip.id}',
-                    style: const TextStyle(
-                        fontSize: 14, color: Colors.grey)),
+                    style: TextStyle(
+                        fontSize: 14, color: context.colors.fg.grey)),
               ],
             ),
           ),
@@ -547,7 +548,7 @@ class _ActiveTripWideView extends StatelessWidget {
                 child: _HugeMetric(
                     label: 'TIME',
                     value: _fmtDuration(duration),
-                    color: Colors.white)),
+                    color: context.colors.fg.white)),
             const SizedBox(width: 12),
             Expanded(
                 child: _HugeMetric(
@@ -556,7 +557,7 @@ class _ActiveTripWideView extends StatelessWidget {
                         ? svc.tripDistanceKm!.toStringAsFixed(1)
                         : '—',
                     unit: 'km',
-                    color: Colors.white)),
+                    color: context.colors.fg.white)),
             const SizedBox(width: 12),
             Expanded(
                 child: _HugeMetric(
@@ -565,7 +566,7 @@ class _ActiveTripWideView extends StatelessWidget {
                         ? svc.tripEnergyUsedKwh!.toStringAsFixed(2)
                         : '—',
                     unit: 'kWh',
-                    color: Colors.yellowAccent)),
+                    color: context.colors.fg.yellowAccent)),
           ],
         ),
         const SizedBox(height: 12),
@@ -579,7 +580,7 @@ class _ActiveTripWideView extends StatelessWidget {
                         ? svc.tripAvgConsumptionKwh100km!.toStringAsFixed(1)
                         : '—',
                     unit: 'kWh/100km',
-                    color: Colors.greenAccent)),
+                    color: context.colors.fg.greenAccent)),
             const SizedBox(width: 12),
             Expanded(
                 child: _HugeMetric(
@@ -588,7 +589,7 @@ class _ActiveTripWideView extends StatelessWidget {
                         ? svc.tripPeakPowerKw!.toStringAsFixed(1)
                         : '—',
                     unit: 'kW',
-                    color: Colors.orangeAccent)),
+                    color: context.colors.fg.orangeAccent)),
             const SizedBox(width: 12),
             Expanded(
                 child: _HugeMetric(
@@ -597,7 +598,7 @@ class _ActiveTripWideView extends StatelessWidget {
                         ? '${svc.tripMinTempC!.toStringAsFixed(0)}–${svc.tripMaxTempC!.toStringAsFixed(0)}'
                         : '—',
                     unit: '°C',
-                    color: Colors.lightBlueAccent)),
+                    color: context.colors.fg.lightBlueAccent)),
           ],
         ),
         const SizedBox(height: 16),
@@ -608,7 +609,7 @@ class _ActiveTripWideView extends StatelessWidget {
             tripId: trip.id,
             ecuTx: '790',
             did: '0005',
-            color: Colors.greenAccent,
+            color: context.colors.fg.greenAccent,
             unit: '%',
             svc: svc,
             big: true,
@@ -640,10 +641,10 @@ class _HugeMetric extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12,
                     letterSpacing: 1.5,
-                    color: Colors.grey)),
+                    color: context.colors.fg.grey)),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -661,8 +662,8 @@ class _HugeMetric extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(unit!,
-                        style: const TextStyle(
-                            fontSize: 14, color: Colors.grey)),
+                        style: TextStyle(
+                            fontSize: 14, color: context.colors.fg.grey)),
                   ),
                 ],
               ],
@@ -753,10 +754,10 @@ class _ChartCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(title.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 1.5,
-                            color: Colors.grey)),
+                            color: context.colors.fg.grey)),
                     // v0.1.29+128: source caption, snapshot-fed only.
                     if (data != null && data.fromSnapshots) ...[
                       const SizedBox(width: 6),
@@ -766,7 +767,7 @@ class _ChartCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 10,
-                              color: Colors.grey.shade600),
+                              color: context.colors.fg.grey600),
                         ),
                       ),
                     ],
@@ -778,7 +779,7 @@ class _ChartCard extends StatelessWidget {
                       ? const Center(
                           child:
                               CircularProgressIndicator(strokeWidth: 2))
-                      : _buildChart(data.pts),
+                      : _buildChart(context.colors, data.pts),
                 ),
               ],
             ),
@@ -871,12 +872,12 @@ class _ChartCard extends StatelessWidget {
     return (pts: pts, fromSnapshots: pts.isNotEmpty);
   }
 
-  Widget _buildChart(List<({DateTime ts, double? v})> samples) {
+  Widget _buildChart(AppColors colors, List<({DateTime ts, double? v})> samples) {
     final points = <FlSpot>[];
     if (samples.isEmpty) {
       return Center(
         child: Text(S.of('common.no_data'),
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            style: TextStyle(color: colors.fg.grey600, fontSize: 12)),
       );
     }
     final t0 = samples.first.ts;
@@ -902,7 +903,7 @@ class _ChartCard extends StatelessWidget {
     if (points.length < 2) {
       return Center(
         child: Text(S.of('hist.collecting'),
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            style: TextStyle(color: colors.fg.grey600, fontSize: 12)),
       );
     }
     final ySpan = (maxY - minY).abs();
@@ -916,7 +917,7 @@ class _ChartCard extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (_) => FlLine(
-            color: Colors.grey.shade800,
+            color: colors.chart.grey800,
             strokeWidth: 0.5,
           ),
         ),
@@ -932,7 +933,7 @@ class _ChartCard extends StatelessWidget {
               getTitlesWidget: (v, _) => Text(
                 v.toStringAsFixed(v.abs() < 10 ? 1 : 0),
                 style: TextStyle(
-                    fontSize: big ? 12 : 10, color: Colors.grey),
+                    fontSize: big ? 12 : 10, color: colors.fg.grey),
               ),
             ),
           ),
@@ -942,7 +943,7 @@ class _ChartCard extends StatelessWidget {
               reservedSize: 22,
               getTitlesWidget: (v, _) => Text(
                 '${(v / 60).round()}m',
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                style: TextStyle(fontSize: 10, color: colors.fg.grey),
               ),
             ),
           ),
@@ -1092,18 +1093,18 @@ class _PowerBarCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bolt,
-                        size: 14, color: Colors.greenAccent),
+                    Icon(Icons.bolt,
+                        size: 14, color: context.colors.fg.greenAccent),
                     const SizedBox(width: 6),
                     Text(S.of('trip.power_profile').toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 1.5,
-                            color: Colors.grey)),
+                            color: context.colors.fg.grey)),
                     const Spacer(),
                     Text('kW',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade500)),
+                            fontSize: 10, color: context.colors.fg.grey)),
                   ],
                 ),
                 // v0.1.43+142 §4 (Q3): source caption under the title —
@@ -1114,7 +1115,7 @@ class _PowerBarCard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(S.of('trip.chart_src_series'),
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade600)),
+                            fontSize: 10, color: context.colors.fg.grey600)),
                   ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -1130,8 +1131,8 @@ class _PowerBarCard extends StatelessWidget {
                         drawVerticalLine: false,
                         getDrawingHorizontalLine: (v) => FlLine(
                           color: v == 0
-                              ? Colors.grey.shade600
-                              : Colors.grey.shade800,
+                              ? context.colors.chart.grey600
+                              : context.colors.chart.grey800,
                           strokeWidth: v == 0 ? 1 : 0.5,
                         ),
                       ),
@@ -1148,8 +1149,8 @@ class _PowerBarCard extends StatelessWidget {
                             reservedSize: 34,
                             getTitlesWidget: (v, _) => Text(
                               v.toStringAsFixed(0),
-                              style: const TextStyle(
-                                  fontSize: 10, color: Colors.grey),
+                              style: TextStyle(
+                                  fontSize: 10, color: context.colors.fg.grey),
                             ),
                           ),
                         ),
@@ -1162,8 +1163,8 @@ class _PowerBarCard extends StatelessWidget {
                               toY: bins[i],
                               width: 3,
                               color: bins[i] >= 0
-                                  ? Colors.greenAccent
-                                  : Colors.lightBlueAccent,
+                                  ? context.colors.chart.greenAccent
+                                  : context.colors.chart.lightBlueAccent,
                               borderRadius: BorderRadius.zero,
                             ),
                           ]),
@@ -1174,16 +1175,16 @@ class _PowerBarCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.arrow_upward,
-                        size: 12, color: Colors.greenAccent),
+                    Icon(Icons.arrow_upward,
+                        size: 12, color: context.colors.fg.greenAccent),
                     Text(' ${S.of('trip.traction')}   ',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade400)),
-                    const Icon(Icons.arrow_downward,
-                        size: 12, color: Colors.lightBlueAccent),
+                            fontSize: 10, color: context.colors.fg.grey400)),
+                    Icon(Icons.arrow_downward,
+                        size: 12, color: context.colors.fg.lightBlueAccent),
                     Text(' ${S.of('trip.regen')}',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade400)),
+                            fontSize: 10, color: context.colors.fg.grey400)),
                     const Spacer(),
                     if (regenKwh != null)
                       Text(
@@ -1196,8 +1197,8 @@ class _PowerBarCard extends StatelessWidget {
                                 peakRegen != null
                                     ? peakRegen.abs().toStringAsFixed(0)
                                     : '—'),
-                        style: const TextStyle(
-                            fontSize: 11, color: Colors.lightBlueAccent),
+                        style: TextStyle(
+                            fontSize: 11, color: context.colors.fg.lightBlueAccent),
                       ),
                   ],
                 ),

@@ -10,6 +10,7 @@ import '../../services/hal_telemetry_service.dart';
 import '../../services/soc_resolver.dart';
 import '../../services/locale_service.dart';
 import '../../widgets/driver_panels.dart';
+import '../../theme/app_colors.dart';
 
 /// v0.1.23: Driver-first head-unit view.
 ///
@@ -67,7 +68,7 @@ class _NotConnectedHero extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(halDead ? Icons.sync_disabled : Icons.bluetooth_disabled,
-              size: 96, color: Colors.grey),
+              size: 96, color: context.colors.fg.grey),
           const SizedBox(height: 24),
           Text(
               halDead
@@ -82,7 +83,7 @@ class _NotConnectedHero extends StatelessWidget {
               style: Theme.of(context)
                   .textTheme
                   .bodyLarge
-                  ?.copyWith(color: Colors.grey)),
+                  ?.copyWith(color: context.colors.fg.grey)),
         ],
       ),
     );
@@ -223,10 +224,10 @@ class _PowerCardState extends State<_PowerCard> {
     final hist = context.watch<PowerHistoryService>();
 
     final Color powerColor = flowDir == -1
-        ? Colors.greenAccent
+        ? context.colors.fg.greenAccent
         : flowDir == 1
-            ? Colors.lightBlueAccent
-            : Colors.white70;
+            ? context.colors.fg.lightBlueAccent
+            : context.colors.fg.white70;
     final String dirLabel =
         flowDir == -1 ? S.of('drv.regen') : S.of('drv.power');
     // Current scale readout so the auto-zoom stays honest — the driver
@@ -244,14 +245,14 @@ class _PowerCardState extends State<_PowerCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(dirLabel.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.5,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
                 Text(scaleLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10,
-                        color: Colors.grey,
+                        color: context.colors.fg.grey,
                         fontFeatures: [FontFeature.tabularFigures()])),
               ],
             ),
@@ -275,11 +276,11 @@ class _PowerCardState extends State<_PowerCard> {
                           height: 0.95),
                     ),
                     const SizedBox(width: 6),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 7),
                       child: Text('kW',
                           style:
-                              TextStyle(fontSize: 18, color: Colors.grey)),
+                              TextStyle(fontSize: 18, color: context.colors.fg.grey)),
                     ),
                   ],
                 ),
@@ -293,6 +294,7 @@ class _PowerCardState extends State<_PowerCard> {
               child: CustomPaint(
                 size: const Size.fromHeight(8),
                 painter: _PowerBarPainter(
+                  colors: context.colors,
                   kw: powerKw,
                   dischargeFull: hist.dischargeScale,
                   regenFull: hist.regenScale,
@@ -310,6 +312,7 @@ class _PowerCardState extends State<_PowerCard> {
                 return CustomPaint(
                   size: Size.infinite,
                   painter: _PowerBarsPainter(
+                    colors: ctx.colors,
                     samples: hist.tail(slots),
                     dischargeFull: hist.dischargeScale,
                     regenFull: hist.regenScale,
@@ -330,11 +333,15 @@ class _PowerCardState extends State<_PowerCard> {
 /// pixel-per-kW density differs per side — deliberate: full-left always
 /// means "max regen", full-right "max discharge".
 class _PowerBarPainter extends CustomPainter {
+  /// Цвета темы (v0.2.48+247): рисовальщик не читает тему сам —
+  /// у paint() нет BuildContext, цвета приходят из build.
+  final AppColors colors;
   final double? kw;
   final double dischargeFull;
   final double regenFull;
   _PowerBarPainter(
-      {required this.kw,
+      {required this.colors,
+      required this.kw,
       required this.dischargeFull,
       required this.regenFull});
 
@@ -343,7 +350,7 @@ class _PowerBarPainter extends CustomPainter {
     final zeroX =
         size.width * (regenFull / (regenFull + dischargeFull));
     final track = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = colors.chart.white.withValues(alpha: 0.08)
       ..style = PaintingStyle.fill;
     final r = RRect.fromRectAndRadius(
         Offset.zero & size, const Radius.circular(4));
@@ -352,7 +359,7 @@ class _PowerBarPainter extends CustomPainter {
     final v = kw;
     if (v != null && v.abs() > 0.05) {
       final fill = Paint()
-        ..color = v >= 0 ? Colors.lightBlueAccent : Colors.greenAccent;
+        ..color = v >= 0 ? colors.chart.lightBlueAccent : colors.chart.greenAccent;
       if (v >= 0) {
         final w =
             (v / dischargeFull).clamp(0.0, 1.0) * (size.width - zeroX);
@@ -373,7 +380,7 @@ class _PowerBarPainter extends CustomPainter {
 
     // Zero tick on top of the fill.
     final tick = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5)
+      ..color = colors.chart.white.withValues(alpha: 0.5)
       ..strokeWidth = 1.5;
     canvas.drawLine(
         Offset(zeroX, -1), Offset(zeroX, size.height + 1), tick);
@@ -383,7 +390,8 @@ class _PowerBarPainter extends CustomPainter {
   bool shouldRepaint(_PowerBarPainter old) =>
       old.kw != kw ||
       old.dischargeFull != dischargeFull ||
-      old.regenFull != regenFull;
+      old.regenFull != regenFull ||
+      !identical(old.colors, colors);
 }
 
 /// Power history chart. Zero line at the regen/discharge boundary
@@ -399,12 +407,16 @@ class _PowerBarPainter extends CustomPainter {
 /// (120 bars across the width). The fill reads like the instrument
 /// cluster's own power graph.
 class _PowerBarsPainter extends CustomPainter {
+  /// Цвета темы (v0.2.48+247): рисовальщик не читает тему сам —
+  /// у paint() нет BuildContext, цвета приходят из build.
+  final AppColors colors;
   final List<double?> samples;
   final double dischargeFull;
   final double regenFull;
   final double dpr;
   _PowerBarsPainter(
-      {required this.samples,
+      {required this.colors,
+      required this.samples,
       required this.dischargeFull,
       required this.regenFull,
       required this.dpr});
@@ -419,7 +431,7 @@ class _PowerBarsPainter extends CustomPainter {
     if (samples.isEmpty) return;
     final zeroY = _y(0, size);
     final zeroPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.15)
+      ..color = colors.chart.white.withValues(alpha: 0.15)
       ..strokeWidth = 1;
     canvas.drawLine(Offset(0, zeroY), Offset(size.width, zeroY), zeroPaint);
 
@@ -434,10 +446,10 @@ class _PowerBarsPainter extends CustomPainter {
 
     final discharge = Paint()
       ..style = PaintingStyle.fill
-      ..color = Colors.lightBlueAccent.withValues(alpha: 0.85);
+      ..color = colors.chart.lightBlueAccent.withValues(alpha: 0.85);
     final regen = Paint()
       ..style = PaintingStyle.fill
-      ..color = Colors.greenAccent.withValues(alpha: 0.85);
+      ..color = colors.chart.greenAccent.withValues(alpha: 0.85);
 
     for (var i = 0; i < samples.length; i++) {
       final s = samples[i];
@@ -480,17 +492,17 @@ class _GearCard extends StatelessWidget {
 
     final ({String label, Color color}) g;
     if (gear == 1 || parking == true) {
-      g = (label: 'P', color: Colors.lightBlueAccent);
+      g = (label: 'P', color: context.colors.fg.lightBlueAccent);
     } else if (gear == 2) {
-      g = (label: 'R', color: Colors.redAccent);
+      g = (label: 'R', color: context.colors.fg.redAccent);
     } else if (gear == 3) {
-      g = (label: 'N', color: Colors.orangeAccent);
+      g = (label: 'N', color: context.colors.fg.orangeAccent);
     } else if (gear == 4) {
-      g = (label: 'D', color: Colors.greenAccent);
+      g = (label: 'D', color: context.colors.fg.greenAccent);
     } else if (isCharging) {
-      g = (label: '⚡', color: Colors.amber);
+      g = (label: '⚡', color: context.colors.fg.amber);
     } else {
-      g = (label: '—', color: Colors.grey);
+      g = (label: '—', color: context.colors.fg.grey);
     }
 
     return Card(
@@ -532,10 +544,10 @@ class _SocCard extends StatelessWidget {
     // Same threshold band used elsewhere in the app for consistency.
     final pct = displaySoc ?? 0;
     final color = pct < 20
-        ? Colors.redAccent
+        ? context.colors.fg.redAccent
         : pct < 50
-            ? Colors.orangeAccent
-            : Colors.greenAccent;
+            ? context.colors.fg.orangeAccent
+            : context.colors.fg.greenAccent;
 
     // v0.1.32+131: shared FP-safe split; integral → no fractional suffix.
     final (big, small) = splitSocDigits(displaySoc);
@@ -547,10 +559,10 @@ class _SocCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('drv.soc'),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12,
                     letterSpacing: 1.5,
-                    color: Colors.grey)),
+                    color: context.colors.fg.grey)),
             const SizedBox(height: 4),
             Expanded(
               child: FittedBox(
@@ -575,11 +587,11 @@ class _SocCard extends StatelessWidget {
                               height: 1.0)),
                     ),
                     const SizedBox(width: 4),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 14),
                       child: Text('%',
                           style: TextStyle(
-                              fontSize: 26, color: Colors.grey)),
+                              fontSize: 26, color: context.colors.fg.grey)),
                     ),
                   ],
                 ),
@@ -591,7 +603,7 @@ class _SocCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: pct / 100,
                 minHeight: 6,
-                backgroundColor: Colors.grey.shade800,
+                backgroundColor: context.colors.bg.grey800,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -599,13 +611,13 @@ class _SocCard extends StatelessWidget {
             if (rangeKm != null || rangeWait)
               Row(
                 children: [
-                  const Icon(Icons.route, size: 16, color: Colors.grey),
+                  Icon(Icons.route, size: 16, color: context.colors.fg.grey),
                   const SizedBox(width: 6),
                   Text(rangeKm == null ? '~ — km' : '~ ${rangeKm.toInt()} km',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w400,
-                          color: Colors.white70)),
+                          color: context.colors.fg.white70)),
                 ],
               ),
           ],
@@ -694,12 +706,12 @@ class _BottomStatusStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.06),
+        color: context.colors.bg.grey.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
       ),
       child: DefaultTextStyle(
-        style: const TextStyle(
-            fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w400),
+        style: TextStyle(
+            fontSize: 14, color: context.colors.fg.white70, fontWeight: FontWeight.w400),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -724,7 +736,7 @@ class _BottomStatusStrip extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 9, color: Colors.grey.shade600)),
+                              fontSize: 9, color: context.colors.fg.grey600)),
                     ],
                   ),
             const _Sep(),
@@ -748,8 +760,8 @@ class _Sep extends StatelessWidget {
   const _Sep();
   @override
   Widget build(BuildContext context) {
-    return const Text('·',
-        style: TextStyle(fontSize: 14, color: Colors.grey));
+    return Text('·',
+        style: TextStyle(fontSize: 14, color: context.colors.fg.grey));
   }
 }
 

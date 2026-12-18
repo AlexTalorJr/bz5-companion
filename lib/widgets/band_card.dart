@@ -30,7 +30,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
 import '../services/speed_profile_service.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import 'atlas_grid.dart' show atlasPlural;
 
 /// The ONE place range is derived from consumption (regress BB4):
@@ -97,7 +97,7 @@ class BandCard extends StatelessWidget {
     return Container(
       constraints: bz3 ? null : const BoxConstraints(minHeight: 82),
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: bz3
@@ -109,9 +109,9 @@ class BandCard extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _leftBlock(),
+                _leftBlock(context.colors),
                 const SizedBox(height: 12),
-                _crossFade(),
+                _crossFade(context.colors),
               ],
             )
           // 1i-A: two-block row, the stage body flushed right.
@@ -137,27 +137,27 @@ class BandCard extends StatelessWidget {
           : Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(flex: 3, child: _leftBlock()),
+                Expanded(flex: 3, child: _leftBlock(context.colors)),
                 const SizedBox(width: 32),
-                Expanded(flex: 2, child: _crossFade()),
+                Expanded(flex: 2, child: _crossFade(context.colors)),
               ],
             ),
     );
   }
 
-  Widget _crossFade() {
+  Widget _crossFade(AppColors colors) {
     return AnimatedCrossFade(
       duration: const Duration(milliseconds: 280),
       crossFadeState: model.matured
           ? CrossFadeState.showSecond
           : CrossFadeState.showFirst,
-      firstChild: _maturingRight(),
-      secondChild: _maturedRight(),
+      firstChild: _maturingRight(colors),
+      secondChild: _maturedRight(colors),
       alignment: bz3 ? Alignment.centerLeft : Alignment.centerRight,
     );
   }
 
-  Widget _leftBlock() {
+  Widget _leftBlock(AppColors colors) {
     final m = model;
     // ── ОКНО ПОЛОСЫ НАЗВАНО ВСЛУХ, И БЕЗ НОВОЙ СТРОКИ ──
     //
@@ -203,7 +203,7 @@ class BandCard extends StatelessWidget {
             style: TextStyle(
                 fontSize: bz3 ? 16 : 18,
                 fontWeight: FontWeight.w500,
-                color: AtlasTokens.t85)),
+                color: colors.atlas.t85)),
         const SizedBox(height: 2),
         // Одна строка ЖЁСТКО. Без этого длинная подпись обернулась бы во
         // вторую, левый блок вырос бы, и слот 82 + 10 поехал бы ровно так,
@@ -221,7 +221,7 @@ class BandCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40)),
+                fontSize: bz3 ? 11 : 12, color: colors.atlas.t40)),
         // Atlas line (решение 26.07 п.3, расширено на обе стадии): the
         // collected number stays visible through a fresh maturing round.
         if (m.atlasMean != null)
@@ -240,7 +240,7 @@ class BandCard extends StatelessWidget {
                           S.of('measure.trip_few'),
                           S.of('measure.trip_many'))),
               style: TextStyle(
-                  fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40),
+                  fontSize: bz3 ? 11 : 12, color: colors.atlas.t40),
             ),
           ),
       ],
@@ -250,7 +250,7 @@ class BandCard extends StatelessWidget {
   /// Maturing stage: the 0…120 s bar + «96 с из 120» under it. The bar
   /// crawls smoothly, never changes colour, never pulses at the finish
   /// (canon §6.1).
-  Widget _maturingRight() {
+  Widget _maturingRight(AppColors colors) {
     final m = model;
     final barH = bz3 ? 12.0 : 14.0;
     return Column(
@@ -262,8 +262,8 @@ class BandCard extends StatelessWidget {
           child: LinearProgressIndicator(
             value: (m.timeS / kBandMinSeconds).clamp(0.0, 1.0),
             minHeight: barH,
-            backgroundColor: AtlasTokens.progressTrack,
-            color: AtlasTokens.progress,
+            backgroundColor: colors.atlas.progressTrack,
+            color: colors.atlas.progress,
           ),
         ),
         SizedBox(height: bz3 ? 12 : 10),
@@ -272,7 +272,7 @@ class BandCard extends StatelessWidget {
               .of('measure.of_120')
               .replaceFirst('{s}', '${m.timeS.floor()}')
               .replaceFirst('{m}', '${kBandMinSeconds.floor()}'),
-          style: TextStyle(fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40),
+          style: TextStyle(fontSize: bz3 ? 11 : 12, color: colors.atlas.t40),
         ),
       ],
     );
@@ -282,7 +282,7 @@ class BandCard extends StatelessWidget {
   /// drops the range line (canon §7.4 — no derived range on the narrow
   /// head unit). A regen-heavy band (kwh100 ≤ 0.5) shows the number
   /// without a range — «≈ −65280 км» would be arithmetic, not truth.
-  Widget _maturedRight() {
+  Widget _maturedRight(AppColors colors) {
     final m = model;
     final cons = m.kwh100;
     final numText = cons == null ? '—' : cons.toStringAsFixed(1);
@@ -311,7 +311,7 @@ class BandCard extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.right,
-      style: TextStyle(fontSize: bz3 ? 11 : 12, color: AtlasTokens.t50),
+      style: TextStyle(fontSize: bz3 ? 11 : 12, color: colors.atlas.t50),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -321,7 +321,7 @@ class BandCard extends StatelessWidget {
             style: TextStyle(
                 fontSize: bz3 ? 24 : 32,
                 fontWeight: FontWeight.w700,
-                color: AtlasTokens.t100,
+                color: colors.atlas.t100,
                 fontFeatures: const [FontFeature.tabularFigures()])),
         const SizedBox(height: 2),
         caption,
@@ -341,7 +341,7 @@ class BandEmptyState extends StatelessWidget {
     final ghost = Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AtlasTokens.cardMuted,
+        color: context.colors.atlas.cardMuted,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: bz3
@@ -354,7 +354,7 @@ class BandEmptyState extends StatelessWidget {
               style: TextStyle(
                   fontSize: bz3 ? 16 : 18,
                   fontWeight: FontWeight.w500,
-                  color: AtlasTokens.t85)),
+                  color: context.colors.atlas.t85)),
           SizedBox(height: bz3 ? 10 : 12),
           Text(
               S
@@ -362,15 +362,15 @@ class BandEmptyState extends StatelessWidget {
                   .replaceFirst('{s}', '96')
                   .replaceFirst('{m}', '${kBandMinSeconds.floor()}'),
               style: TextStyle(
-                  fontSize: bz3 ? 11 : 12, color: AtlasTokens.t60)),
+                  fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t60)),
           SizedBox(height: bz3 ? 10 : 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(bz3 ? 6 : 7),
             child: LinearProgressIndicator(
               value: 0.8,
               minHeight: bz3 ? 12 : 14,
-              backgroundColor: const Color(0x1AFFFFFF),
-              color: const Color(0x801DE9B6),
+              backgroundColor: context.colors.atlas.ghostTrack,
+              color: context.colors.atlas.progressGhost,
             ),
           ),
         ],
@@ -389,20 +389,20 @@ class BandEmptyState extends StatelessWidget {
                 fontWeight: FontWeight.w500,
                 // white .75 — the 2d/3d mockup value; deliberately a
                 // local literal, .75 is not a rung of the §2 ladder.
-                color: const Color(0xBFFFFFFF))),
+                color: context.colors.atlas.t75)),
         SizedBox(height: bz3 ? 14 : 18),
         Text(S.of('measure.empty_body'),
             style: TextStyle(
                 fontSize: bz3 ? 14 : 16,
                 height: 1.45,
-                color: AtlasTokens.t60)),
+                color: context.colors.atlas.t60)),
         SizedBox(height: bz3 ? 24 : 32),
         // BB6: the ghost stays at exactly .4.
         Opacity(opacity: 0.4, child: ghost),
         SizedBox(height: bz3 ? 12 : 14),
         Text(S.of('measure.empty_ghost'),
             style: TextStyle(
-                fontSize: bz3 ? 11 : 12, color: AtlasTokens.t50)),
+                fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t50)),
       ],
     );
   }

@@ -35,7 +35,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/atlas_projection.dart';
 import '../l10n/strings.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import 'atlas_grid.dart' show atlasDaysWord, atlasMonthNamesFull;
 
 /// Install page the QR points at (§6.12 п.6).
@@ -113,7 +113,7 @@ class _AtlasExportScreenState extends State<AtlasExportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AtlasTokens.bg,
+      backgroundColor: context.colors.atlas.bg,
       appBar: AppBar(title: Text(S.of('export.title'))),
       body: Column(
         children: [
@@ -137,13 +137,13 @@ class _AtlasExportScreenState extends State<AtlasExportScreen> {
               children: [
                 Text(S.of('export.caption'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 11, color: AtlasTokens.t45)),
+                    style: TextStyle(
+                        fontSize: 11, color: context.colors.atlas.t45)),
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AtlasTokens.progress,
-                    foregroundColor: AtlasTokens.onProgress,
+                    backgroundColor: context.colors.atlas.progress,
+                    foregroundColor: context.colors.atlas.onProgress,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                         vertical: 12, horizontal: 28),
@@ -176,11 +176,12 @@ class AtlasExportArtwork extends StatelessWidget {
   static const double kHeight = 1350;
 
   /// Fill class of one matrix cell (§6.12 table).
-  static Color _fill(AtlasGridData d, int band, int? window) {
+  static Color _fill(
+      AppColors colors, AtlasGridData d, int band, int? window) {
     final c = d.byKey[atlasCellKey(band, window)];
-    if (c == null) return AtlasTokens.expAhead;
-    if (d.best != null && d.best!.key == c.key) return AtlasTokens.expBest;
-    return c.sessions >= 2 ? AtlasTokens.expMulti : AtlasTokens.expOpen;
+    if (c == null) return colors.atlas.expAhead;
+    if (d.best != null && d.best!.key == c.key) return colors.atlas.expBest;
+    return c.sessions >= 2 ? colors.atlas.expMulti : colors.atlas.expOpen;
   }
 
   String _hero() {
@@ -225,7 +226,7 @@ class AtlasExportArtwork extends StatelessWidget {
       width: kWidth,
       height: kHeight,
       child: ColoredBox(
-        color: AtlasTokens.bg,
+        color: context.colors.atlas.bg,
         child: Center(
           // Fit-to-canvas: the column is laid out at its intrinsic
           // height and scaled to the canvas. Overflow stripes in a
@@ -243,23 +244,23 @@ class AtlasExportArtwork extends StatelessWidget {
                     // 1. Name + month.
                     Row(
                       children: [
-                        const Icon(Icons.speed,
-                            size: 54, color: AtlasTokens.progress),
+                        Icon(Icons.speed,
+                            size: 54, color: context.colors.atlas.progress),
                         const SizedBox(width: 24),
-                        const Text('BZ5 Companion',
+                        Text('BZ5 Companion',
                             style: TextStyle(
                                 fontSize: 39,
                                 fontWeight: FontWeight.w500,
                                 letterSpacing: 0.9,
-                                color: AtlasTokens.t100)),
+                                color: context.colors.atlas.t100)),
                         const Spacer(),
                         Text(
                           S
                               .of('export.month_line')
                               .replaceFirst('{month}', months[now.month - 1])
                               .replaceFirst('{year}', '${now.year}'),
-                          style: const TextStyle(
-                              fontSize: 33, color: AtlasTokens.t40),
+                          style: TextStyle(
+                              fontSize: 33, color: context.colors.atlas.t40),
                         ),
                       ],
                     ),
@@ -267,10 +268,10 @@ class AtlasExportArtwork extends StatelessWidget {
                     // 2. Hero line for a recipient who has never seen
                     // the grid.
                     Text(_hero(),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 45,
                             height: 1.4,
-                            color: AtlasTokens.t85)),
+                            color: context.colors.atlas.t85)),
                     const SizedBox(height: 42),
                     // 3–4. The WHOLE matrix + axis captions.
                     _ExportMatrix(data: data, bands: bands, windows: windows),
@@ -284,24 +285,24 @@ class AtlasExportArtwork extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.colors.bg.white,
                             borderRadius: BorderRadius.circular(18),
                           ),
                           child: QrImageView(
                             data: kAtlasShareUrl,
                             version: QrVersions.auto,
                             size: 168,
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.colors.bg.white,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 30),
                     Text(S.of('export.footer'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 27,
                             height: 1.5,
-                            color: AtlasTokens.t35)),
+                            color: context.colors.atlas.t35)),
                   ],
                 ),
               ),
@@ -349,8 +350,8 @@ class _ExportMatrix extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.exportPanel,
-        border: Border.all(color: AtlasTokens.line, width: 1.5),
+        color: context.colors.atlas.exportPanel,
+        border: Border.all(color: context.colors.atlas.line, width: 1.5),
         borderRadius: BorderRadius.circular(36),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 36),
@@ -367,9 +368,9 @@ class _ExportMatrix extends StatelessWidget {
                     height: 27,
                     decoration: BoxDecoration(
                       color: atlasWindowIsRare(w)
-                          ? AtlasTokens.expRareTint
+                          ? context.colors.atlas.expRareTint
                           : (atlasWindowIsHot(w)
-                              ? AtlasTokens.expHotTint
+                              ? context.colors.atlas.expHotTint
                               : null),
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -392,8 +393,8 @@ class _ExportMatrix extends StatelessWidget {
                           ? FontWeight.w500
                           : FontWeight.w400,
                       color: _liveBands.contains(b)
-                          ? AtlasTokens.t55
-                          : AtlasTokens.t35,
+                          ? context.colors.atlas.t55
+                          : context.colors.atlas.t35,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -402,7 +403,7 @@ class _ExportMatrix extends StatelessWidget {
                   const SizedBox(width: _gap),
                   Expanded(
                     child: _ExportCell(
-                      fill: AtlasExportArtwork._fill(data, b, w),
+                      fill: AtlasExportArtwork._fill(context.colors, data, b, w),
                       best: data.best != null &&
                           data.best!.band == b &&
                           data.best!.window == w,
@@ -422,8 +423,8 @@ class _ExportMatrix extends StatelessWidget {
               children: [
                 for (final s in const ['≤ −20°', '0–5°', '20–25°', '+40°'])
                   Text(s,
-                      style: const TextStyle(
-                          fontSize: 24, color: AtlasTokens.t35)),
+                      style: TextStyle(
+                          fontSize: 24, color: context.colors.atlas.t35)),
               ],
             ),
           ),
@@ -462,7 +463,7 @@ class _ExportCell extends StatelessWidget {
         color: fill,
         borderRadius: BorderRadius.circular(6),
         border: best
-            ? Border.all(color: AtlasTokens.expBestBorder, width: 4.5)
+            ? Border.all(color: context.colors.atlas.expBestBorder, width: 4.5)
             : null,
       ),
       child: m == null
@@ -470,11 +471,11 @@ class _ExportCell extends StatelessWidget {
           : Text(
               m.toStringAsFixed(1),
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 height: 1.0,
                 fontWeight: FontWeight.w600,
-                color: AtlasTokens.exportPanel,
+                color: context.colors.atlas.exportPanel,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -502,8 +503,8 @@ class _ExportLegend extends StatelessWidget {
               ),
               const SizedBox(width: 21),
               Text(label,
-                  style: const TextStyle(
-                      fontSize: 30, color: AtlasTokens.t55)),
+                  style: TextStyle(
+                      fontSize: 30, color: context.colors.atlas.t55)),
             ],
           ),
         );
@@ -511,15 +512,15 @@ class _ExportLegend extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        row(AtlasTokens.expOpen, AtlasTokens.expSwatchBorder, 3,
+        row(context.colors.atlas.expOpen, context.colors.atlas.expSwatchBorder, 3,
             S.of('export.legend_open')),
-        row(AtlasTokens.expMulti, AtlasTokens.expSwatchBorder, 3,
+        row(context.colors.atlas.expMulti, context.colors.atlas.expSwatchBorder, 3,
             S.of('export.legend_multi')),
-        row(AtlasTokens.expBest, AtlasTokens.expBestBorder, 4.5,
+        row(context.colors.atlas.expBest, context.colors.atlas.expBestBorder, 4.5,
             S.of('export.legend_best')),
-        row(AtlasTokens.expRareTint, AtlasTokens.rareOutline, 3,
+        row(context.colors.atlas.expRareTint, context.colors.atlas.rareOutline, 3,
             S.of('export.legend_rare')),
-        row(AtlasTokens.expAhead, AtlasTokens.expSwatchBorder, 3,
+        row(context.colors.atlas.expAhead, context.colors.atlas.expSwatchBorder, 3,
             S.of('export.legend_ahead')),
       ],
     );

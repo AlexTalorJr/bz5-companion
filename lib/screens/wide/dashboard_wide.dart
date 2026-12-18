@@ -7,7 +7,7 @@ import '../../services/hal_telemetry_service.dart';
 import '../../services/soc_resolver.dart';
 import '../../services/locale_service.dart';
 import '../../services/car_status_service.dart';
-import '../../theme/atlas_tokens.dart';
+import '../../theme/app_colors.dart';
 import '../status.dart';
 
 /// v0.1.4: Head-unit Dashboard.
@@ -122,21 +122,21 @@ class _ParkedChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(999),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('P',
+          Text('P',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AtlasTokens.gearP)),
+                  color: context.colors.atlas.gearP)),
           const SizedBox(width: 8),
           Text(S.of('atlas.parked_chip'),
-              style: const TextStyle(fontSize: 16, color: AtlasTokens.t60)),
+              style: TextStyle(fontSize: 16, color: context.colors.atlas.t60)),
         ],
       ),
     );
@@ -159,7 +159,7 @@ class _NotConnectedHero extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(halDead ? Icons.sync_disabled : Icons.bluetooth_disabled,
-              size: 96, color: Colors.grey),
+              size: 96, color: context.colors.fg.grey),
           const SizedBox(height: 24),
           Text(
               halDead
@@ -172,7 +172,7 @@ class _NotConnectedHero extends StatelessWidget {
                   ? S.of('datasource.hal_dead_hint')
                   : S.of('common.not_connected_hint'),
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Colors.grey,
+                    color: context.colors.fg.grey,
                   )),
         ],
       ),
@@ -291,10 +291,10 @@ class _SocHero extends StatelessWidget {
     final displaySoc = socPrecise ?? soc;
     final pct = displaySoc ?? 0;
     final color = pct < 20
-        ? Colors.red
+        ? context.colors.fg.red
         : pct < 50
-            ? Colors.orange
-            : Colors.green;
+            ? context.colors.fg.orange
+            : context.colors.fg.green;
 
     return Card(
       elevation: 2,
@@ -304,8 +304,8 @@ class _SocHero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('drv.soc'),
-                style: const TextStyle(
-                    fontSize: 13, letterSpacing: 1.5, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 13, letterSpacing: 1.5, color: context.colors.fg.grey)),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -334,10 +334,10 @@ class _SocHero extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(width: 6),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 18),
                   child:
-                      Text('%', style: TextStyle(fontSize: 28, color: Colors.grey)),
+                      Text('%', style: TextStyle(fontSize: 28, color: context.colors.fg.grey)),
                 ),
                 const Spacer(),
                 if (rangeKm != null || rangeWait)
@@ -347,8 +347,8 @@ class _SocHero extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(S.of('dash.range'),
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.grey)),
+                            style: TextStyle(
+                                fontSize: 12, color: context.colors.fg.grey)),
                         Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
                             style: const TextStyle(
                                 fontSize: 32, fontWeight: FontWeight.w300)),
@@ -363,7 +363,7 @@ class _SocHero extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: pct / 100,
                 minHeight: 10,
-                backgroundColor: Colors.grey.shade800,
+                backgroundColor: context.colors.bg.grey800,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -416,13 +416,13 @@ class _PackVoltageHero extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.bolt, color: Colors.yellowAccent, size: 22),
+                Icon(Icons.bolt, color: context.colors.fg.yellowAccent, size: 22),
                 const SizedBox(width: 6),
                 Text(S.of('dash.packv_live'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12,
                         letterSpacing: 1.5,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 8),
@@ -433,10 +433,10 @@ class _PackVoltageHero extends StatelessWidget {
                   packFromCells != null
                       ? '${packFromCells!.toStringAsFixed(1)} V'
                       : '—',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 48,
                       fontWeight: FontWeight.w300,
-                      color: Colors.yellowAccent,
+                      color: context.colors.fg.yellowAccent,
                       height: 1.0),
                 ),
                 const Spacer(),
@@ -444,9 +444,9 @@ class _PackVoltageHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (hvBusV != null) ...[
-                      const Text('HV BUS',
+                      Text('HV BUS',
                           style: TextStyle(
-                              fontSize: 11, color: Colors.grey)),
+                              fontSize: 11, color: context.colors.fg.grey)),
                       Text('${hvBusV!.toStringAsFixed(1)} V',
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w300)),
@@ -454,13 +454,13 @@ class _PackVoltageHero extends StatelessWidget {
                     ],
                     if (nominalV != null) ...[
                       Text(S.of('dash.nominal'),
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 11, color: context.colors.fg.grey)),
                       Text('${nominalV!.toStringAsFixed(1)} V',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w300,
-                              color: Colors.white54)),
+                              color: context.colors.fg.white54)),
                     ],
                   ],
                 ),
@@ -510,12 +510,12 @@ class _ChargingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isCharging) {
       return Card(
-        color: Colors.grey.shade900,
+        color: context.colors.bg.grey900,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const Icon(Icons.bolt_outlined, color: Colors.grey, size: 28),
+              Icon(Icons.bolt_outlined, color: context.colors.fg.grey, size: 28),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -523,8 +523,8 @@ class _ChargingPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(S.of('dash.not_charging'),
-                        style: const TextStyle(
-                            color: Colors.grey,
+                        style: TextStyle(
+                            color: context.colors.fg.grey,
                             letterSpacing: 1.0,
                             fontSize: 13)),
                     if (storedKwh != null)
@@ -535,8 +535,8 @@ class _ChargingPanel extends StatelessWidget {
                             S.of('dash.stored').replaceFirst(
                                 '{n}', storedKwh!.toStringAsFixed(1)),
                             maxLines: 1,
-                            style: const TextStyle(
-                                color: Colors.lightBlueAccent,
+                            style: TextStyle(
+                                color: context.colors.fg.lightBlueAccent,
                                 fontSize: 15)),
                       ),
                   ],
@@ -571,7 +571,7 @@ class _ChargingPanel extends StatelessWidget {
     final statsLine = parts.isEmpty ? null : parts.join(' · ');
 
     return Card(
-      color: Colors.indigo.shade900,
+      color: context.colors.bg.indigo900,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -580,7 +580,7 @@ class _ChargingPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.bolt, color: Colors.amber, size: 32),
+                Icon(Icons.bolt, color: context.colors.fg.amber, size: 32),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -588,9 +588,9 @@ class _ChargingPanel extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(S.of('dash.charging'),
-                          style: const TextStyle(
+                          style: TextStyle(
                               letterSpacing: 1.5,
-                              color: Colors.amber,
+                              color: context.colors.fg.amber,
                               fontSize: 12)),
                       Text(
                         powerKw > 0.1
@@ -607,8 +607,8 @@ class _ChargingPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(S.of('dash.this_session'),
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.lightBlueAccent)),
+                          style: TextStyle(
+                              fontSize: 11, color: context.colors.fg.lightBlueAccent)),
                       // v0.2.37+236: один знак, как на экране зарядки.
                       Text('${chargedSession!.toStringAsFixed(1)} kWh',
                           style: const TextStyle(
@@ -624,7 +624,7 @@ class _ChargingPanel extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(statsLine,
                     style: TextStyle(
-                        fontSize: 12, color: Colors.white.withOpacity(0.7))),
+                        fontSize: 12, color: context.colors.fg.white.withOpacity(0.7))),
               ),
             ],
           ],
@@ -743,7 +743,7 @@ class _MiddleColumn extends StatelessWidget {
                     Expanded(
                       child: _SmallMetricCard(
                         icon: Icons.favorite,
-                        color: Colors.green,
+                        color: context.colors.fg.green,
                         label: 'SOH',
                         value: sohDisplay,
                         sub: sohSub,
@@ -753,7 +753,7 @@ class _MiddleColumn extends StatelessWidget {
                     Expanded(
                       child: _SmallMetricCard(
                         icon: Icons.thermostat,
-                        color: Colors.orange,
+                        color: context.colors.fg.orange,
                         label: S.of('dash.battery'),
                         value:
                             tempRaw != null ? '${tempRaw.toInt()}°C' : '—',
@@ -769,7 +769,7 @@ class _MiddleColumn extends StatelessWidget {
                     Expanded(
                       child: _SmallMetricCard(
                         icon: Icons.speed,
-                        color: Colors.blue,
+                        color: context.colors.fg.blue,
                         label: S.of('dash.odometer'),
                         value: odo != null ? odo.toStringAsFixed(1) : '—',
                         unit: 'km',
@@ -779,7 +779,7 @@ class _MiddleColumn extends StatelessWidget {
                     Expanded(
                       child: _SmallMetricCard(
                         icon: Icons.shield_outlined,
-                        color: _insulColor(insulation, insulBase, isCharging),
+                        color: _insulColor(context.colors, insulation, insulBase, isCharging),
                         label: S.of('dash.insulation'),
                         value: insulation != null
                             ? insulation.toStringAsFixed(1)
@@ -802,7 +802,7 @@ class _MiddleColumn extends StatelessWidget {
                     Expanded(
                       child: _SmallMetricCard(
                         icon: Icons.directions_car_filled,
-                        color: Colors.cyanAccent,
+                        color: context.colors.fg.cyanAccent,
                         label: S.of('drv.speed'),
                         value: vehicleSpeed != null
                             ? vehicleSpeed.toStringAsFixed(0)
@@ -819,7 +819,7 @@ class _MiddleColumn extends StatelessWidget {
                       child: halInvActive
                           ? _SmallMetricCard(
                               icon: Icons.thermostat,
-                              color: Colors.deepOrangeAccent,
+                              color: context.colors.fg.deepOrangeAccent,
                               label: S.of('dash.inverter'),
                               value: inverterTempC != null
                                   ? '${inverterTempC.toInt()}°C'
@@ -890,18 +890,18 @@ _Insul _insulVerdict(double? mOhm, double? base, bool charging) {
   return _Insul.normal;
 }
 
-Color _insulColor(double? mOhm, double? base, bool charging) {
+Color _insulColor(AppColors colors, double? mOhm, double? base, bool charging) {
   switch (_insulVerdict(mOhm, base, charging)) {
     case _Insul.unknown:
-      return Colors.grey;
+      return colors.fg.grey;
     case _Insul.alarm:
-      return Colors.redAccent;
+      return colors.fg.redAccent;
     case _Insul.watch:
-      return Colors.amber;
+      return colors.fg.amber;
     case _Insul.learning:
     case _Insul.charging:
     case _Insul.normal:
-      return Colors.lightGreenAccent;
+      return colors.fg.lightGreenAccent;
   }
 }
 
@@ -955,10 +955,10 @@ class _SmallMetricCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(label,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 0.8,
-                          color: Colors.grey),
+                          color: context.colors.fg.grey),
                       overflow: TextOverflow.ellipsis),
                 ),
               ],
@@ -978,8 +978,8 @@ class _SmallMetricCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Text(unit!,
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 13, color: context.colors.fg.grey)),
                     ),
                   ],
                 ],
@@ -989,7 +989,7 @@ class _SmallMetricCard extends StatelessWidget {
             if (sub != null)
               Text(sub!,
                   style:
-                      TextStyle(fontSize: 10, color: Colors.grey.shade600),
+                      TextStyle(fontSize: 10, color: context.colors.fg.grey600),
                   overflow: TextOverflow.ellipsis),
           ],
         ),
@@ -1042,22 +1042,22 @@ class _PduTempsCard extends StatelessWidget {
   final double? t2;
   const _PduTempsCard({this.t1, this.t2});
 
-  Color _color(double t) {
-    if (t < 35) return Colors.lightBlueAccent;
-    if (t < 45) return Colors.greenAccent;
-    if (t < 55) return Colors.yellowAccent;
-    if (t < 65) return Colors.orangeAccent;
-    return Colors.redAccent;
+  Color _color(AppColors colors, double t) {
+    if (t < 35) return colors.fg.lightBlueAccent;
+    if (t < 45) return colors.fg.greenAccent;
+    if (t < 55) return colors.fg.yellowAccent;
+    if (t < 65) return colors.fg.orangeAccent;
+    return colors.fg.redAccent;
   }
 
-  Widget _half(double? t, String label) {
+  Widget _half(AppColors colors, double? t, String label) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 10, color: Colors.grey, letterSpacing: 0.5)),
+              style: TextStyle(
+                  fontSize: 10, color: colors.fg.grey, letterSpacing: 0.5)),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -1070,13 +1070,13 @@ class _PduTempsCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w300,
-                      color: t != null ? _color(t) : Colors.grey),
+                      color: t != null ? _color(colors, t) : colors.fg.grey),
                 ),
                 const SizedBox(width: 2),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 4),
                   child: Text('°C',
-                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      style: TextStyle(fontSize: 11, color: colors.fg.grey)),
                 ),
               ],
             ),
@@ -1095,27 +1095,27 @@ class _PduTempsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              children: const [
-                Icon(Icons.device_thermostat, color: Colors.orangeAccent, size: 20),
+              children: [
+                Icon(Icons.device_thermostat, color: context.colors.fg.orangeAccent, size: 20),
                 SizedBox(width: 6),
                 Text('PDU',
                     style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 0.8,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 6),
             Expanded(
               child: Row(
                 children: [
-                  _half(t1, 'T1'),
+                  _half(context.colors, t1, 'T1'),
                   Container(
                     width: 1,
                     margin: const EdgeInsets.symmetric(horizontal: 4),
-                    color: Colors.grey.shade800,
+                    color: context.colors.bg.grey800,
                   ),
-                  _half(t2, 'T2'),
+                  _half(context.colors, t2, 'T2'),
                 ],
               ),
             ),
@@ -1135,7 +1135,7 @@ class _GearHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gearStr = _gearStr(gear);
-    final gearColor = _gearColor(gear, parkingEngaged, isCharging);
+    final gearColor = _gearColor(context.colors, gear, parkingEngaged, isCharging);
 
     return Card(
       child: Padding(
@@ -1148,10 +1148,10 @@ class _GearHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('dash.gear_hdr'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   Expanded(
                     child: Center(
                       child: FittedBox(
@@ -1189,16 +1189,16 @@ class _GearHero extends StatelessWidget {
     };
   }
 
-  Color _gearColor(double? g, bool? engaged, bool isCharging) {
-    if (g == null) return Colors.grey;
-    if (engaged == true) return Colors.lightBlueAccent;
-    if (isCharging) return Colors.amber;
+  Color _gearColor(AppColors colors, double? g, bool? engaged, bool isCharging) {
+    if (g == null) return colors.fg.grey;
+    if (engaged == true) return colors.fg.lightBlueAccent;
+    if (isCharging) return colors.fg.amber;
     return switch (g.toInt()) {
-      1 => Colors.lightBlueAccent,
-      2 => Colors.redAccent,
-      3 => Colors.orangeAccent,
-      4 => Colors.greenAccent,
-      _ => Colors.grey,
+      1 => colors.fg.lightBlueAccent,
+      2 => colors.fg.redAccent,
+      3 => colors.fg.orangeAccent,
+      4 => colors.fg.greenAccent,
+      _ => colors.fg.grey,
     };
   }
 }
@@ -1215,7 +1215,7 @@ class _ParkingPawlBlock extends StatelessWidget {
     final eng = engaged!;
     return Container(
       decoration: BoxDecoration(
-        color: eng ? Colors.green.shade900 : Colors.grey.shade800,
+        color: eng ? context.colors.bg.green900 : context.colors.bg.grey800,
         borderRadius: BorderRadius.circular(8),
       ),
       padding: const EdgeInsets.all(12),
@@ -1223,7 +1223,7 @@ class _ParkingPawlBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(eng ? Icons.lock : Icons.lock_open,
-              color: eng ? Colors.greenAccent : Colors.grey,
+              color: eng ? context.colors.fg.greenAccent : context.colors.fg.grey,
               size: 28),
           const SizedBox(width: 10),
           Expanded(
@@ -1236,11 +1236,11 @@ class _ParkingPawlBlock extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 12,
                         letterSpacing: 1.0,
-                        color: eng ? Colors.greenAccent : Colors.grey)),
+                        color: eng ? context.colors.fg.greenAccent : context.colors.fg.grey)),
                 Text(eng
                         ? S.of('dash.pawl_engaged_sub')
                         : S.of('dash.pawl_released_sub'),
-                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
               ],
             ),
           ),
@@ -1383,14 +1383,14 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
         final String sub;
 
         if (unknown) {
-          bg = Colors.grey.withValues(alpha: 0.15);
-          fg = Colors.grey;
+          bg = context.colors.bg.grey.withValues(alpha: 0.15);
+          fg = context.colors.fg.grey;
           icon = Icons.help_outline;
           title = S.of('status.entry.title');
           sub = S.of('status.health.unknown');
         } else if (healthy) {
-          bg = Colors.green.withValues(alpha: 0.15);
-          fg = Colors.green;
+          bg = context.colors.bg.green.withValues(alpha: 0.15);
+          fg = context.colors.fg.green;
           icon = Icons.check_circle;
           title = S.of('status.entry.title');
           // "no errors · to service N km" — compact one-liner.
@@ -1399,8 +1399,8 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
               ? S.of('status.health.ok')
               : '${S.of('status.health.ok')} · $remTxt';
         } else {
-          bg = Colors.red.withValues(alpha: 0.15);
-          fg = Colors.redAccent;
+          bg = context.colors.bg.red.withValues(alpha: 0.15);
+          fg = context.colors.fg.redAccent;
           icon = Icons.error;
           title = S.of('status.entry.title');
           sub = S
@@ -1504,7 +1504,7 @@ class _PackExtremesPanel extends StatelessWidget {
 
   /// Same SOC-aware thresholds as cells.dart _PackExtremesCard and
   /// dashboard.dart _CellsSummaryCard. Keep in sync.
-  ({String label, Color color}) _classifySpread(int spread, double soc) {
+  ({String label, Color color}) _classifySpread(AppColors colors, int spread, double soc) {
     int excellent, good, fair;
     if (soc >= 90) {
       excellent = 50; good = 100; fair = 150;
@@ -1514,15 +1514,15 @@ class _PackExtremesPanel extends StatelessWidget {
       excellent = 20; good = 40; fair = 80;
     }
     if (spread <= excellent) {
-      return (label: S.of('dash.excellent'), color: Colors.green);
+      return (label: S.of('dash.excellent'), color: colors.fg.green);
     }
     if (spread <= good) {
-      return (label: S.of('dash.good'), color: Colors.lightGreen);
+      return (label: S.of('dash.good'), color: colors.fg.lightGreen);
     }
     if (spread <= fair) {
-      return (label: S.of('dash.fair'), color: Colors.orange);
+      return (label: S.of('dash.fair'), color: colors.fg.orange);
     }
-    return (label: S.of('dash.check'), color: Colors.red);
+    return (label: S.of('dash.check'), color: colors.fg.red);
   }
 
   @override
@@ -1530,18 +1530,18 @@ class _PackExtremesPanel extends StatelessWidget {
     final hasPair = minV != null && maxV != null;
     if (!hasPair && !live) {
       return Card(
-        color: Colors.grey.shade900,
+        color: context.colors.bg.grey900,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Text(S.of('dash.pack_extremes_loading'),
-              style: const TextStyle(color: Colors.grey, fontSize: 13)),
+              style: TextStyle(color: context.colors.fg.grey, fontSize: 13)),
         ),
       );
     }
     final int? spread = hasPair ? (maxV! - minV!).round() : null;
     final ({String label, Color color}) quality = spread == null
-        ? (label: ' ', color: Colors.grey)
-        : _classifySpread(spread, socPct);
+        ? (label: ' ', color: context.colors.fg.grey)
+        : _classifySpread(context.colors, spread, socPct);
 
     return Card(
       child: Padding(
@@ -1551,16 +1551,16 @@ class _PackExtremesPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.battery_full,
-                    color: Colors.lightBlueAccent, size: 18),
+                Icon(Icons.battery_full,
+                    color: context.colors.fg.lightBlueAccent, size: 18),
                 const SizedBox(width: 6),
                 Text(S
                         .of('dash.pack_extremes')
                         .replaceFirst('{n}', '$cellCount'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.0,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 12),
@@ -1582,9 +1582,9 @@ class _PackExtremesPanel extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Δ',
+                      Text('Δ',
                           style:
-                              TextStyle(fontSize: 11, color: Colors.grey)),
+                              TextStyle(fontSize: 11, color: context.colors.fg.grey)),
                       const SizedBox(height: 2),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1594,11 +1594,11 @@ class _PackExtremesPanel extends StatelessWidget {
                                   fontSize: 24,
                                   fontWeight: FontWeight.w400,
                                   color: quality.color)),
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(bottom: 3, left: 3),
                             child: Text('mV',
                                 style: TextStyle(
-                                    fontSize: 11, color: Colors.grey)),
+                                    fontSize: 11, color: context.colors.fg.grey)),
                           ),
                         ],
                       ),
@@ -1634,7 +1634,7 @@ class _ExtremeTile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
         const SizedBox(height: 2),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1642,18 +1642,18 @@ class _ExtremeTile extends StatelessWidget {
             Text(valueMv == null ? '—' : '$valueMv',
                 style: const TextStyle(
                     fontSize: 24, fontWeight: FontWeight.w400)),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 3, left: 3),
               child: Text('mV',
-                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
             ),
           ],
         ),
         Text(cellIdx != null
                 ? S.of('dash.cell_n').replaceFirst('{n}', '$cellIdx')
                 : S.of('dash.cell_dash'),
-            style: const TextStyle(
-                fontSize: 11, color: Colors.grey, letterSpacing: 0.3)),
+            style: TextStyle(
+                fontSize: 11, color: context.colors.fg.grey, letterSpacing: 0.3)),
       ],
     );
   }
@@ -1684,8 +1684,8 @@ class _HalPackTempPanel extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(S.of('cells.pack_temp'),
-                    style: const TextStyle(
-                        fontSize: 11, letterSpacing: 1.0, color: Colors.grey)),
+                    style: TextStyle(
+                        fontSize: 11, letterSpacing: 1.0, color: context.colors.fg.grey)),
                 Text(t == null ? '—' : '+${t.toInt()}°C',
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.w500)),
@@ -1697,16 +1697,16 @@ class _HalPackTempPanel extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(S.of('cells.insulation'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.0,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   Text('${insulationMOhm.toStringAsFixed(1)} MΩ',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color:
-                              insulationMOhm < 1.0 ? Colors.red : null)),
+                              insulationMOhm < 1.0 ? context.colors.fg.red : null)),
                 ],
               ),
             ],
@@ -1773,10 +1773,10 @@ class _ModulesListPanel extends StatelessWidget {
                 Text(S
                         .of('dash.modules_hdr')
                         .replaceFirst('{n}', '$moduleCount'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.0,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 8),
@@ -1827,18 +1827,18 @@ class _ModuleRow extends StatelessWidget {
     final tempForColor = temp ?? fallbackTempC;
     final hasTemp = tempForColor != null;
 
-    Color barColor = const Color(0xFF7AB9D4);
+    Color barColor = context.colors.chart.moduleTempCool;
     if (hasTemp && tempMin != null && tempMax != null) {
       if ((tempMax! - tempMin!) > 0.5) {
         final ratio =
             ((tempForColor - tempMin!) / (tempMax! - tempMin!)).clamp(0.0, 1.0);
         barColor = Color.lerp(
-          const Color(0xFF7AB9D4),
-          const Color(0xFFD4944A),
+          context.colors.chart.moduleTempCool,
+          context.colors.chart.moduleTempHot,
           ratio,
         )!;
       } else {
-        barColor = const Color(0xFFA8A496);
+        barColor = context.colors.chart.moduleTempEven;
       }
     }
 
@@ -1852,8 +1852,8 @@ class _ModuleRow extends StatelessWidget {
           SizedBox(
             width: 32,
             child: Text('M${module.index}',
-                style: const TextStyle(
-                    fontSize: 13, color: Colors.white70)),
+                style: TextStyle(
+                    fontSize: 13, color: context.colors.fg.white70)),
           ),
           Expanded(
             child: Container(
@@ -1863,7 +1863,7 @@ class _ModuleRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9),
                 border: hasTemp
                     ? null
-                    : Border.all(color: Colors.grey.shade700, width: 1),
+                    : Border.all(color: context.colors.line.grey700, width: 1),
               ),
             ),
           ),
@@ -1874,9 +1874,9 @@ class _ModuleRow extends StatelessWidget {
               (cellMin != null && cellMax != null)
                   ? '$cellMin–$cellMax'
                   : '—',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white70,
+                  color: context.colors.fg.white70,
                   fontFeatures: [FontFeature.tabularFigures()]),
               textAlign: TextAlign.right,
             ),
@@ -1906,7 +1906,7 @@ class _ModuleRow extends StatelessWidget {
                   : S.of('dash.no_temp'),
               style: TextStyle(
                   fontSize: 12,
-                  color: temp != null ? Colors.white70 : Colors.grey,
+                  color: temp != null ? context.colors.fg.white70 : context.colors.fg.grey,
                   fontFeatures: const [FontFeature.tabularFigures()]),
               textAlign: TextAlign.right,
             ),

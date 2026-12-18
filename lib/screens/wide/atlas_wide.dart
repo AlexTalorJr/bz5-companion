@@ -17,7 +17,7 @@ import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/locale_service.dart';
 import '../../services/speed_profile_service.dart';
-import '../../theme/atlas_tokens.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/atlas_grid.dart';
 import '../atlas_cell_detail.dart';
 
@@ -66,7 +66,7 @@ class _AtlasWideScreenState extends State<AtlasWideScreen> {
     final intent = sp.atlasIntent;
 
     return Scaffold(
-      backgroundColor: AtlasTokens.bg,
+      backgroundColor: context.colors.atlas.bg,
       body: SafeArea(
         minimum: const EdgeInsets.only(top: 8),
         child: FutureBuilder<AtlasGridData>(
@@ -75,7 +75,7 @@ class _AtlasWideScreenState extends State<AtlasWideScreen> {
             if (snap.hasError) {
               return Center(
                 child: Text('${S.of('atlas.load_failed')} ${snap.error}',
-                    style: const TextStyle(color: AtlasTokens.t60)),
+                    style: TextStyle(color: context.colors.atlas.t60)),
               );
             }
             if (!snap.hasData) {
@@ -91,26 +91,26 @@ class _AtlasWideScreenState extends State<AtlasWideScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.arrow_back, size: 34),
-                        color: AtlasTokens.t85,
+                        color: context.colors.atlas.t85,
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                       const SizedBox(width: 8),
                       Text(S.of('atlas.title_hu'),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w500,
                               letterSpacing: 2,
-                              color: AtlasTokens.t100)),
+                              color: context.colors.atlas.t100)),
                       const SizedBox(width: 26),
                       Text(
                         atlasCountsLabel(data.cellCount, data.bandCount),
-                        style: const TextStyle(
-                            fontSize: 22, color: AtlasTokens.t55),
+                        style: TextStyle(
+                            fontSize: 22, color: context.colors.atlas.t55),
                       ),
                       const Spacer(),
                       Text(S.of('atlas.tap_for_detail'),
-                          style: const TextStyle(
-                              fontSize: 20, color: AtlasTokens.t40)),
+                          style: TextStyle(
+                              fontSize: 20, color: context.colors.atlas.t40)),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -156,8 +156,8 @@ class _AtlasWideScreenState extends State<AtlasWideScreen> {
                         if (pending.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Text(S.of('atlas.pending_note'),
-                              style: const TextStyle(
-                                  fontSize: 18, color: AtlasTokens.t45)),
+                              style: TextStyle(
+                                  fontSize: 18, color: context.colors.atlas.t45)),
                         ],
                         const SizedBox(height: 20),
                         const AtlasMarkLegend(fontSize: 18),

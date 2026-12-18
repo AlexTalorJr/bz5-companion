@@ -14,6 +14,7 @@ import '../services/autostart_arm.dart';
 import '../services/export_service.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/import_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.11: Data management screen — export all data to share sheet,
 /// or clear specific tables when storage starts filling up.
@@ -275,7 +276,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(
               S.of('dataexp.hal_retention_desc'),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: ctx.colors.fg.grey),
             ),
           ),
           for (final d in const [0, 90, 30, 7])
@@ -400,7 +401,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               leading: const Icon(Icons.schedule, size: 20),
               title: Text(S.of('dataexp.hal_retention')),
               subtitle: Text(_retentionLabel(_retentionDays)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+              trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
               onTap: _pickRetention,
             ),
           ],
@@ -411,7 +412,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Text(
               S.of('dataexp.export_intro'),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
             ),
           ),
           // ── ПЯТЬ ПЕРЕКЛЮЧАТЕЛЕЙ СОСТАВА — В СВЁРНУТЫЙ БЛОК. +203 ──
@@ -527,15 +528,15 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 S.of('dataexp.hu_note'),
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: context.colors.fg.grey),
               ),
             ),
           if (_lastResult != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(_lastResult!,
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.greenAccent)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.greenAccent)),
             ),
 
           const Divider(),
@@ -556,12 +557,12 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.amberAccent.withValues(alpha: 0.12),
+                color: context.colors.bg.amberAccent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.inbox, color: Colors.amberAccent),
+                  Icon(Icons.inbox, color: context.colors.fg.amberAccent),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -595,7 +596,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
                 S.of('dataimp.phone_note'),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
               ),
             ),
           if (!isPhone)
@@ -613,7 +614,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       S.of(k),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
                     ),
                   ),
               ],
@@ -621,7 +622,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
           ),
           if (_pending) ...[
             ListTile(
-              leading: const Icon(Icons.restart_alt, color: Colors.amberAccent),
+              leading: Icon(Icons.restart_alt, color: context.colors.fg.amberAccent),
               title: Text(S.of('dataimp.pending_title')),
               subtitle: Text(S.of('dataimp.pending_sub')),
               trailing: TextButton(
@@ -644,7 +645,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 S.of('dataimp.close_note'),
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: context.colors.fg.grey),
               ),
             ),
           ] else ...[
@@ -720,8 +721,8 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           color: c.readable
-                              ? Colors.greenAccent
-                              : Colors.orangeAccent,
+                              ? context.colors.fg.greenAccent
+                              : context.colors.fg.orangeAccent,
                         ),
                       ),
                     if (!_candidates.any((c) => c.readable))
@@ -729,8 +730,8 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           S.of('dataimp.denied_hint'),
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey),
+                          style: TextStyle(
+                              fontSize: 11, color: context.colors.fg.grey),
                         ),
                       ),
                   ],
@@ -751,14 +752,14 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
                   _probeLine!,
-                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  style: TextStyle(fontSize: 10, color: context.colors.fg.grey),
                 ),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 S.of('dataimp.uid_hint'),
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: context.colors.fg.grey),
               ),
             ),
             ],
@@ -804,8 +805,8 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
                   _reasonLine(_preview!),
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.orangeAccent),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.orangeAccent),
                 ),
               ),
           ],
@@ -813,8 +814,8 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(_importResult!,
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.greenAccent)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.greenAccent)),
             ),
 
           // ── ЖУРНАЛ ПРИЁМА И ВОССТАНОВЛЕНИЯ, ВИДИМЫЙ БЕЗ ФАЙЛОВ ──
@@ -853,9 +854,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                 _traceLines.isEmpty
                     ? S.of('dataimp.trace_empty')
                     : _traceLines.join('\n'),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10,
-                    color: Colors.grey,
+                    color: context.colors.fg.grey,
                     fontFamily: 'monospace'),
               ),
             ),
@@ -866,11 +867,11 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Text(
               S.of('dataexp.cleanup_warn'),
-              style: const TextStyle(fontSize: 12, color: Colors.orangeAccent),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.orangeAccent),
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.orangeAccent),
+            leading: Icon(Icons.delete_outline, color: context.colors.fg.orangeAccent),
             title: Text(S.of('dataexp.clear_samples')),
             subtitle: Text(S.of('dataexp.clear_samples_sub')),
             onTap: () => _confirmAndClear(
@@ -885,7 +886,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.orangeAccent),
+            leading: Icon(Icons.delete_outline, color: context.colors.fg.orangeAccent),
             title: Text(S.of('dataexp.clear_hal')),
             subtitle: Text(S.of('dataexp.clear_hal_sub')),
             onTap: () => _confirmAndClear(
@@ -900,7 +901,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.orangeAccent),
+            leading: Icon(Icons.delete_outline, color: context.colors.fg.orangeAccent),
             title: Text(S.of('dataexp.clear_snapshots')),
             subtitle: Text(S.of('dataexp.clear_snapshots_sub')),
             onTap: () => _confirmAndClear(
@@ -915,7 +916,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
+            leading: Icon(Icons.delete_forever, color: context.colors.fg.redAccent),
             title: Text(S.of('dataexp.clear_trips')),
             subtitle: Text(S.of('dataexp.clear_trips_sub')),
             onTap: () => _confirmAndClear(
@@ -931,7 +932,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.orangeAccent),
+            leading: Icon(Icons.delete_outline, color: context.colors.fg.orangeAccent),
             title: Text(S.of('dataexp.clear_sweeps')),
             subtitle: Text(S.of('dataexp.clear_sweeps_sub')),
             onTap: () => _confirmAndClear(
@@ -947,7 +948,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.orangeAccent),
+            leading: Icon(Icons.delete_outline, color: context.colors.fg.orangeAccent),
             title: Text(S.of('dataexp.clear_livelogs')),
             subtitle: Text(S.of('dataexp.clear_livelogs_sub')),
             onTap: () => _confirmAndClear(
@@ -991,7 +992,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               size: 16,
               color: want == null
                   ? Theme.of(context).disabledColor
-                  : (ok ? Colors.green : Theme.of(context).colorScheme.error),
+                  : (ok ? context.colors.fg.green : Theme.of(context).colorScheme.error),
             ),
             const SizedBox(width: 8),
             Expanded(child: Text(t)),
@@ -1043,10 +1044,10 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text(title,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1.5,
-                color: Colors.grey,
+                color: context.colors.fg.grey,
                 fontWeight: FontWeight.w500)),
       );
 
@@ -1408,7 +1409,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(title),
         content: Text(description),
         actions: [
@@ -1417,7 +1418,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
             child: Text(S.of('common.cancel')),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.fg.redAccent),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(S.of('common.delete')),
           ),

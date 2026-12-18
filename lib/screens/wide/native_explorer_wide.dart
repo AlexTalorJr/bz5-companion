@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import '../../services/diag_dump_file.dart';
 import '../../services/native_car_channel.dart';
 import '../../services/native_detector.dart';
+import '../../theme/app_colors.dart';
 
 class NativeExplorerWide extends StatefulWidget {
   const NativeExplorerWide({super.key, required this.detector});
@@ -650,8 +651,8 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                   ]),
                   const SizedBox(height: 4),
                   if (_diag.isEmpty)
-                    const Text('(plugin not attached — open Status above)',
-                        style: TextStyle(color: Colors.grey, fontSize: 12))
+                    Text('(plugin not attached — open Status above)',
+                        style: TextStyle(color: context.colors.fg.grey, fontSize: 12))
                   else ...[
                     _diagRow('carserver installed', _diag['carServerInstalled'] == true,
                         extra: _diag['carServerVersion']?.toString()),
@@ -698,10 +699,10 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                                     : Icons.help_outline,
                             size: 16,
                             color: p.granted
-                                ? Colors.green
+                                ? context.colors.fg.green
                                 : p.declared
-                                    ? Colors.orange
-                                    : Colors.grey,
+                                    ? context.colors.fg.orange
+                                    : context.colors.fg.grey,
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -827,9 +828,9 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                   const SizedBox(height: 4),
                   Expanded(
                     child: _samples.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text('No active subscriptions',
-                                style: TextStyle(color: Colors.grey)),
+                                style: TextStyle(color: context.colors.fg.grey)),
                           )
                         : ListView(
                             children: _samples.entries.map((e) => _buildSubRow(e.key, e.value)).toList(),
@@ -893,17 +894,17 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                   const SizedBox(height: 2),
                   Expanded(
                     child: _logs.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'No log entries yet — interact with the buttons '
                               'above to populate. Logs are pulled from the plugin '
                               'every 1.5 seconds.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.grey, fontSize: 11),
+                              style: TextStyle(color: context.colors.fg.grey, fontSize: 11),
                             ),
                           )
                         : Container(
-                            color: Colors.black,
+                            color: context.colors.bg.black,
                             child: ListView.builder(
                               controller: _logScrollCtrl,
                               padding: const EdgeInsets.all(6),
@@ -923,10 +924,10 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
 
   Widget _buildLogLine(NativeLogEntry e) {
     final color = switch (e.level) {
-      'E' => Colors.red.shade300,
-      'W' => Colors.orange.shade300,
-      'I' => Colors.green.shade300,
-      _   => Colors.grey.shade400,
+      'E' => context.colors.fg.red300,
+      'W' => context.colors.fg.orange300,
+      'I' => context.colors.fg.green300,
+      _   => context.colors.fg.grey400,
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
@@ -995,7 +996,7 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
         child: Row(children: [
           SizedBox(
               width: 90,
-              child: Text(k, style: const TextStyle(color: Colors.grey, fontSize: 12))),
+              child: Text(k, style: TextStyle(color: context.colors.fg.grey, fontSize: 12))),
           Expanded(
               child: Text(v,
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
@@ -1007,7 +1008,7 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
           Icon(ok ? Icons.check_circle : Icons.cancel,
-              size: 14, color: ok ? Colors.green : Colors.red),
+              size: 14, color: ok ? context.colors.fg.green : context.colors.fg.red),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -1056,14 +1057,14 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
   Widget _buildDumpCard() {
     final info = _dumpInfo;
     return Card(
-      color: const Color(0xFFE8F5E9), // pale green so it's visually distinct
+      color: context.colors.bg.green50, // pale green so it's visually distinct
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              const Icon(Icons.save_alt, size: 18, color: Colors.green),
+              Icon(Icons.save_alt, size: 18, color: context.colors.fg.green),
               const SizedBox(width: 6),
               Text('Dump file (v0.1.26+18)',
                   style: Theme.of(context).textTheme.titleMedium),
@@ -1075,11 +1076,11 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                 ),
             ]),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Append-only diagnostic log on /sdcard/Download/ so you '
               'can pick it up via Toyota Проводник → USB flash. One '
               'file, sections delimited by timestamps.',
-              style: TextStyle(fontSize: 11, color: Colors.black54),
+              style: TextStyle(fontSize: 11, color: context.colors.fg.black54),
             ),
             const SizedBox(height: 8),
             // Toggle row.
@@ -1120,8 +1121,8 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
             const SizedBox(height: 8),
             // Info row.
             if (info == null)
-              const Text('(probing dump file location...)',
-                  style: TextStyle(fontSize: 11, color: Colors.black54))
+              Text('(probing dump file location...)',
+                  style: TextStyle(fontSize: 11, color: context.colors.fg.black54))
             else ...[
               _kv('Path', info.path ?? '(unresolved)'),
               _kv(
@@ -1145,14 +1146,14 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
 
   Widget _buildDeepProbeCard() {
     return Card(
-      color: const Color(0xFFFFF8E1), // subtle amber tint so the card stands out
+      color: context.colors.bg.amber50, // subtle amber tint so the card stands out
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              const Icon(Icons.troubleshoot, size: 18, color: Colors.deepOrange),
+              Icon(Icons.troubleshoot, size: 18, color: context.colors.fg.deepOrange),
               const SizedBox(width: 6),
               Text('Deep Probe (v0.1.27+1)',
                   style: Theme.of(context).textTheme.titleMedium),
@@ -1164,11 +1165,11 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
                 ),
             ]),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Diagnostics for "ContentResolver returned null" / HAL access. '
               'Run both probes once after granting permissions; copy the '
               'reports back to chat.',
-              style: TextStyle(fontSize: 11, color: Colors.black54),
+              style: TextStyle(fontSize: 11, color: context.colors.fg.black54),
             ),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1286,11 +1287,11 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
     final IconData icon;
     final Color color;
     if (getOk) {
-      icon = Icons.check_circle; color = Colors.green;
+      icon = Icons.check_circle; color = context.colors.fg.green;
     } else if (classLoaded) {
-      icon = Icons.error_outline; color = Colors.orange;
+      icon = Icons.error_outline; color = context.colors.fg.orange;
     } else {
-      icon = Icons.cancel; color = Colors.red;
+      icon = Icons.cancel; color = context.colors.fg.red;
     }
 
     final flags = <String>[];
@@ -1313,7 +1314,7 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
         SizedBox(
           width: 70,
           child: Text(flagsStr,
-              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+              style: TextStyle(fontSize: 11, color: context.colors.fg.black54)),
         ),
         Expanded(
           child: Text(

@@ -35,6 +35,7 @@ import 'wide/native_explorer_wide.dart';
 import 'live_log.dart';
 import 'polling_diagnostics.dart';
 import 'sweep.dart';
+import '../theme/app_colors.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -188,7 +189,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(S.of('dialog.currency.quick'),
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                style: TextStyle(fontSize: 12, color: ctx.colors.fg.grey)),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -242,7 +243,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Text(
           S.of('bridge.intro'),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white60,
+                color: context.colors.fg.white60,
               ),
         ),
       ),
@@ -265,8 +266,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (bd.isEnabled && bd.isRegistered) ...[
         ListTile(
           dense: true,
-          leading: const Icon(Icons.assignment_turned_in,
-              color: Colors.white54, size: 20),
+          leading: Icon(Icons.assignment_turned_in,
+              color: context.colors.fg.white54, size: 20),
           title: Text(
               S
                   .of('bridge.stats')
@@ -290,7 +291,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
             bd.lastError!,
-            style: const TextStyle(fontSize: 11, color: Colors.redAccent),
+            style: TextStyle(fontSize: 11, color: context.colors.fg.redAccent),
           ),
         ),
     ]);
@@ -299,15 +300,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Color _bridgeDiagStatusColor(BridgeDiagStatus s) {
     switch (s) {
       case BridgeDiagStatus.polling:
-        return Colors.lightGreenAccent;
+        return context.colors.fg.lightGreenAccent;
       case BridgeDiagStatus.executing:
-        return Colors.lightBlueAccent;
+        return context.colors.fg.lightBlueAccent;
       case BridgeDiagStatus.error:
       case BridgeDiagStatus.authFailed:
-        return Colors.redAccent;
+        return context.colors.fg.redAccent;
       case BridgeDiagStatus.disabled:
       case BridgeDiagStatus.notRegistered:
-        return Colors.grey;
+        return context.colors.fg.grey;
     }
   }
 
@@ -355,7 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _SectionLabel(S.of('settings.section.connection')),
       SwitchListTile(
         secondary: Icon(Icons.bluetooth_connected,
-            color: _autoConnect ? Colors.lightBlueAccent : Colors.grey),
+            color: _autoConnect ? context.colors.fg.lightBlueAccent : context.colors.fg.grey),
         title: Text(S.of('settings.autoconnect.title')),
         subtitle: Text(S.of('settings.autoconnect.subtitle')),
         value: _autoConnect,
@@ -376,7 +377,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ListTile(
-              leading: const Icon(Icons.cable, color: Colors.grey),
+              leading: Icon(Icons.cable, color: context.colors.fg.grey),
               title: Text(S.of('settings.datasource.title')),
               subtitle: Text(
                 // v0.1.29+83: three states. No HAL platform (phone) →
@@ -437,7 +438,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             ListTile(
               leading:
-                  const Icon(Icons.battery_std_outlined, color: Colors.grey),
+                  Icon(Icons.battery_std_outlined, color: context.colors.fg.grey),
               title: Text(S.of('settings.socsource.title')),
               subtitle: Text(
                 !hal.canUseHal
@@ -505,7 +506,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 '{v}', svc.adapterVoltage!.toStringAsFixed(1))),
           ),
         ListTile(
-          leading: const Icon(Icons.link_off, color: Colors.red),
+          leading: Icon(Icons.link_off, color: context.colors.fg.red),
           title: Text(S.of('settings.disconnect')),
           onTap: () => svc.disconnect(),
         ),
@@ -522,11 +523,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // same "on the HU?" signal HAL gates on). No dongle required.
       if (hal.canUseHal)
         ListTile(
-          leading: const Icon(Icons.health_and_safety,
-              color: Colors.greenAccent),
+          leading: Icon(Icons.health_and_safety,
+              color: context.colors.fg.greenAccent),
           title: Text(S.of('status.title')),
           subtitle: Text(S.of('status.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const StatusScreen(),
@@ -534,11 +535,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ListTile(
-        leading: const Icon(Icons.medical_information,
-            color: Colors.lightBlueAccent),
+        leading: Icon(Icons.medical_information,
+            color: context.colors.fg.lightBlueAccent),
         title: Text(S.of('settings.dtc.title')),
         subtitle: Text(S.of('settings.dtc.subtitle')),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => const DiagnosticsScreen(),
@@ -546,11 +547,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       ListTile(
-        leading: const Icon(Icons.info_outline,
-            color: Colors.lightBlueAccent),
+        leading: Icon(Icons.info_outline,
+            color: context.colors.fg.lightBlueAccent),
         title: Text(S.of('settings.about.title')),
         subtitle: Text(S.of('settings.about.subtitle')),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         // v0.1.29+59: await the route and re-read prefs on return —
         // the About screen is where Advanced gets unlocked (15 taps
         // on the APP card), and the ExpansionTile below must appear
@@ -575,8 +576,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final cs = context.watch<CostSettings>();
         return Column(children: [
           ListTile(
-            leading: const Icon(Icons.attach_money,
-                color: Colors.amber),
+            leading: Icon(Icons.attach_money,
+                color: context.colors.fg.amber),
             title: Text(S.of('settings.cost.per_kwh.title')),
             subtitle: Text(cs.costPerKwh > 0
                 ? S.of('settings.cost.per_kwh.value').replaceFirst(
@@ -586,8 +587,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => _editCostPerKwh(context, cs),
           ),
           ListTile(
-            leading: const Icon(Icons.currency_exchange,
-                color: Colors.lightGreenAccent),
+            leading: Icon(Icons.currency_exchange,
+                color: context.colors.fg.lightGreenAccent),
             title: Text(S.of('settings.cost.currency.title')),
             subtitle: Text(S
                 .of('settings.cost.currency.value')
@@ -630,8 +631,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // включённым: самоволие на глазах у владельца.
       if (context.watch<HalTelemetryService>().canUseHal)
         SwitchListTile(
-          secondary: const Icon(Icons.play_circle_outline,
-              color: Colors.lightBlueAccent),
+          secondary: Icon(Icons.play_circle_outline,
+              color: context.colors.fg.lightBlueAccent),
           title: Text(S.of('settings.autostart.title')),
           subtitle: Text(S.of('settings.autostart.sub')),
           value: _autostartWillRise,
@@ -646,12 +647,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // the row; the two radios live in a dialog (the +58/+59 setMode
       // contract is unchanged: exactly two explicit modes).
       ListTile(
-        leading: const Icon(Icons.language, color: Colors.lightBlueAccent),
+        leading: Icon(Icons.language, color: context.colors.fg.lightBlueAccent),
         title: Text(S.of('settings.section.language')),
         subtitle: Text(locale.mode == 'ru'
             ? S.of('settings.language.ru')
             : S.of('settings.language.en')),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         onTap: () => _showLanguageDialog(context, locale),
       ),
       // v0.1.29+110 (О1): Cloud services › — the whole cloud block now
@@ -665,7 +666,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text(S.of('settings.cloud_services.title')),
           subtitle: Text(_cloudMenuLabel(cs),
               style: TextStyle(color: _cloudMenuColor(cs))),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const CloudServicesScreen(),
@@ -674,11 +675,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }),
       ListTile(
-        leading: const Icon(Icons.archive_outlined,
-            color: Colors.lightBlueAccent),
+        leading: Icon(Icons.archive_outlined,
+            color: context.colors.fg.lightBlueAccent),
         title: Text(S.of('settings.data.title')),
         subtitle: Text(S.of('settings.data.subtitle')),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => const DataManagementScreen(),
@@ -728,7 +729,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // _recomputeStatus (verified: cloud_sync_service.dart), so a
   // transient `disconnected` while registered reads as connected.
   Color _cloudMenuColor(CloudSyncService cs) {
-    if (!cs.isRegistered) return Colors.grey;
+    if (!cs.isRegistered) return context.colors.fg.grey;
     switch (cs.status) {
       case CloudSyncStatus.authFailed:
       case CloudSyncStatus.error:
@@ -741,9 +742,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // меню. Оба требуют внимания и ни один не означает поломки.
       case CloudSyncStatus.accountSuspended:
       case CloudSyncStatus.accountDeletionPending:
-        return Colors.amber;
+        return context.colors.fg.amber;
       default: // idle | syncing | transient disconnected
-        return Colors.lightGreenAccent;
+        return context.colors.fg.lightGreenAccent;
     }
   }
 
@@ -835,7 +836,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // v0.1.29+59: hidden entirely until unlocked via 15 taps on
     // the APP card in About (advanced_unlocked pref).
     return ExpansionTile(
-      leading: const Icon(Icons.build_outlined, color: Colors.grey),
+      leading: Icon(Icons.build_outlined, color: context.colors.fg.grey),
       title: Text(S.of('settings.advanced.title')),
       subtitle: Text(S.of('settings.advanced.subtitle')),
       childrenPadding: const EdgeInsets.only(left: 8),
@@ -844,12 +845,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // phone the EcuExplorerScreen below covers the same need.
         if (LayoutBreakpoints.useHeadUnitLayout(context))
           ListTile(
-            leading: const Icon(Icons.table_rows_outlined,
-                color: Colors.grey),
+            leading: Icon(Icons.table_rows_outlined,
+                color: context.colors.fg.grey),
             title: const Text('Raw Data'),
             subtitle: Text(S.of('settings.rawdata.subtitle')),
             trailing:
-                const Icon(Icons.chevron_right, color: Colors.grey),
+                Icon(Icons.chevron_right, color: context.colors.fg.grey),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => Scaffold(
@@ -865,7 +866,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // The service call is untouched (session + ledger JSON into
         // bz5_companion_diag.md, the Native Explorer diary workflow).
         ListTile(
-          leading: const Icon(Icons.save_alt, color: Colors.grey),
+          leading: Icon(Icons.save_alt, color: context.colors.fg.grey),
           title: Text(S.of('settings.adv.dump')),
           subtitle: Text(S.of('settings.adv.dump_sub')),
           onTap: () async {
@@ -920,10 +921,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // ежедневного пользования, и живёт он за тем же 15-тапным
         // замком, что и остальная исследовательская оснастка.
         ListTile(
-          leading: const Icon(Icons.system_update, color: Colors.grey),
+          leading: Icon(Icons.system_update, color: context.colors.fg.grey),
           title: Text(S.of('settings.install.title')),
           subtitle: Text(S.of('settings.install.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const InstallUpdateScreen(),
@@ -931,10 +932,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.memory, color: Colors.grey),
+          leading: Icon(Icons.memory, color: context.colors.fg.grey),
           title: const Text('ECU Explorer'),
           subtitle: Text(S.of('settings.ecu.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const EcuExplorerScreen(),
@@ -942,10 +943,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.search, color: Colors.grey),
+          leading: Icon(Icons.search, color: context.colors.fg.grey),
           title: const Text('DID Sweep'),
           subtitle: Text(S.of('settings.sweep.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const SweepScreen(),
@@ -953,10 +954,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.timeline, color: Colors.grey),
+          leading: Icon(Icons.timeline, color: context.colors.fg.grey),
           title: const Text('Live Log'),
           subtitle: Text(S.of('settings.livelog.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const LiveLogScreen(),
@@ -964,10 +965,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.troubleshoot, color: Colors.grey),
+          leading: Icon(Icons.troubleshoot, color: context.colors.fg.grey),
           title: const Text('Polling diagnostics'),
           subtitle: Text(S.of('settings.polldiag.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const PollingDiagnosticsScreen(),
@@ -978,10 +979,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // internals (push-v2 gate, watermarks, cursors, last error).
         // Exists because the head unit has no ADB — see AppDiagScreen.
         ListTile(
-          leading: const Icon(Icons.receipt_long, color: Colors.grey),
+          leading: Icon(Icons.receipt_long, color: context.colors.fg.grey),
           title: Text(S.of('settings.appdiag.title')),
           subtitle: Text(S.of('settings.appdiag.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const AppDiagScreen(),
@@ -999,10 +1000,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // in HeadUnitScaffold state, which no longer hosts the
         // screen).
         ListTile(
-          leading: const Icon(Icons.api, color: Colors.grey),
+          leading: Icon(Icons.api, color: context.colors.fg.grey),
           title: const Text('HAL Explorer'),
           subtitle: Text(S.of('settings.hal.subtitle')),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const _HalExplorerRoute(),
@@ -1014,10 +1015,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // per-decoder value & Hz. Developer surface — removed once the
         // SPEED overlapping pilot (+64) proves the stream path.
         ListTile(
-          leading: const Icon(Icons.sensors, color: Colors.grey),
+          leading: Icon(Icons.sensors, color: context.colors.fg.grey),
           title: const Text('HAL Test'),
           subtitle: const Text('Live push-telemetry bring-up (dev)'),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const HalTestScreen(),
@@ -1038,7 +1039,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return ListTile(
             leading: Icon(
               active ? Icons.fiber_manual_record : Icons.battery_charging_full,
-              color: active ? Colors.redAccent : Colors.lightBlueAccent,
+              color: active ? context.colors.fg.redAccent : context.colors.fg.lightBlueAccent,
             ),
             title: Text(
                 active ? S.of('chg.log.active') : S.of('chg.log.idle')),
@@ -1050,17 +1051,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : S.of('chg.log.hint')),
             trailing: active
                 ? TextButton.icon(
-                    icon: const Icon(Icons.stop, color: Colors.redAccent),
+                    icon: Icon(Icons.stop, color: context.colors.fg.redAccent),
                     label: Text(S.of('chg.log.stop'),
-                        style: const TextStyle(color: Colors.redAccent)),
+                        style: TextStyle(color: context.colors.fg.redAccent)),
                     onPressed: () => svc.stopChargingLog(),
                   )
                 : TextButton.icon(
-                    icon: const Icon(Icons.play_arrow,
-                        color: Colors.lightGreenAccent),
+                    icon: Icon(Icons.play_arrow,
+                        color: context.colors.fg.lightGreenAccent),
                     label: Text(S.of('chg.log.start'),
                         style:
-                            const TextStyle(color: Colors.lightGreenAccent)),
+                            TextStyle(color: context.colors.fg.lightGreenAccent)),
                     // v0.1.29+97: always tappable. The logger reads the
                     // modules over UDS, which needs the dongle connected —
                     // but a disabled grey button gave no clue WHY. Now the
@@ -1121,10 +1122,10 @@ class _StatusTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (svc.status) {
-      ConnectionStatus.connected => Colors.green,
-      ConnectionStatus.connecting || ConnectionStatus.scanning => Colors.orange,
-      ConnectionStatus.error => Colors.red,
-      _ => Colors.grey,
+      ConnectionStatus.connected => context.colors.fg.green,
+      ConnectionStatus.connecting || ConnectionStatus.scanning => context.colors.fg.orange,
+      ConnectionStatus.error => context.colors.fg.red,
+      _ => context.colors.fg.grey,
     };
     final icon = switch (svc.status) {
       ConnectionStatus.connected => Icons.check_circle,
@@ -1175,7 +1176,7 @@ class _DeviceTile extends StatelessWidget {
         ? S.of('settings.device.unknown')
         : result.advertisementData.advName;
     return ListTile(
-      leading: const Icon(Icons.bluetooth, color: Colors.blue),
+      leading: Icon(Icons.bluetooth, color: context.colors.fg.blue),
       title: Text(name),
       subtitle: Text('${result.device.remoteId.str}\nRSSI: ${result.rssi}'),
       isThreeLine: true,
@@ -1235,10 +1236,10 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           letterSpacing: 1.2,
-          color: Colors.lightBlueAccent,
+          color: context.colors.fg.lightBlueAccent,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1339,7 +1340,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Text(S.of('common.loading'),
-            style: const TextStyle(color: Colors.grey)),
+            style: TextStyle(color: context.colors.fg.grey)),
       );
     }
     if (!cs.isRegistered) {
@@ -1357,7 +1358,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(
             S.of('cloud.intro'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
           ),
           const SizedBox(height: 8),
           ElevatedButton.icon(
@@ -1383,13 +1384,13 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.lightBlueAccent.withOpacity(0.12),
+                color: context.colors.bg.lightBlueAccent.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 _restoreProgressLine(cs),
-                style: const TextStyle(
-                    fontSize: 12, color: Colors.lightBlueAccent),
+                style: TextStyle(
+                    fontSize: 12, color: context.colors.fg.lightBlueAccent),
               ),
             ),
           ],
@@ -1398,12 +1399,12 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.15),
+                color: context.colors.bg.orange.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 '${S.of('cloud.last_restore')}: ${cs.restoreError!}',
-                style: const TextStyle(fontSize: 12, color: Colors.orange),
+                style: TextStyle(fontSize: 12, color: context.colors.fg.orange),
               ),
             ),
           ],
@@ -1426,10 +1427,10 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (cs.lastSuccessAt != null)
               Text('${S.of('cloud.last_sync')}: ${_relTime(cs.lastSuccessAt!)}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey))
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey))
             else
               Text('${S.of('cloud.last_sync')}: ${S.of('cloud.never')}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
             // v0.1.42+141: device whoami — "linked to a***@… · status".
             // Tap = manual refetch (Alex Q2); shown on ALL platforms
             // (Q1: email arrives masked, no reason to gate). Display-
@@ -1440,7 +1441,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                 onTap: () => cs.fetchDeviceMe(),
                 child: Text(
                   _deviceMeLine(cs),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
                 ),
               ),
             ),
@@ -1454,7 +1455,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                       .replaceFirst('{s}', '${cs.stats.pendingSnapshots}')
                       .replaceFirst('{w}', '${cs.stats.pendingSweeps}')
                       .replaceFirst('{l}', '${cs.stats.pendingLiveLogs}'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
                 ),
               ),
             // v0.2.42+241: неотправленные поездки и снимки — предупреждение
@@ -1465,7 +1466,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.15),
+                  color: context.colors.bg.orange.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -1473,8 +1474,8 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                       .of('cloud.unsent_warning')
                       .replaceFirst('{t}', '${cs.stats.pendingTrips}')
                       .replaceFirst('{s}', '${cs.stats.pendingSnapshots}'),
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.orangeAccent),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.orangeAccent),
                 ),
               ),
             ],
@@ -1485,12 +1486,12 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.15),
+                  color: context.colors.bg.red.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   cs.lastError!,
-                  style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.redAccent),
                 ),
               ),
             ],
@@ -1502,13 +1503,13 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.15),
+                  color: context.colors.bg.orange.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   S.of('cloud.pending_approval.hint'),
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.orangeAccent),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.orangeAccent),
                 ),
               ),
             ],
@@ -1517,12 +1518,12 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.15),
+                  color: context.colors.bg.red.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   S.of('cloud.access_denied.hint'),
-                  style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.redAccent),
                 ),
               ),
             ],
@@ -1533,13 +1534,13 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.lightBlueAccent.withOpacity(0.12),
+                  color: context.colors.bg.lightBlueAccent.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   _restoreProgressLine(cs),
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.lightBlueAccent),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.lightBlueAccent),
                 ),
               ),
             ] else if (cs.lastRestoreAt != null) ...[
@@ -1547,7 +1548,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   '${S.of('cloud.last_restore')}: ${_relTime(cs.lastRestoreAt!)}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
                 ),
               ),
             ],
@@ -1556,12 +1557,12 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.15),
+                  color: context.colors.bg.orange.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   '${S.of('cloud.last_restore')}: ${cs.restoreError!}',
-                  style: const TextStyle(fontSize: 12, color: Colors.orange),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.orange),
                 ),
               ),
             ],
@@ -1642,21 +1643,21 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
   Color _cloudStatusColor(CloudSyncStatus s) {
     switch (s) {
       case CloudSyncStatus.idle:
-        return Colors.lightGreenAccent;
+        return context.colors.fg.lightGreenAccent;
       case CloudSyncStatus.syncing:
-        return Colors.lightBlueAccent;
+        return context.colors.fg.lightBlueAccent;
       case CloudSyncStatus.error:
       case CloudSyncStatus.authFailed:
-        return Colors.redAccent;
+        return context.colors.fg.redAccent;
       case CloudSyncStatus.pausedByUser:
-        return Colors.amber;
+        return context.colors.fg.amber;
       case CloudSyncStatus.disconnected:
-        return Colors.grey;
+        return context.colors.fg.grey;
       // v0.1.34+133: approval gate (Alex decision Q1: pending = orange).
       case CloudSyncStatus.pendingApproval:
-        return Colors.orangeAccent;
+        return context.colors.fg.orangeAccent;
       case CloudSyncStatus.accessDenied:
-        return Colors.redAccent;
+        return context.colors.fg.redAccent;
       // v0.1.98+197. Цвет здесь несёт смысл «можно ли вернуть»:
       // приостановка обратима — оранжевый, как ожидание одобрения;
       // после срока удаление необратимо — красный.
@@ -1665,9 +1666,9 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
       // перечисления без своей ветки уронило бы сборку. Именно так и
       // задумано — молча забыть состояние здесь нельзя.
       case CloudSyncStatus.accountSuspended:
-        return Colors.orangeAccent;
+        return context.colors.fg.orangeAccent;
       case CloudSyncStatus.accountDeletionPending:
-        return Colors.redAccent;
+        return context.colors.fg.redAccent;
     }
   }
 
@@ -1940,7 +1941,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text(S.of('common.cancel'))),
               TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  style: TextButton.styleFrom(foregroundColor: ctx.colors.fg.red),
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: Text(S.of('cloud.disconnect.confirm'))),
             ],
@@ -2064,20 +2065,20 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.15),
+                        color: ctx.colors.bg.amber.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         S.of('cloud.restore.replace.warning'),
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.amber),
+                        style: TextStyle(
+                            fontSize: 12, color: ctx.colors.fg.amber),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       S.of('cloud.restore.replace.note'),
                       style:
-                          const TextStyle(fontSize: 11, color: Colors.grey),
+                          TextStyle(fontSize: 11, color: ctx.colors.fg.grey),
                     ),
                   ]),
             ),
@@ -2155,8 +2156,8 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                   if (watched.restoreError != null) ...[
                     const SizedBox(height: 8),
                     Text(watched.restoreError!,
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.redAccent)),
+                        style: TextStyle(
+                            fontSize: 12, color: ctx.colors.fg.redAccent)),
                   ],
                 ]),
             actions: [
@@ -2245,7 +2246,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
+                        color: innerCtx.colors.bg.black.withOpacity(0.3),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: SelectableText(
@@ -2262,7 +2263,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                           .of('cloud.token.length')
                           .replaceFirst('{n}', '${token.length}'),
                       style:
-                          const TextStyle(fontSize: 11, color: Colors.grey),
+                          TextStyle(fontSize: 11, color: innerCtx.colors.fg.grey),
                     ),
                   ]),
             ),
@@ -2334,12 +2335,12 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             final signed = auth.isSignedIn;
             return ListTile(
               leading: Icon(Icons.account_circle_outlined,
-                  color: signed ? Colors.lightBlueAccent : Colors.grey),
+                  color: signed ? context.colors.fg.lightBlueAccent : context.colors.fg.grey),
               title: Text(S.of('account.title')),
               subtitle: Text(signed
                   ? (auth.email ?? S.of('account.signed_in_as'))
                   : S.of('account.settings_subtitle')),
-              trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+              trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AccountScreen()),
               ),
@@ -2349,10 +2350,10 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
           // code → claim on the phone → token minted → auto-restore.
           // Live device: attaches this install to the account.
           ListTile(
-            leading: const Icon(Icons.link, color: Colors.grey),
+            leading: Icon(Icons.link, color: context.colors.fg.grey),
             title: Text(S.of('pairing.title')),
             subtitle: Text(S.of('pairing.settings_subtitle')),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PairingScreen()),
             ),

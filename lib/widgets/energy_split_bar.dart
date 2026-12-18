@@ -1,16 +1,15 @@
 // v0.2.26+225: полоса разделения энергии — общая для карточки истории
 // (EnergySplitCard в trip_detail.dart) и живой строки на экране вождения
-// (TripMetricsPanel в driver_panels.dart). Цвета частей заданы здесь
-// одни на оба экрана. Доли считает energySplitShares
+// (TripMetricsPanel в driver_panels.dart). Цвета частей — токены
+// темы chart.splitMotion / splitClimate / splitOther (lib/theme/,
+// v0.2.48+247), одни на все экраны. Доли считает energySplitShares
 // (energy_split_service.dart); здесь только показ.
 
 import 'package:flutter/material.dart';
 
-class EnergySplitBar extends StatelessWidget {
-  static const Color motionColor = Colors.lightBlueAccent;
-  static const Color climateColor = Colors.orangeAccent;
-  static const Color otherColor = Colors.grey;
+import '../theme/app_colors.dart';
 
+class EnergySplitBar extends StatelessWidget {
   final ({double motion, double climate, double other}) shares;
   final double height;
   const EnergySplitBar({super.key, required this.shares, this.height = 10});
@@ -21,9 +20,9 @@ class EnergySplitBar extends StatelessWidget {
     // могут быть отрицательными: полоса рисует только положительные части,
     // число в строке показывается как есть.
     final parts = <(double, Color)>[
-      (shares.motion, motionColor),
-      (shares.climate, climateColor),
-      (shares.other, otherColor),
+      (shares.motion, context.colors.chart.splitMotion),
+      (shares.climate, context.colors.chart.splitClimate),
+      (shares.other, context.colors.chart.splitOther),
     ];
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),

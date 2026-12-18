@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../services/apk_install_channel.dart';
 import '../services/diag_dump_file.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 import 'dashboard.dart' show kAppVersion;
 
 /// v0.1.73+172 — «Путь установки».
@@ -372,16 +373,16 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                         : S.of('install.verdict.noroute'),
                     style: TextStyle(
                       color: anyRoute
-                          ? Colors.lightGreenAccent
-                          : Colors.orangeAccent,
+                          ? context.colors.fg.lightGreenAccent
+                          : context.colors.fg.orangeAccent,
                     ),
                   ),
                   if (viewers.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     for (final v in viewers)
                       Text('· $v',
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 11, color: context.colors.fg.grey)),
                   ],
                 ],
               ),
@@ -392,7 +393,7 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
             Card(
               child: ListTile(
                 leading:
-                    const Icon(Icons.lock_open, color: Colors.orangeAccent),
+                    Icon(Icons.lock_open, color: context.colors.fg.orangeAccent),
                 title: Text(S.of('install.grant.title')),
                 subtitle: Text(S.of('install.grant.sub')),
                 onTap: () async {
@@ -414,8 +415,8 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600)),
                     Text(S.of('install.doors.sub'),
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.grey)),
+                        style: TextStyle(
+                            fontSize: 12, color: context.colors.fg.grey)),
                     const SizedBox(height: 4),
                     for (final e in doors.entries)
                       _DoorRow(
@@ -457,8 +458,8 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                       children: [
                         for (final n in _scanNotes)
                           Text('· $n',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.grey)),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.colors.fg.grey)),
                       ],
                     ),
                   ),
@@ -466,7 +467,7 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(S.of('install.browse.empty'),
-                        style: const TextStyle(color: Colors.grey)),
+                        style: TextStyle(color: context.colors.fg.grey)),
                   ),
                 for (final a in _apks)
                   ListTile(
@@ -494,7 +495,7 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                 ),
                 ListTile(
                   leading: Icon(Icons.system_update,
-                      color: _stagedName == null ? Colors.grey : null),
+                      color: _stagedName == null ? context.colors.fg.grey : null),
                   title: Text(S.of('install.run.title')),
                   subtitle: Text(S.of('install.run.sub')),
                   onTap: (_busy || _stagedName == null) ? null : _launch,
@@ -582,7 +583,7 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
                   ),
                   if (_log.isEmpty)
                     Text(S.of('install.log.empty'),
-                        style: const TextStyle(color: Colors.grey)),
+                        style: TextStyle(color: context.colors.fg.grey)),
                   for (final l in _log)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -631,7 +632,7 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
     return ListTile(
       dense: true,
       leading: Icon(up ? Icons.download : Icons.block,
-          color: up ? null : Colors.orangeAccent),
+          color: up ? null : context.colors.fg.orangeAccent),
       title: Text(up
           ? (same
               ? '${S.of('install.update.same')} ${rel.buildNumber}'
@@ -651,12 +652,12 @@ class _InstallUpdateScreenState extends State<InstallUpdateScreen> {
           children: [
             Expanded(
               child: Text(k,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
             ),
             Text(v,
                 style: TextStyle(
                   fontSize: 13,
-                  color: bad ? Colors.orangeAccent : null,
+                  color: bad ? context.colors.fg.orangeAccent : null,
                 )),
           ],
         ),
@@ -693,10 +694,10 @@ class _DoorRow extends StatelessWidget {
             Text('$resolvers',
                 style: TextStyle(
                   fontSize: 13,
-                  color: resolvers == 0 ? Colors.orangeAccent : null,
+                  color: resolvers == 0 ? context.colors.fg.orangeAccent : null,
                 )),
             const SizedBox(width: 6),
-            const Icon(Icons.open_in_new, size: 14, color: Colors.grey),
+            Icon(Icons.open_in_new, size: 14, color: context.colors.fg.grey),
           ],
         ),
       ),

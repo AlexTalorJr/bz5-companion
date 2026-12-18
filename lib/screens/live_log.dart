@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
 import 'live_log_results.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.15: Live Log launcher.
 ///
@@ -141,7 +142,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.bluetooth_disabled,
-                  size: 56, color: Colors.grey.shade600),
+                  size: 56, color: context.colors.fg.grey600),
               const SizedBox(height: 16),
               Text(S.of('common.not_connected_title'),
                   style: const TextStyle(fontSize: 16)),
@@ -149,7 +150,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
               Text(
                 S.of('sw.connect_hint'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
               ),
             ],
           ),
@@ -172,10 +173,10 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
       children: [
         if (_justFinishedId != null) ...[
           Card(
-            color: Colors.green.shade900.withValues(alpha: 0.3),
+            color: context.colors.bg.green900.withValues(alpha: 0.3),
             child: ListTile(
               leading:
-                  const Icon(Icons.check_circle, color: Colors.greenAccent),
+                  Icon(Icons.check_circle, color: context.colors.fg.greenAccent),
               title: Text(S.of('ll.complete')),
               subtitle: Text(
                   S.of('ll.session_n').replaceFirst('{n}', '$_justFinishedId')),
@@ -199,7 +200,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
             S.of('ll.cycle_note'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
           ),
         ),
         // v0.1.26: ready-made presets for the recurring R&E scenarios.
@@ -213,12 +214,12 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
             runSpacing: 4,
             children: [
               ActionChip(
-                avatar: const Icon(Icons.bolt, size: 16, color: Colors.amberAccent),
+                avatar: Icon(Icons.bolt, size: 16, color: context.colors.fg.amberAccent),
                 label: const Text('DC Charging Calibration'),
                 onPressed: () => _applyPreset(_LivelogPreset.dcCharging),
               ),
               ActionChip(
-                avatar: const Icon(Icons.power, size: 16, color: Colors.lightGreenAccent),
+                avatar: Icon(Icons.power, size: 16, color: context.colors.fg.lightGreenAccent),
                 label: const Text('Charge-state hunt'),
                 onPressed: () => _applyPreset(_LivelogPreset.chargeStateHunt),
               ),
@@ -319,7 +320,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: ElevatedButton.icon(
-            icon: const Icon(Icons.fiber_manual_record, color: Colors.red),
+            icon: Icon(Icons.fiber_manual_record, color: context.colors.fg.red),
             label: Text(S.of('ll.start')),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
@@ -359,7 +360,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               S.of('ll.busy_note').replaceFirst('{r}', busyReason!),
-              style: const TextStyle(fontSize: 11, color: Colors.orangeAccent),
+              style: TextStyle(fontSize: 11, color: context.colors.fg.orangeAccent),
             ),
           )
         else if (!_entries.every((e) => e.isValid))
@@ -368,7 +369,7 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
             child: Text(
               S.of('ll.fill_all'),
               style:
-                  const TextStyle(fontSize: 11, color: Colors.orangeAccent),
+                  TextStyle(fontSize: 11, color: context.colors.fg.orangeAccent),
             ),
           ),
       ],
@@ -385,8 +386,8 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.fiber_manual_record,
-                  color: Colors.red, size: 16),
+              Icon(Icons.fiber_manual_record,
+                  color: context.colors.fg.red, size: 16),
               const SizedBox(width: 8),
               Text(
                 S
@@ -401,8 +402,8 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
           ),
           const SizedBox(height: 16),
           Text(S.of('ll.latest'),
-              style: const TextStyle(
-                  fontSize: 11, letterSpacing: 1.5, color: Colors.grey)),
+              style: TextStyle(
+                  fontSize: 11, letterSpacing: 1.5, color: context.colors.fg.grey)),
           const SizedBox(height: 8),
           Expanded(
             child: ListView(
@@ -416,8 +417,8 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
                       width: 8, height: 8,
                       decoration: BoxDecoration(
                           color: value != null && value.startsWith('62')
-                              ? Colors.greenAccent
-                              : Colors.grey,
+                              ? context.colors.bg.greenAccent
+                              : context.colors.bg.grey,
                           shape: BoxShape.circle),
                     ),
                     title: Text('${e.txEcu} → ${e.rxEcu}  ·  0x${e.did}',
@@ -425,10 +426,10 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
                             fontFeatures: [FontFeature.tabularFigures()])),
                     subtitle: Text(
                       value ?? S.of('ll.no_data_yet'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
-                          color: Colors.grey),
+                          color: context.colors.fg.grey),
                     ),
                   ),
                 );
@@ -440,8 +441,8 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
             icon: const Icon(Icons.stop),
             label: const Text('Stop'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+              backgroundColor: context.colors.bg.redAccent,
+              foregroundColor: context.colors.fg.white,
               minimumSize: const Size.fromHeight(56),
             ),
             onPressed: () => svc.cancelLiveLog(),
@@ -474,10 +475,10 @@ class _LiveLogScreenState extends State<LiveLogScreen> {
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text(title,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1.5,
-                color: Colors.grey,
+                color: context.colors.fg.grey,
                 fontWeight: FontWeight.w500)),
       );
 }
@@ -590,8 +591,8 @@ class _DidEntryRowState extends State<_DidEntryRow> {
             ),
             if (widget.onRemove != null)
               IconButton(
-                icon: const Icon(Icons.remove_circle_outline,
-                    color: Colors.redAccent),
+                icon: Icon(Icons.remove_circle_outline,
+                    color: context.colors.fg.redAccent),
                 onPressed: widget.onRemove,
               ),
           ],

@@ -27,6 +27,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import '../services/native_car_channel.dart';
 import '../widgets/responsive.dart';
+import '../theme/app_colors.dart';
 
 class StatusScreen extends StatefulWidget {
   const StatusScreen({super.key});
@@ -183,20 +184,20 @@ class _HealthCard extends StatelessWidget {
     final String sub;
 
     if (unknown) {
-      bg = Colors.grey.withValues(alpha: 0.15);
-      fg = Colors.grey;
+      bg = context.colors.bg.grey.withValues(alpha: 0.15);
+      fg = context.colors.fg.grey;
       icon = Icons.help_outline;
       title = S.of('status.health.unknown');
       sub = S.of('status.health.unknown_sub');
     } else if (healthy) {
-      bg = Colors.green.withValues(alpha: 0.15);
-      fg = Colors.green;
+      bg = context.colors.bg.green.withValues(alpha: 0.15);
+      fg = context.colors.fg.green;
       icon = Icons.check_circle;
       title = S.of('status.health.ok');
       sub = S.of('status.health.ok_sub');
     } else {
-      bg = Colors.red.withValues(alpha: 0.15);
-      fg = Colors.redAccent;
+      bg = context.colors.bg.red.withValues(alpha: 0.15);
+      fg = context.colors.fg.redAccent;
       icon = Icons.error;
       title = S.of('status.health.fault');
       sub = S
@@ -454,7 +455,7 @@ class _FluidsCard extends StatelessWidget {
             children: [
               Icon(ok ? Icons.check : Icons.warning_amber,
                   size: 16,
-                  color: ok ? Colors.green : Colors.orangeAccent),
+                  color: ok ? context.colors.fg.green : context.colors.fg.orangeAccent),
               const SizedBox(width: 5),
               Text(
                   ok
@@ -463,7 +464,7 @@ class _FluidsCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: ok ? Colors.green : Colors.orangeAccent)),
+                      color: ok ? context.colors.fg.green : context.colors.fg.orangeAccent)),
             ],
           ),
         ],

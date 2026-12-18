@@ -15,7 +15,7 @@ import '../data/database.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import '../widgets/atlas_grid.dart'
     show atlasSessionsWord, atlasSnapsWord;
 
@@ -53,7 +53,7 @@ class _AtlasCellDetailScreenState extends State<AtlasCellDetailScreen> {
                 : '${atlasWindowLabel(c.window!)}°');
 
     return Scaffold(
-      backgroundColor: AtlasTokens.bg,
+      backgroundColor: context.colors.atlas.bg,
       appBar: AppBar(title: Text(title)),
       body: FutureBuilder<List<AtlasSnapshotRow>>(
         future: _future,
@@ -63,7 +63,7 @@ class _AtlasCellDetailScreenState extends State<AtlasCellDetailScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text('${S.of('atlas.load_failed')} ${snap.error}',
-                    style: const TextStyle(color: AtlasTokens.t60)),
+                    style: TextStyle(color: context.colors.atlas.t60)),
               ),
             );
           }
@@ -105,7 +105,7 @@ class _SummaryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -118,34 +118,34 @@ class _SummaryCard extends StatelessWidget {
             children: [
               if (c.hasFork)
                 Text(c.lo.toStringAsFixed(1),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 20,
-                        color: AtlasTokens.t45,
+                        color: context.colors.atlas.t45,
                         fontFeatures: [FontFeature.tabularFigures()])),
               if (c.hasFork) const SizedBox(width: 10),
               Text(c.mean.toStringAsFixed(1),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 44,
                       fontWeight: FontWeight.w700,
-                      color: AtlasTokens.t100,
+                      color: context.colors.atlas.t100,
                       fontFeatures: [FontFeature.tabularFigures()])),
               if (c.hasFork) const SizedBox(width: 10),
               if (c.hasFork)
                 Text(c.hi.toStringAsFixed(1),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 20,
-                        color: AtlasTokens.t45,
+                        color: context.colors.atlas.t45,
                         fontFeatures: [FontFeature.tabularFigures()])),
               const Spacer(),
               Icon(Icons.star,
-                  size: 22, color: AtlasTokens.markColor(c.sessions)),
+                  size: 22, color: context.colors.atlas.markColor(c.sessions)),
               const SizedBox(width: 6),
               Text(
                 S
                     .of('atlas.cell_sessions')
                     .replaceFirst('{n}', '${c.sessions}')
                     .replaceFirst('{sessions}', atlasSessionsWord(c.sessions)),
-                style: const TextStyle(fontSize: 12, color: AtlasTokens.t60),
+                style: TextStyle(fontSize: 12, color: context.colors.atlas.t60),
               ),
             ],
           ),
@@ -154,7 +154,7 @@ class _SummaryCard extends StatelessWidget {
             c.hasFork
                 ? S.of('atlas.cell_sub')
                 : S.of('atlas.cell_sub_single'),
-            style: const TextStyle(fontSize: 11, color: AtlasTokens.t45),
+            style: TextStyle(fontSize: 11, color: context.colors.atlas.t45),
           ),
           const SizedBox(height: 12),
           // Range track + mean marker.
@@ -167,7 +167,7 @@ class _SummaryCard extends StatelessWidget {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0x591DE9B6),
+                        color: context.colors.atlas.detailFill,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
@@ -175,7 +175,7 @@ class _SummaryCard extends StatelessWidget {
                       left: (w - 3) * pos.clamp(0.0, 1.0),
                       top: 0,
                       bottom: 0,
-                      child: Container(width: 3, color: AtlasTokens.progress),
+                      child: Container(width: 3, color: context.colors.atlas.progress),
                     ),
                   ],
                 ),
@@ -189,13 +189,13 @@ class _SummaryCard extends StatelessWidget {
                 Icon(rare ? Icons.ac_unit : Icons.wb_sunny,
                     size: 14,
                     color:
-                        rare ? AtlasTokens.rareWindow : AtlasTokens.hotWindow),
+                        rare ? context.colors.atlas.rareWindow : context.colors.atlas.hotWindow),
                 const SizedBox(width: 6),
                 Text(
                   S
                       .of(rare ? 'atlas.window_rare' : 'atlas.window_hot')
                       .replaceFirst('{w}', atlasWindowLabel(c.window!)),
-                  style: const TextStyle(fontSize: 12, color: AtlasTokens.t60),
+                  style: TextStyle(fontSize: 12, color: context.colors.atlas.t60),
                 ),
               ],
             ),
@@ -207,7 +207,7 @@ class _SummaryCard extends StatelessWidget {
                 .replaceFirst('{s}', '${c.steadySeconds.round()}')
                 .replaceFirst('{n}', '${c.snapshots}')
                 .replaceFirst('{snaps}', atlasSnapsWord(c.snapshots)),
-            style: const TextStyle(fontSize: 11, color: AtlasTokens.t45),
+            style: TextStyle(fontSize: 11, color: context.colors.atlas.t45),
           ),
         ],
       ),
@@ -244,7 +244,7 @@ class _DistributionCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -252,9 +252,9 @@ class _DistributionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(S.of('atlas.cell_dist'),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11,
-                  color: AtlasTokens.t50,
+                  color: context.colors.atlas.t50,
                   letterSpacing: 0.5)),
           const SizedBox(height: 12),
           SizedBox(
@@ -271,8 +271,8 @@ class _DistributionCard extends StatelessWidget {
                           : (4 + 52 * counts[i] / maxCount),
                       decoration: BoxDecoration(
                         color: counts[i] == maxCount && counts[i] > 0
-                            ? AtlasTokens.progress
-                            : const Color(0x33FFFFFF),
+                            ? context.colors.atlas.progress
+                            : context.colors.atlas.histBar,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -296,7 +296,7 @@ class _SnapshotList extends StatelessWidget {
     final fmt = DateFormat('dd.MM HH:mm');
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -304,39 +304,39 @@ class _SnapshotList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(S.of('atlas.cell_snapshots'),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11,
-                  color: AtlasTokens.t50,
+                  color: context.colors.atlas.t50,
                   letterSpacing: 0.5)),
           for (final r in rows) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Divider(height: 1, color: Color(0x0DFFFFFF)),
+              child: Divider(height: 1, color: context.colors.atlas.rowDivider),
             ),
             Row(
               children: [
                 SizedBox(
                   width: 92,
                   child: Text(fmt.format(r.frozenAt),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
-                          color: AtlasTokens.t60,
+                          color: context.colors.atlas.t60,
                           fontFeatures: [FontFeature.tabularFigures()])),
                 ),
                 Expanded(
                   child: Text(r.kwh100.toStringAsFixed(1),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: AtlasTokens.t100,
+                          color: context.colors.atlas.t100,
                           fontFeatures: [FontFeature.tabularFigures()])),
                 ),
                 SizedBox(
                   width: 62,
                   child: Text('${r.steadySeconds.round()} ${S.of('measure.s')}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
-                          color: AtlasTokens.t60,
+                          color: context.colors.atlas.t60,
                           fontFeatures: [FontFeature.tabularFigures()])),
                 ),
                 SizedBox(
@@ -346,9 +346,9 @@ class _SnapshotList extends StatelessWidget {
                           ? '—'
                           : '${r.packTempAvgC!.round()}°',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
-                          color: AtlasTokens.t60,
+                          color: context.colors.atlas.t60,
                           fontFeatures: [FontFeature.tabularFigures()])),
                 ),
               ],

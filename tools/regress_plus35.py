@@ -36,6 +36,16 @@ agg_src = (root / 'lib/services/trend_aggregator.dart').read_text()
 # the era-gates below compare against, so match any x.y.z and keep +N.
 _pv_m = re.search(r"version:\s*(\d+\.\d+\.\d+\+(\d+))", (root / 'pubspec.yaml').read_text())
 full_ver, pv = _pv_m.group(1), _pv_m.group(2)
+
+
+# v0.2.48+247: цвета экранов — токены темы (lib/theme/app_colors.dart).
+# Гейты, которые искали цвет текстом, с +247 ищут ссылку на токен.
+# _atl(имя) — ссылка на токен атласа, _tok(группа, имя) — на токен
+# AppColors в виджете (через context), _lit(имя) — как цвет стоял до +247.
+def _atl(name):
+    return f'colors.atlas.{name}' if int(pv) >= 247 else f'AtlasTokens.{name}'
+def _tok(group, name, lit):
+    return f'context.colors.{group}.{name}' if int(pv) >= 247 else lit
 diag = re.search(r"_kDiagVersion = 'v\d+\.\d+\.\d+\+(\d+)'", (root / 'lib/screens/dashboard.dart').read_text())
 cloud = re.search(r"_readAppVersion\(\) async => '\d+\.\d+\.\d+\+(\d+)'", (root / 'lib/services/cloud_sync_service.dart').read_text())
 if pv == diag.group(1) and pv == cloud.group(1) and int(pv) >= 35:
@@ -1096,7 +1106,8 @@ if int(pv) >= 44:
     #     for historical clarity is fine), the new name must be present,
     #     and the new one must accept an optional `bottom` argument.
     if "_leftOnlyTitles(" not in trends and \
-       "FlTitlesData _chartTitles({SideTitles? bottom})" in trends:
+       ("FlTitlesData _chartTitles({SideTitles? bottom})" if int(pv) < 247 else
+        "FlTitlesData _chartTitles(AppColors colors, {SideTitles? bottom})") in trends:
         ok("K1 _chartTitles helper replaces _leftOnlyTitles (bottom-aware)")
     else:
         fail("K1 _chartTitles helper missing or _leftOnlyTitles still called")
@@ -1148,7 +1159,8 @@ if int(pv) >= 44:
 
     # K5. _BarCard wires _monthBarSideTitles(bars)
     bar_card = trends[trends.find("class _BarCard"):trends.find("// ── shared chart helpers ──")]
-    _k5_call = ("_periodBarSideTitles(bars, bucket)" if int(pv) >= 130
+    _k5_call = ("_periodBarSideTitles(colors, bars, bucket)" if int(pv) >= 247
+                else "_periodBarSideTitles(bars, bucket)" if int(pv) >= 130
                 else "_monthBarSideTitles(bars)")
     if _k5_call in bar_card:
         ok(f"K5 _BarCard wires period bottom axis via {_k5_call}")
@@ -1274,7 +1286,8 @@ if int(pv) >= 45:
 
     # L4. Bar card has a text fallback for <3 months (one bar is not a
     #     chart). Match the method name AND the boundary.
-    if "_textFallback()" in trends and "bars.length < 3" in trends:
+    if ("_textFallback()" if int(pv) < 247 else "_textFallback(colors)") in trends \
+            and "bars.length < 3" in trends:
         ok("L4 bar card text fallback engages at <3 months")
     else:
         fail("L4 bar card missing text fallback for <3 months")
@@ -4138,10 +4151,12 @@ if int(pv) >= 142:
     # AO1: insulation row in BOTH show points, gated on value+useHal, red
     # threshold ONLY (no green/amber scale — Q1), l10n pair EN/RU.
     _ins_gate = 'hal.useHalForInsulation ? hal.halInsulationMOhm : null'
-    _ins_red = 'insulationMOhm < 1.0 ? Colors.red : null'
+    _ins_red = 'insulationMOhm < 1.0 ? ' + \
+        _tok('fg', 'red', 'Colors.red') + ' : null'
+    # +247: шкала могла бы протечь и токеном (fg.orange / fg.green).
     _ins_scale_leak = any(
         'insulation' in ln.lower() and
-        ('Colors.orange' in ln or 'Colors.green' in ln)
+        re.search(r'(Colors|colors\.\w+)\.(orange|green)', ln)
         for src in (_cells4, _dw4) for ln in src.splitlines())
     if _ins_gate in _cells4 and _ins_gate in _dw4 and \
        _ins_red in _cells4 and _ins_red in _dw4 and \
@@ -5376,8 +5391,8 @@ if int(pv) >= 151:
                 if 'class AtlasSummaryPlate' in banner and \
                    'if (!isParked || unrevealed <= 0)' in banner and \
                    'height: 56,' in banner and \
-                   'AtlasTokens.revealBg' in banner and \
-                   'AtlasTokens.revealBorder' in banner and \
+                   _atl('revealBg') in banner and \
+                   _atl('revealBorder') in banner and \
                    _plate_order and \
                    home2.count('showAtlasPlate:') == 2 and \
                    rail2.count('showAtlasPlate:') == 1 and \
@@ -5641,9 +5656,11 @@ if int(pv) >= 151:
                     if 'class _StatusChip' in spscr2 and \
                        "S.of('measure.chip_rec')" in spscr2 and \
                        "S.of('measure.chip_parked')" in spscr2 and \
-                       'AtlasTokens.rec' in spscr2 and \
-                       'AtlasTokens.gearP' in spscr2 and \
-                       'static const Color rec = Color(0xFFFF5252);' in toks:
+                       _atl('rec') in spscr2 and \
+                       _atl('gearP') in spscr2 and \
+                       ('static const Color rec = Color(0xFFFF5252);'
+                        if int(pv) < 247 else
+                        '    rec: Color(0xFFFF5252),') in toks:
                         ok('BB5 status chip: rec/parked slots + rec token')
                     else:
                         fail('BB5 status chip wiring incomplete')
@@ -5932,9 +5949,9 @@ if int(pv) >= 164:
 
     # BC6: three bar states, declared as tokens, highlight under > 0.5.
     if 'chartBarIdle' in bc_tok and 'chartBarEarned' in bc_tok and \
-       'AtlasTokens.chartBarIdle' in bc_spu and \
-       'AtlasTokens.chartBarEarned' in bc_spu and \
-       'AtlasTokens.progress' in bc_spu and \
+       _atl('chartBarIdle') in bc_spu and \
+       _atl('chartBarEarned') in bc_spu and \
+       _atl('progress') in bc_spu and \
        'if (v > 0.5 && v < best)' in bc_spu and \
        'Color(0x1AFFFFFF)' not in bc_spu:
         ok('BC6 three bar colours as tokens; highlight guarded at > 0.5')
@@ -10283,8 +10300,10 @@ if int(pv) >= 196:
     # АНГЛИЙСКОЙ подписи ЗРЕЮЩЕЙ полосы, а самая длинная — русская
     # подпись дозревшей.
     _ca5 = ('SizedBox(width: 200' not in _ca_band and
-            'Expanded(flex: 3, child: _leftBlock())' in _ca_band and
-            'Expanded(flex: 2, child: _crossFade())' in _ca_band)
+            ('Expanded(flex: 3, child: _leftBlock())' if int(pv) < 247 else
+             'Expanded(flex: 3, child: _leftBlock(context.colors))') in _ca_band and
+            ('Expanded(flex: 2, child: _crossFade())' if int(pv) < 247 else
+             'Expanded(flex: 2, child: _crossFade(context.colors))') in _ca_band)
     if _ca5:
         ok('CA5 the band card takes the width it is given instead of a '
            'guessed 200 dp slot')
@@ -12191,7 +12210,7 @@ if int(pv) >= 213:
     _cp4_bits = [
         'overflow: TextOverflow.ellipsis' in _cp_view,
         'reservedSize: 54' in _cp_view,
-        'fontSize: 13, color: Colors.grey)' in _cp_view,
+        'fontSize: 13, color: ' + _tok('fg', 'grey', 'Colors.grey') + ')' in _cp_view,
         "'chg.collecting_sub'" in _cp_view,
         _cp_l10n.count("'chg.collecting_sub':") == 2,
         "'chg.since_app_launch'" in _cp_view,
@@ -12396,7 +12415,7 @@ if int(pv) >= 216:
         _cs2_color is not None
         and 'greenAccent' not in _cs2_color.group(1)
         and 'orangeAccent' not in _cs2_color.group(1)
-        and 'ChargingPhase.almostDone => Colors.lightBlueAccent' in _cs2_color.group(1),
+        and 'ChargingPhase.almostDone => ' + _tok('fg', 'lightBlueAccent', 'Colors.lightBlueAccent') in _cs2_color.group(1),
     ]
     if all(_cs2_bits):
         ok('CS2 phase labels speak driver language and carry no evaluative color')
@@ -13310,7 +13329,7 @@ if int(pv) >= 223:
         'final current = resolvePackCurrent(hal, svc);' in _cy_dp,
         # +229: один знак после запятой (pack_current шаг 0.1 А).
         ("if (current != null)\nText(' · ${current.amps.round()} A'," if int(pv) < 229 else "if (current != null)\nText(' · ${current.amps.toStringAsFixed(1)} A',") in _cy_dp,
-        'color: current.held\n? Colors.grey\n: current.amps < -3\n? Colors.greenAccent' in _cy_dp,
+        ('color: current.held\n? ' + _tok('fg', 'grey', 'Colors.grey') + '\n: current.amps < -3\n? ' + _tok('fg', 'greenAccent', 'Colors.greenAccent')) in _cy_dp,
     ]
     if all(_cy2): ok('CY2 the speed strip shows signed pack current next to the voltage, regen green, held grey')
     else: fail(f'CY2 speed strip current drifted: {_cy2}')
@@ -13390,7 +13409,8 @@ if int(pv) >= 225:
         '_LiveEnergySplitRow(tripId: tripDbId, compact: compact),' in _cz_dp,
         "final tripDbId = useHalTrip ? hal.halTripDbId : svc.currentTripId;" in _cz_dp,
         "S.of('drv.split_calculating')" in _cz2_row and _cz_l10n.count("'drv.split_calculating':") == 2,
-        'static const Color motionColor' in _cz_bar,
+        ('static const Color motionColor' if int(pv) < 247 else
+         'context.colors.chart.splitMotion') in _cz_bar,
     ]
     if all(_cz2): ok('CZ2 live split: computed once a minute by the service with the same function over the open trip hal_samples, shares from one helper shared with the history card; the driving row only shows it and checks the trip id')
     else: fail(f'CZ2 live energy split drifted: {_cz2}')
@@ -13939,7 +13959,7 @@ if int(pv) >= 230:
         _de_es.count('computeEnergySplitAuto(') == (3 if int(pv) < 233 else 2) and 'model: r.model,\n);' in _de_es,
         "static const String versionV2 = 'v2';" in _de_es,
         ("final v2 = trip.energySplitModel == EnergySplitModel.versionV2;" if int(pv) < 233 else "final v2 = EnergySplitModel.twoParts(trip.energySplitModel);" if int(pv) < 237 else "final model = trip.energySplitModel;") in _de_td and ('if (!v2)\n(S.of(\'trip.split_other\')' if int(pv) < 237 else 'if (EnergySplitModel.showsOther(model, sh.other))\n(') in _de_td,
-        ('if (v.model != EnergySplitModel.versionV2)\n(sh.other, EnergySplitBar.otherColor),' if int(pv) < 233 else 'if (!EnergySplitModel.twoParts(v.model))\n(sh.other, EnergySplitBar.otherColor),' if int(pv) < 237 else 'if (EnergySplitModel.showsOther(v.model, sh.other))\n(sh.other, EnergySplitBar.otherColor),') in _de_dp,
+        ('if (v.model != EnergySplitModel.versionV2)\n(sh.other, EnergySplitBar.otherColor),' if int(pv) < 233 else 'if (!EnergySplitModel.twoParts(v.model))\n(sh.other, EnergySplitBar.otherColor),' if int(pv) < 237 else 'if (EnergySplitModel.showsOther(v.model, sh.other))\n(sh.other, EnergySplitBar.otherColor),' if int(pv) < 247 else 'if (EnergySplitModel.showsOther(v.model, sh.other))\n(sh.other, context.colors.chart.splitOther),') in _de_dp,
         all(_de_l10n.count(f"'{k}':") == 2 for k in ('trip.split_climate_board', 'drv.parked_climate', 'drv.parked_climate_mean', 'settings.adapter_12v', 'cloud.headunit_yes', 'cloud.headunit_no')),
     ]
     if all(_de3): ok('DE3 model v2: battery and inverter energies integrated separately and subtracted at the end, clamps keep parts summing to the pack, one model choice for close and live, the model is stored, v2 shows two parts')
@@ -15502,7 +15522,9 @@ if int(pv) >= 246:
     # стояли в MaterialApp; main.dart зовёт её и своей ThemeData не держит;
     # golden-стенд строит виджеты на ней же.
     _dt5 = [
-        'ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\n);' in _dt_th,
+        # +247: тема несёт расширение AppColors (гейт DU), остальное прежнее.
+        ('ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\n);' if int(pv) < 247 else
+         'ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\nextensions: const <ThemeExtension<dynamic>>[AppColors.dark],\n);') in _dt_th,
         'theme: buildDarkTheme(),' in _dt_main and 'ThemeData(' not in _dt_main and 'ColorScheme' not in _dt_main,
         'theme: buildDarkTheme(),' in _dt_raw('test/golden/support/golden_harness.dart'),
     ]
@@ -15519,16 +15541,249 @@ if int(pv) >= 246:
     _dt6_gy = _dt_raw('.github/workflows/golden.yml')
     _dt6 = [
         'tags:\n  golden:' in _dt_raw('dart_test.yaml') and 'flutter test --exclude-tags golden' in _dt_raw('.github/workflows/test.yml'),
-        'flutter test --tags golden --update-goldens' in _dt6_gy and 'path: test/golden/goldens/' in _dt6_gy and 'uses: actions/upload-artifact@v4' in _dt6_gy and '\ntest/golden/goldens/\n' in _dt_raw('.gitignore'),
-        len(_dt6_files) == 3 and all(p.read_text().startswith('//') and "@Tags(['golden'])\nlibrary;" in p.read_text() for p in _dt6_files),
+        'flutter test --tags golden --update-goldens' in _dt6_gy and ('path: test/golden/goldens/' if int(pv) < 247 else 'path: golden-out/') in _dt6_gy and 'uses: actions/upload-artifact@v4' in _dt6_gy and '\ntest/golden/goldens/\n' in _dt_raw('.gitignore'),
+        # +247: четвёртый файл — экраны целиком (screens_test.dart).
+        len(_dt6_files) == (3 if int(pv) < 247 else 4) and all(p.read_text().startswith('//') and "@Tags(['golden'])\nlibrary;" in p.read_text() for p in _dt6_files),
         "const kPhone = GoldenDevice('phone', Size(411, 891), 1.0);" in _dt6_h and "const kBz5 = GoldenDevice('bz5', Size(1280, 656), 1.5);" in _dt6_h and "const kBz3 = GoldenDevice('bz3', Size(720, 1106), 1.0);" in _dt6_h and 'tester.view.physicalSize = device.dp * device.dpr;' in _dt6_h and 'addTearDown(tester.view.reset);' in _dt6_h,
-        all(("matchesGoldenFile(goldenPath('" + t + "', d))") in _dt6_all for t in ('energy_split_bar', 'band_card', 'atlas_grid', 'trip_cell', 'trip_metrics_panel', 'charging_banner', 'settings_screen')) and _dt6_all.count('for (final d in kDevices)') == 3,
+        all(("matchesGoldenFile(goldenPath('" + t + "', d))") in _dt6_all for t in ('energy_split_bar', 'band_card', 'atlas_grid', 'trip_cell', 'trip_metrics_panel', 'charging_banner', 'settings_screen')) and _dt6_all.count('for (final d in kDevices)') == (3 if int(pv) < 247 else 4),
+        # +247: экраны целиком — водитель (BZ3, голова), ячейки ×3, поездка.
+        int(pv) < 247 or (
+            "final target = regen ? 'driver_regen' : 'driver_drive';" in _dt6_all and
+            'for (final d in [kBz3, kBz5])' in _dt6_all and
+            "final target = thermal ? 'cells_thermal' : 'cells_obd';" in _dt6_all and
+            _dt6_all.count('matchesGoldenFile(goldenPath(target, d))') == 2 and
+            "matchesGoldenFile(goldenPath('cells_hal', d))" in _dt6_all and
+            "matchesGoldenFile(goldenPath('trip_cards', d))" in _dt6_all and
+            'hist.dispose();' in _dt6_all),
         'create:' not in _dt6_all and 'HalTelemetryService()' in _dt6_all,
     ]
-    if all(_dt6): ok('DT6 golden: tag golden excluded from Tests, the Golden workflow snapshots and uploads PNGs, PNGs never committed, three devices with the measured head-unit geometry, seven targets on every device, services passed by value')
+    if all(_dt6): ok('DT6 golden: tag golden excluded from Tests, the Golden workflow snapshots and uploads PNGs, PNGs never committed, three devices with the measured head-unit geometry, seven component targets on every device (from +247 also whole screens: driver, cells, trip cards), services passed by value')
     else: fail(f'DT6 golden setup drifted: {_dt6}')
 else:
     ok(f"Part DT skipped (build +{pv}, theme probe, app theme function and golden snapshots land in +246)")
+
+# ═══════ Part DU — 0.2.48+247: цвета экранов — токены темы AppColors ═══════
+if int(pv) >= 247:
+    import importlib.util as _du_ilu
+    _du_spec = _du_ilu.spec_from_file_location(
+        'argb_diff_check', root / 'tools/argb_diff_check.py')
+    _du_ac = _du_ilu.module_from_spec(_du_spec)
+    _du_spec.loader.exec_module(_du_ac)
+    _du_raw = lambda pth: (root / pth).read_text()
+    _du_lib = {str(p.relative_to(root)): p.read_text()
+               for p in (root / 'lib').rglob('*.dart')}
+    _du_screens = {k: v for k, v in _du_lib.items()
+                   if not k.startswith('lib/theme/')}
+    _du_colors = _du_raw('lib/theme/app_colors.dart')
+    _du_atlas = _du_raw('lib/theme/atlas_tokens.dart')
+    _du_theme = _du_raw('lib/theme/app_theme.dart')
+
+    # DU1: ВНЕ lib/theme/ ЛИТЕРАЛОВ ЦВЕТА НЕТ. Colors.<имя>, Color(0x…),
+    # Color.fromARGB/fromRGBO и статические AtlasTokens запрещены; можно
+    # Colors.transparent. Код без комментариев и строк (маска сверки ARGB).
+    _du1_rx = re.compile(r'(?<![\w.])(Colors\.(?!transparent\b)[a-zA-Z]|'
+                         r'Color\(0x|Color\.from(ARGB|RGBO)\(|AtlasTokens\.)')
+    _du1_hits = [f'{k}:{_du_ac.mask(v).count(chr(10), 0, m.start()) + 1}'
+                 for k, v in sorted(_du_screens.items())
+                 for m in _du1_rx.finditer(_du_ac.mask(v))]
+    if not _du1_hits:
+        ok('DU1 no colour literal outside lib/theme/: screens take colours from the theme (Colors.transparent only)')
+    else:
+        fail(f'DU1 colour literals outside lib/theme/: {_du1_hits[:8]}')
+
+    # DU2: ТОКЕНЫ ЦЕЛЫ. Каждая группа: поля = значения dark = строки lerp;
+    # каждая ссылка экранов есть в тёмной теме; AppColors в теме; сверка
+    # ARGB ловит подмену оттенка, альфы, цепочки и пропуск (self_test).
+    _du2_bits = []
+    for _cls in ('FgColors', 'BgColors', 'LineColors', 'ChartColors', 'AtlasColors'):
+        _src = _du_atlas if _cls == 'AtlasColors' else _du_colors
+        _i = _src.find(f'class {_cls} {{')
+        _body = _src[_i:_src.find('\n}\n', _i)] if _i > -1 else ''
+        _fields = re.findall(r'^  final Color (\w+);', _body, re.M)
+        _dk = _body[_body.find('static const dark'):_body.find(');', _body.find('static const dark'))]
+        _dark = re.findall(r'^    (\w+): Color\(0x[0-9A-F]{8}\),', _dk, re.M)
+        _lerp = re.findall(r'^        (\w+): Color\.lerp\(a\.(\w+), b\.(\w+), t\)!,', _body, re.M)
+        _du2_bits.append(bool(_fields) and _fields == _dark and
+                         [x[0] for x in _lerp] == _fields and
+                         all(a == b == c for a, b, c in _lerp))
+    _du2_tables = _du_ac.theme_tables(_du_lib)
+    _du2_unknown = [f'{k}: {g}.{n}' for k, v in _du_screens.items()
+                    for g, n in re.findall(r'\bcolors\.(fg|bg|line|chart|atlas)\.(\w+)', _du_ac.mask(v))
+                    if n not in _du2_tables[g] and not (g == 'atlas' and n == 'markColor')]
+    _du2_st = _du_ac.self_test()
+    _du2_bits += [
+        not _du2_unknown,
+        'extensions: const <ThemeExtension<dynamic>>[AppColors.dark],' in _du_theme,
+        'Theme.of(context).extension<AppColors>() ?? dark;' in _du_colors and
+        'AppColors get colors => AppColors.of(this);' in _du_colors,
+        len(_du2_st) == 7 and all(exp == got for _, exp, got in _du2_st),
+        'class AtlasTokens' not in _du_atlas and 'static const Color' not in _du_atlas,
+    ]
+    if all(_du2_bits):
+        ok('DU2 every token group lists the same names as field, dark value and lerp line; every screen reference exists in the dark theme; AppColors is registered in buildDarkTheme(); the ARGB diff check catches shade, alpha, chain and missing-colour swaps')
+    else:
+        fail(f'DU2 token tables drifted: {_du2_bits} unknown={_du2_unknown[:5]} self_test={_du2_st}')
+
+    # DU3: ВИДЖЕТ ЧИТАЕТ ТОКЕН, А НЕ РЕЖИМ. Проверки яркости темы вне
+    # lib/theme/ — только по списку (в +247 список пуст).
+    _du3_allowed = set()
+    _du3_rx = re.compile(r'\.brightness\b|Brightness\.(dark|light)|platformBrightness|\bisDark\w*')
+    _du3_hits = sorted({k for k, v in _du_screens.items()
+                        if _du3_rx.search(_du_ac.mask(v))} - _du3_allowed)
+    if not _du3_hits:
+        ok('DU3 no theme-brightness checks in widgets: they read tokens, not the mode')
+    else:
+        fail(f'DU3 theme-brightness checks outside lib/theme/: {_du3_hits}')
+
+    # DU4: РИСОВАЛЬЩИКИ. У paint() нет BuildContext: каждый CustomPainter
+    # получает AppColors полем из build и перерисовывается при смене цветов.
+    _du4_bad = []
+    for k, v in _du_screens.items():
+        m = _du_ac.mask(v)
+        for cm in re.finditer(r'class (\w+) extends CustomPainter \{', m):
+            depth, j = 0, cm.end() - 1
+            while j < len(m):
+                depth += {'{': 1, '}': -1}.get(m[j], 0)
+                if depth == 0:
+                    break
+                j += 1
+            body = m[cm.start():j]
+            rep_ = re.search(r'bool shouldRepaint\([^)]*\)\s*=>([^;]*);', body)
+            if 'final AppColors colors;' not in body or 'required this.colors' not in body or \
+               rep_ is None or not (rep_.group(1).strip() == 'true' or
+                                    '.colors, colors)' in rep_.group(1)):
+                _du4_bad.append(f'{k}:{cm.group(1)}')
+    if not _du4_bad and sum(len(re.findall(r'extends CustomPainter', v)) for v in _du_screens.values()) == 6:
+        ok('DU4 all six painters take AppColors from build and repaint when the colours change')
+    else:
+        fail(f'DU4 painter colours drifted: {_du4_bad}')
+
+    # DU5: СРАВНЕНИЕ С РОДИТЕЛЕМ В CI. Сверка ARGB по коду, затем снимки:
+    # эталоны снимаются на родителе тем же стендом (копия test/golden/),
+    # текущий коммит сравнивает без обновления. Стенд — настоящие шрифты
+    # с явной ошибкой без них и без AppColors (компилируется на родителе).
+    _du5_gy = _du_raw('.github/workflows/golden.yml')
+    _du5_h = _du_raw('test/golden/support/golden_harness.dart')
+    _du5_files = sorted((root / 'test/golden').glob('*_test.dart'))
+    _du5_i_up = _du5_gy.find('--update-goldens')
+    _du5_i_cmp = _du5_gy.find('Current — compare with the parent (no update)')
+    _du5 = [
+        'fetch-depth: 2' in _du5_gy and 'python3 tools/argb_diff_check.py HEAD~1 .' in _du5_gy,
+        'git worktree add "$PARENT_DIR" "$PARENT_SHA"' in _du5_gy and 'PARENT_SHA="$(git rev-parse HEAD~1)"' in _du5_gy and
+        'cp -r test/golden "$PARENT_DIR/test/golden"' in _du5_gy,
+        -1 < _du5_i_up < _du5_i_cmp and
+        'working-directory: ${{ env.PARENT_DIR }}\n        run: >\n          flutter test --tags golden --update-goldens' in _du5_gy and
+        'cp "$PARENT_DIR"/test/golden/goldens/*.png test/golden/goldens/' in _du5_gy and
+        'run: >\n          flutter test --tags golden\n          --reporter expanded --timeout 120s test/golden\n' in _du5_gy[_du5_i_cmp:],
+        "FontLoader('Roboto')" in _du5_h and "FontLoader('MaterialIcons')" in _du5_h and
+        # обе явные ошибки: каталога шрифтов нет; в каталоге нет Roboto.
+        _du5_h.count('throw StateError(') == 2 and
+        "if (robotoCount == 0) {\n    throw StateError(" in _du5_h and
+        'AppColors' not in _du_ac.mask(_du5_h) and
+        all('setUpAll(loadGoldenFonts);' in p.read_text() for p in _du5_files),
+        all('AppColors' not in _du_ac.mask(p.read_text()) and
+            'app_colors.dart' not in p.read_text()
+            for p in list(_du5_files) + [root / 'test/golden/support/fakes.dart']),
+    ]
+    if all(_du5):
+        ok('DU5 CI compares with the parent: ARGB of every reference first, then snapshots taken on the parent with the current harness and compared without update; real Roboto/MaterialIcons with an explicit error when missing; the golden code never touches AppColors so it builds on the parent too')
+    else:
+        fail(f'DU5 parent comparison drifted: {_du5}')
+
+    # DU6: ТЁМНЫЕ ЗНАЧЕНИЯ ЗАМОРОЖЕНЫ. Сверка с родителем идёт в CI; здесь —
+    # без родителя: токен с именем цвета Material (grey600, white70,
+    # greenAccent400…) равен этому цвету по таблице Material, остальные —
+    # значениям, зафиксированным в +247 (до +247 — AtlasTokens и
+    # литералы экранов). Светлая тема (+248) тёмные значения не трогает.
+    _du6_frozen = {
+        'atlas.bg': 0xFF07090D,
+        'atlas.card': 0xFF141A24,
+        'atlas.cardActive': 0xFF18222E,
+        'atlas.cardMuted': 0xFF101520,
+        'atlas.chartBarEarned': 0x591DE9B6,
+        'atlas.chartBarIdle': 0x1AFFFFFF,
+        'atlas.detailFill': 0x591DE9B6,
+        'atlas.expAhead': 0x0AFFFFFF,
+        'atlas.expBest': 0xA81DE9B6,
+        'atlas.expBestBorder': 0xFFE9C46A,
+        'atlas.expHotTint': 0x1FFFB4A9,
+        'atlas.expMulti': 0x751DE9B6,
+        'atlas.expOpen': 0x331DE9B6,
+        'atlas.expRareTint': 0x2481D4FA,
+        'atlas.expSwatchBorder': 0x1FFFFFFF,
+        'atlas.exportPanel': 0xFF0B0E13,
+        'atlas.gearP': 0xFF4FC3F7,
+        'atlas.ghostFrontier': 0x24FFFFFF,
+        'atlas.ghostTrack': 0x1AFFFFFF,
+        'atlas.histBar': 0x33FFFFFF,
+        'atlas.hotTint': 0x0FFFB4A9,
+        'atlas.hotWindow': 0xFFFFB4A9,
+        'atlas.info': 0xFF81D4FA,
+        'atlas.line': 0x14FFFFFF,
+        'atlas.markFifteen': 0xFFE9C46A,
+        'atlas.markFive': 0xFFB9C4CE,
+        'atlas.markOne': 0xFFC0895E,
+        'atlas.newCellOutline': 0x661DE9B6,
+        'atlas.onProgress': 0xFF00251C,
+        'atlas.outline18': 0x2EFFFFFF,
+        'atlas.progress': 0xFF1DE9B6,
+        'atlas.progressGhost': 0x801DE9B6,
+        'atlas.progressTrack': 0x14FFFFFF,
+        'atlas.rareOutline': 0x2E81D4FA,
+        'atlas.rareTint': 0x1281D4FA,
+        'atlas.rareWindow': 0xFF81D4FA,
+        'atlas.rec': 0xFFFF5252,
+        'atlas.revealBg': 0xFF141F1A,
+        'atlas.revealBorder': 0x405CE85C,
+        'atlas.rowDivider': 0x0DFFFFFF,
+        'atlas.success': 0xFF5CE85C,
+        'atlas.t100': 0xFFFFFFFF,
+        'atlas.t22': 0x38FFFFFF,
+        'atlas.t35': 0x59FFFFFF,
+        'atlas.t40': 0x66FFFFFF,
+        'atlas.t45': 0x73FFFFFF,
+        'atlas.t50': 0x80FFFFFF,
+        'atlas.t55': 0x8CFFFFFF,
+        'atlas.t60': 0x99FFFFFF,
+        'atlas.t70': 0xB3FFFFFF,
+        'atlas.t75': 0xBFFFFFFF,
+        'atlas.t80': 0xCCFFFFFF,
+        'atlas.t85': 0xD9FFFFFF,
+        'bg.brakeBar': 0xFFFF3B30,
+        'bg.brakeGlow': 0x80FF3B30,
+        'chart.moduleTempCool': 0xFF7AB9D4,
+        'chart.moduleTempEven': 0xFFA8A496,
+        'chart.moduleTempHot': 0xFFD4944A,
+        'chart.splitClimate': 0xFFFFAB40,
+        'chart.splitMotion': 0xFF40C4FF,
+        'chart.splitOther': 0xFF9E9E9E,
+        'fg.onBrightFill': 0xFF1A0A00,
+    }
+    _du6_bad = []
+    for _g in ('fg', 'bg', 'line', 'chart', 'atlas'):
+        for _n, _v in _du2_tables[_g].items():
+            _k = f'{_g}.{_n}'
+            if _k in _du6_frozen:
+                _want = _du6_frozen[_k]
+            else:
+                _mm = re.fullmatch(r'([a-zA-Z]+?)([0-9]*)', _n)
+                try:
+                    _want = (_du_ac.material(_mm.group(1) + _mm.group(2))
+                             if _mm.group(1) + _mm.group(2) in _du_ac._MAT
+                             else _du_ac.material(_mm.group(1), _mm.group(2) or None))
+                except KeyError:
+                    _want = None
+            if _want != _v:
+                _du6_bad.append(f'{_k}=0x{_v:08X}')
+    _du6_missing = [k for k in _du6_frozen
+                    if k.split('.', 1)[1] not in _du2_tables[k.split('.', 1)[0]]]
+    if not _du6_bad and not _du6_missing and \
+       len(_du2_tables['atlas']) == 53:
+        ok('DU6 dark values frozen: every Material-named token equals the Material colour of its name, the rest equal the values fixed in +247')
+    else:
+        fail(f'DU6 dark values drifted: {_du6_bad[:6]} missing={_du6_missing[:6]}')
+else:
+    ok(f"Part DU skipped (build +{pv}, colour tokens land in +247)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -8,6 +8,7 @@ import '../services/account_auth_service.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/locale_service.dart';
 import '../widgets/vehicle_descriptor_picker.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.29+124 (C2): Account screen — email-OTP sign-in (CLIENT_API §1.1)
 /// and device management (§1.3).
@@ -126,7 +127,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!auth.isInitialized) {
       body = [
         Text(S.of('common.loading'),
-            style: const TextStyle(color: Colors.grey)),
+            style: TextStyle(color: context.colors.fg.grey)),
       ];
     } else if (auth.status == AccountAuthStatus.codeSent) {
       body = _codeStep(auth);
@@ -153,7 +154,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final err = _errorText(auth);
     return [
       Text(S.of('account.intro'),
-          style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          style: TextStyle(color: context.colors.fg.grey, fontSize: 13)),
       const SizedBox(height: 12),
       TextField(
         controller: _emailCtrl,
@@ -177,7 +178,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
       if (err.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Text(err, style: const TextStyle(color: Colors.orangeAccent)),
+        Text(err, style: TextStyle(color: context.colors.fg.orangeAccent)),
       ],
     ];
   }
@@ -194,7 +195,7 @@ class _AccountScreenState extends State<AccountScreen> {
         S
             .of('account.code_sent_neutral')
             .replaceFirst('{email}', auth.email ?? ''),
-        style: const TextStyle(color: Colors.grey, fontSize: 13),
+        style: TextStyle(color: context.colors.fg.grey, fontSize: 13),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -230,7 +231,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
       const SizedBox(height: 4),
       Text(S.of('account.resend_note'),
-          style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          style: TextStyle(color: context.colors.fg.grey, fontSize: 12)),
       TextButton(
         onPressed: auth.busy
             ? null
@@ -238,7 +239,7 @@ class _AccountScreenState extends State<AccountScreen> {
         child: Text(S.of('account.change_email')),
       ),
       if (err.isNotEmpty)
-        Text(err, style: const TextStyle(color: Colors.orangeAccent)),
+        Text(err, style: TextStyle(color: context.colors.fg.orangeAccent)),
     ];
   }
 
@@ -268,8 +269,8 @@ class _AccountScreenState extends State<AccountScreen> {
     return [
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.account_circle_outlined,
-            color: Colors.lightBlueAccent),
+        leading: Icon(Icons.account_circle_outlined,
+            color: context.colors.fg.lightBlueAccent),
         title: Text(auth.email ?? '—'),
         subtitle: Text(S.of('account.signed_in_as')),
         trailing: OutlinedButton(
@@ -280,7 +281,7 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
       ),
       if (err.isNotEmpty)
-        Text(err, style: const TextStyle(color: Colors.orangeAccent)),
+        Text(err, style: TextStyle(color: context.colors.fg.orangeAccent)),
       // v0.1.35+134: user-declared vehicle (sent on pair/start as the
       // self-service provisioning descriptor). Editable here so a wrong
       // pick at pairing time is fixable without re-pairing.
@@ -292,8 +293,8 @@ class _AccountScreenState extends State<AccountScreen> {
             : S.of('vehicle.not_set');
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.directions_car_outlined,
-              color: Colors.lightBlueAccent),
+          leading: Icon(Icons.directions_car_outlined,
+              color: context.colors.fg.lightBlueAccent),
           title: Text(S.of('account.my_vehicle')),
           subtitle: Text(subtitle),
           trailing: const Icon(Icons.edit_outlined, size: 18),
@@ -308,7 +309,7 @@ class _AccountScreenState extends State<AccountScreen> {
           style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 4),
       Text(S.of('account.claim_hint'),
-          style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          style: TextStyle(color: context.colors.fg.grey, fontSize: 12)),
       const SizedBox(height: 8),
       Row(
         children: [
@@ -358,11 +359,11 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
       if (auth.devicesError != null)
         Text('${S.of('account.err_generic')} (${auth.devicesError})',
-            style: const TextStyle(color: Colors.orangeAccent)),
+            style: TextStyle(color: context.colors.fg.orangeAccent)),
       if (!auth.devicesLoading && auth.devices.isEmpty &&
           auth.devicesError == null)
         Text(S.of('account.devices_empty'),
-            style: const TextStyle(color: Colors.grey)),
+            style: TextStyle(color: context.colors.fg.grey)),
       for (final d in auth.devices) _deviceTile(d),
     ];
   }
@@ -375,7 +376,7 @@ class _AccountScreenState extends State<AccountScreen> {
       child: ListTile(
         leading: Icon(
           d.kind == 'headunit' ? Icons.directions_car : Icons.smartphone,
-          color: revoked ? Colors.grey : Colors.lightBlueAccent,
+          color: revoked ? context.colors.fg.grey : context.colors.fg.lightBlueAccent,
         ),
         title: Text(d.displayName ?? d.kind ?? d.id),
         subtitle: Text(
@@ -389,7 +390,7 @@ class _AccountScreenState extends State<AccountScreen> {
             : TextButton(
                 onPressed: () => _confirmRevoke(d),
                 child: Text(S.of('account.revoke'),
-                    style: const TextStyle(color: Colors.redAccent)),
+                    style: TextStyle(color: context.colors.fg.redAccent)),
               ),
       ),
     );

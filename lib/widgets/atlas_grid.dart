@@ -20,7 +20,7 @@ import 'package:flutter/material.dart';
 
 import '../data/atlas_projection.dart';
 import '../l10n/strings.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 
 /// Per-host geometry. Sizes are the contract's (§3, §4, §6.5).
 enum AtlasGridScale { phone, bz5, bz3 }
@@ -153,7 +153,7 @@ class AtlasGrid extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
           S.of('atlas.empty'),
-          style: TextStyle(fontSize: m.bandLabelSize, color: AtlasTokens.t45),
+          style: TextStyle(fontSize: m.bandLabelSize, color: context.colors.atlas.t45),
         ),
       );
     }
@@ -207,8 +207,8 @@ class AtlasGrid extends StatelessWidget {
                             ? FontWeight.w500
                             : FontWeight.w400,
                         color: liveBands.contains(b)
-                            ? AtlasTokens.t55
-                            : AtlasTokens.t22,
+                            ? context.colors.atlas.t55
+                            : context.colors.atlas.t22,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -288,11 +288,11 @@ class _WindowColumn extends StatelessWidget {
       width: m.cellW,
       decoration: BoxDecoration(
         color: rare
-            ? AtlasTokens.rareTint
-            : (hot ? AtlasTokens.hotTint : null),
+            ? context.colors.atlas.rareTint
+            : (hot ? context.colors.atlas.hotTint : null),
         borderRadius: BorderRadius.circular(m.radius),
         border: rare
-            ? Border.all(color: AtlasTokens.rareOutline, width: 1)
+            ? Border.all(color: context.colors.atlas.rareOutline, width: 1)
             : null,
       ),
       child: Column(
@@ -307,13 +307,13 @@ class _WindowColumn extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(right: 2),
                       child: Icon(Icons.ac_unit,
-                          size: 11, color: AtlasTokens.rareWindow),
+                          size: 11, color: context.colors.atlas.rareWindow),
                     ),
                   if (hot)
                     Padding(
                       padding: const EdgeInsets.only(right: 2),
                       child: Icon(Icons.wb_sunny,
-                          size: 11, color: AtlasTokens.hotWindow),
+                          size: 11, color: context.colors.atlas.hotWindow),
                     ),
                   Flexible(
                     child: Text(
@@ -324,7 +324,7 @@ class _WindowColumn extends StatelessWidget {
                       style: TextStyle(
                         fontSize: m.headerSize,
                         fontWeight: live ? FontWeight.w500 : FontWeight.w400,
-                        color: live ? AtlasTokens.t55 : AtlasTokens.t22,
+                        color: live ? context.colors.atlas.t55 : context.colors.atlas.t22,
                       ),
                     ),
                   ),
@@ -396,14 +396,17 @@ class _CellSlot extends StatelessWidget {
           width: m.cellW,
           height: m.cellH,
           child: CustomPaint(
-            painter: _GhostPainter(radius: m.radius, fill: AtlasTokens.cardMuted),
+            painter: _GhostPainter(
+                colors: context.colors,
+                radius: m.radius,
+                fill: context.colors.atlas.cardMuted),
             child: Center(
               child: Text(
                 pend.kwh100.toStringAsFixed(1),
                 style: TextStyle(
                   fontSize: m.meanSize * 0.72,
                   fontWeight: FontWeight.w500,
-                  color: AtlasTokens.t50,
+                  color: context.colors.atlas.t50,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -419,14 +422,15 @@ class _CellSlot extends StatelessWidget {
         height: m.cellH,
         child: CustomPaint(
           painter: _GhostPainter(
+            colors: context.colors,
             radius: m.radius,
-            fill: selectMode ? AtlasTokens.cardMuted : null,
-            stroke: intent ? AtlasTokens.info : null,
+            fill: selectMode ? context.colors.atlas.cardMuted : null,
+            stroke: intent ? context.colors.atlas.info : null,
           ),
           child: intent
               ? Center(
                   child: Icon(Icons.flag,
-                      size: m.starSize, color: AtlasTokens.info))
+                      size: m.starSize, color: context.colors.atlas.info))
               : null,
         ),
       );
@@ -443,10 +447,10 @@ class _CellSlot extends StatelessWidget {
       width: m.cellW,
       height: m.cellH,
       decoration: BoxDecoration(
-        color: isNew ? AtlasTokens.cardActive : AtlasTokens.card,
+        color: isNew ? context.colors.atlas.cardActive : context.colors.atlas.card,
         borderRadius: BorderRadius.circular(m.radius),
         border: isNew
-            ? Border.all(color: AtlasTokens.newCellOutline, width: 1)
+            ? Border.all(color: context.colors.atlas.newCellOutline, width: 1)
             : null,
       ),
       // v0.1.71+170: ЗВЕЗДА ПЕРЕЕХАЛА ВПРАВО ОТ СРЕДНЕГО.
@@ -481,14 +485,14 @@ class _CellSlot extends StatelessWidget {
                   style: TextStyle(
                     fontSize: m.meanSize,
                     fontWeight: FontWeight.w700,
-                    color: AtlasTokens.t100,
+                    color: context.colors.atlas.t100,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 SizedBox(width: m.starSize * 0.2),
                 Icon(Icons.star,
                     size: m.starSize,
-                    color: AtlasTokens.markColor(c.sessions)),
+                    color: context.colors.atlas.markColor(c.sessions)),
               ],
             ),
           ),
@@ -499,7 +503,7 @@ class _CellSlot extends StatelessWidget {
               '${c.lo.toStringAsFixed(1)}–${c.hi.toStringAsFixed(1)}',
               style: TextStyle(
                 fontSize: m.forkSize,
-                color: AtlasTokens.t45,
+                color: context.colors.atlas.t45,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -528,7 +532,7 @@ class AtlasGhostCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: _GhostPainter(radius: radius),
+        painter: _GhostPainter(colors: context.colors, radius: radius),
       );
 }
 
@@ -537,6 +541,9 @@ class AtlasGhostCell extends StatelessWidget {
 /// gap reads as a dotted frontier at 8 dp radius without shimmering on
 /// the head unit's low-DPI panel.
 class _GhostPainter extends CustomPainter {
+  /// Цвета темы (v0.2.48+247): рисовальщик не читает тему сам —
+  /// у paint() нет BuildContext, цвета приходят из build.
+  final AppColors colors;
   final double radius;
 
   /// +162: optional fill — a pending cell is no longer empty, and in
@@ -547,7 +554,8 @@ class _GhostPainter extends CustomPainter {
   /// `info` so the flag is not the only cue.
   final Color? stroke;
 
-  const _GhostPainter({required this.radius, this.fill, this.stroke});
+  const _GhostPainter({required this.colors,
+      required this.radius, this.fill, this.stroke});
 
   static const double _dash = 4;
   static const double _gap = 3;
@@ -563,7 +571,7 @@ class _GhostPainter extends CustomPainter {
       );
     }
     final paint = Paint()
-      ..color = stroke ?? AtlasTokens.ghostFrontier
+      ..color = stroke ?? colors.atlas.ghostFrontier
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final rrect = RRect.fromRectAndRadius(
@@ -585,7 +593,8 @@ class _GhostPainter extends CustomPainter {
   bool shouldRepaint(_GhostPainter oldDelegate) =>
       oldDelegate.radius != radius ||
       oldDelegate.fill != fill ||
-      oldDelegate.stroke != stroke;
+      oldDelegate.stroke != stroke ||
+      !identical(oldDelegate.colors, colors);
 }
 
 /// Twelve FULL month names — for prose («идёт июль», «атлас · июль
@@ -671,7 +680,7 @@ class AtlasMarkLegend extends StatelessWidget {
             Icon(Icons.star, size: iconSize, color: color),
             const SizedBox(width: 4),
             Text(label,
-                style: TextStyle(fontSize: fontSize, color: AtlasTokens.t50)),
+                style: TextStyle(fontSize: fontSize, color: context.colors.atlas.t50)),
           ],
         );
     return Wrap(
@@ -679,11 +688,11 @@ class AtlasMarkLegend extends StatelessWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        item(AtlasTokens.markOne, S.of('atlas.legend_one')),
-        item(AtlasTokens.markFive, S.of('atlas.legend_five')),
-        item(AtlasTokens.markFifteen, S.of('atlas.legend_fifteen')),
+        item(context.colors.atlas.markOne, S.of('atlas.legend_one')),
+        item(context.colors.atlas.markFive, S.of('atlas.legend_five')),
+        item(context.colors.atlas.markFifteen, S.of('atlas.legend_fifteen')),
         Text(S.of('atlas.legend_marks'),
-            style: TextStyle(fontSize: fontSize, color: AtlasTokens.t50)),
+            style: TextStyle(fontSize: fontSize, color: context.colors.atlas.t50)),
       ],
     );
   }
@@ -718,7 +727,7 @@ class AtlasYearRow extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.cardMuted,
+        color: context.colors.atlas.cardMuted,
         borderRadius: BorderRadius.circular(12 * k),
       ),
       padding: EdgeInsets.symmetric(horizontal: 14 * k, vertical: 12 * k),
@@ -728,7 +737,7 @@ class AtlasYearRow extends StatelessWidget {
           Text(S.of('atlas.year_title'),
               style: TextStyle(
                   fontSize: 11 * k,
-                  color: AtlasTokens.t50,
+                  color: context.colors.atlas.t50,
                   letterSpacing: 0.5)),
           SizedBox(height: 7 * k),
           Row(
@@ -740,8 +749,8 @@ class AtlasYearRow extends StatelessWidget {
                     height: 16 * k,
                     decoration: BoxDecoration(
                       color: data.monthsTouched.contains(mo)
-                          ? AtlasTokens.progressGhost
-                          : AtlasTokens.progressTrack,
+                          ? context.colors.atlas.progressGhost
+                          : context.colors.atlas.progressTrack,
                       borderRadius: BorderRadius.circular(3 * k),
                     ),
                   ),
@@ -755,18 +764,18 @@ class AtlasYearRow extends StatelessWidget {
             children: [
               Text(months[0],
                   style:
-                      TextStyle(fontSize: 9 * k, color: AtlasTokens.t35)),
+                      TextStyle(fontSize: 9 * k, color: context.colors.atlas.t35)),
               Text(months[6],
                   style:
-                      TextStyle(fontSize: 9 * k, color: AtlasTokens.t35)),
+                      TextStyle(fontSize: 9 * k, color: context.colors.atlas.t35)),
               Text(months[11],
                   style:
-                      TextStyle(fontSize: 9 * k, color: AtlasTokens.t35)),
+                      TextStyle(fontSize: 9 * k, color: context.colors.atlas.t35)),
             ],
           ),
           SizedBox(height: 7 * k),
           Text(summary,
-              style: TextStyle(fontSize: 11 * k, color: AtlasTokens.t55)),
+              style: TextStyle(fontSize: 11 * k, color: context.colors.atlas.t55)),
         ],
       ),
     );

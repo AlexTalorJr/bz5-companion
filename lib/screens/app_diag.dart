@@ -11,6 +11,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import '../services/theme_probe.dart';
 import '../services/vehicle_catalog_service.dart';
+import '../theme/app_colors.dart';
 import 'dashboard.dart' show kAppVersion;
 
 /// v0.1.29+122: App Diagnostics — the on-device answer to "no ADB".
@@ -407,8 +408,8 @@ class _AppDiagScreenState extends State<AppDiagScreen> {
                       width: 190,
                       child: Text(
                         k,
-                        style: const TextStyle(
-                            fontSize: 11, color: Colors.grey),
+                        style: TextStyle(
+                            fontSize: 11, color: context.colors.fg.grey),
                       ),
                     ),
                     Expanded(
@@ -417,7 +418,7 @@ class _AppDiagScreenState extends State<AppDiagScreen> {
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
-                          color: warn ? Colors.orangeAccent : null,
+                          color: warn ? context.colors.fg.orangeAccent : null,
                         ),
                       ),
                     ),

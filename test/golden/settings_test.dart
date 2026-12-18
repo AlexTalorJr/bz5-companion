@@ -21,6 +21,7 @@ import 'support/fakes.dart';
 import 'support/golden_harness.dart';
 
 void main() {
+  setUpAll(loadGoldenFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final d in kDevices) {

@@ -14,6 +14,7 @@ import '../services/connection.dart';
 import '../services/cost_settings.dart';
 import '../services/energy_split_service.dart';
 import '../widgets/energy_split_bar.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.9: Trip detail screen.
 ///
@@ -110,7 +111,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 halName: 'soc_precise|soc_display',
                 snapshotField: 'soc',
                 seriesName: 'soc',
-                color: Colors.greenAccent,
+                color: context.colors.fg.greenAccent,
                 unit: '%',
                 svc: svc,
               ),
@@ -123,7 +124,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 halName: 'probe_highest_temp|battery_temp_bigdata',
                 snapshotField: 'batteryTempC',
                 seriesName: 'battery_temp_c',
-                color: Colors.orangeAccent,
+                color: context.colors.fg.orangeAccent,
                 unit: '°C',
                 // v0.1.26+9: NO valueTransform — the registry decoder for
                 // 790/0x002F already applies offset -40, so numeric_value
@@ -144,7 +145,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 halName: 'pack_voltage',
                 snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
-                color: Colors.yellowAccent,
+                color: context.colors.fg.yellowAccent,
                 unit: 'V',
                 // No valueTransform — registry decoder already applies scale 0.025
                 // (per v0.1.9 hotfix 2026-05-17). Values in Sample.numericValue
@@ -160,7 +161,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 tripId: trip.id,
                 snapshotField: 'chargingPowerKw',
                 hideWhenEmpty: true,
-                color: Colors.cyanAccent,
+                color: context.colors.fg.cyanAccent,
                 unit: 'kW',
                 svc: svc,
               ),
@@ -216,7 +217,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           halName: 'soc_precise|soc_display',
           snapshotField: 'soc',
                 seriesName: 'soc',
-          color: Colors.greenAccent,
+          color: context.colors.fg.greenAccent,
           unit: '%',
           svc: svc,
         ),
@@ -230,7 +231,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             halName: 'probe_highest_temp|battery_temp_bigdata',
             snapshotField: 'batteryTempC',
                 seriesName: 'battery_temp_c',
-            color: Colors.orangeAccent,
+            color: context.colors.fg.orangeAccent,
             unit: '°C',
             // v0.1.26+9: see narrow-layout comment — registry already
             // applies offset -40, doing it again here was a double-offset.
@@ -244,7 +245,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             halName: 'pack_voltage',
             snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
-            color: Colors.yellowAccent,
+            color: context.colors.fg.yellowAccent,
             unit: 'V',
             svc: svc,
           ),
@@ -257,7 +258,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           tripId: trip.id,
           snapshotField: 'chargingPowerKw',
           hideWhenEmpty: true,
-          color: Colors.cyanAccent,
+          color: context.colors.fg.cyanAccent,
           unit: 'kW',
           svc: svc,
         ),
@@ -281,7 +282,7 @@ class TripSummaryCard extends StatelessWidget {
 
     return Card(
       color: isActive
-          ? Colors.green.shade900.withValues(alpha: 0.25)
+          ? context.colors.bg.green900.withValues(alpha: 0.25)
           : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -293,30 +294,30 @@ class TripSummaryCard extends StatelessWidget {
                 if (isActive) ...[
                   Container(
                     width: 10, height: 10,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.greenAccent,
+                      color: context.colors.bg.greenAccent,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text('ACTIVE',
+                  Text('ACTIVE',
                       style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.greenAccent)),
+                          color: context.colors.fg.greenAccent)),
                 ] else ...[
-                  const Icon(Icons.history, size: 16, color: Colors.grey),
+                  Icon(Icons.history, size: 16, color: context.colors.fg.grey),
                   const SizedBox(width: 6),
                   Text(S.of('trip.completed'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                 ],
                 const Spacer(),
                 Text('#${trip.id}',
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(
+                        fontSize: 12, color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 8),
@@ -329,7 +330,7 @@ class TripSummaryCard extends StatelessWidget {
                   (isActive
                       ? S.of('trip.running_suffix')
                       : S.of('trip.total_suffix')),
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: context.colors.fg.grey),
             ),
             if (trip.notes != null) ...[
               const SizedBox(height: 8),
@@ -452,10 +453,10 @@ class DerivedMetricsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('trip.metrics_hdr'),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.5,
-                    color: Colors.grey)),
+                    color: context.colors.fg.grey)),
             const SizedBox(height: 8),
             ...rows,
           ],
@@ -487,17 +488,17 @@ class OdometerRangeCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            const Icon(Icons.speed_outlined, color: Colors.lightBlueAccent),
+            Icon(Icons.speed_outlined, color: context.colors.fg.lightBlueAccent),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('trip.odometer_hdr'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.2,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(height: 4),
                   Text(
                     start != null && end != null
@@ -509,8 +510,8 @@ class OdometerRangeCard extends StatelessWidget {
                   if (delta != null) ...[
                     const SizedBox(height: 2),
                     Text('Δ ${delta.toStringAsFixed(2)} km',
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.grey)),
+                        style: TextStyle(
+                            fontSize: 13, color: context.colors.fg.grey)),
                   ],
                 ],
               ),
@@ -571,7 +572,7 @@ class MovingIdleDonutCard extends StatelessWidget {
                       value: 1.0,
                       strokeWidth: 8,
                       valueColor:
-                          AlwaysStoppedAnimation(Colors.orangeAccent.shade200),
+                          AlwaysStoppedAnimation(context.colors.fg.orangeAccent),
                     ),
                   ),
                   // Moving overlay
@@ -582,7 +583,7 @@ class MovingIdleDonutCard extends StatelessWidget {
                       value: movFrac,
                       strokeWidth: 8,
                       valueColor:
-                          const AlwaysStoppedAnimation(Colors.greenAccent),
+                          AlwaysStoppedAnimation(context.colors.fg.greenAccent),
                     ),
                   ),
                   Text(
@@ -599,17 +600,17 @@ class MovingIdleDonutCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('trip.time_breakdown'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.2,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Container(
                         width: 10, height: 10,
-                        decoration: const BoxDecoration(
-                          color: Colors.greenAccent,
+                        decoration: BoxDecoration(
+                          color: context.colors.bg.greenAccent,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -627,7 +628,7 @@ class MovingIdleDonutCard extends StatelessWidget {
                       Container(
                         width: 10, height: 10,
                         decoration: BoxDecoration(
-                          color: Colors.orangeAccent.shade200,
+                          color: context.colors.bg.orangeAccent,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -775,8 +776,8 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('trip.speed_dist'),
-                style: const TextStyle(
-                    fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 11, letterSpacing: 1.2, color: context.colors.fg.grey)),
             const SizedBox(height: 12),
             SizedBox(
               height: 180,
@@ -818,14 +819,14 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                         builder: (c, bSnap) {
                           if (!bSnap.hasData) {
                             return Text(S.of('trip.no_speed_data'),
-                                style: const TextStyle(color: Colors.grey));
+                                style: TextStyle(color: ctx.colors.fg.grey));
                           }
                           final bd = bSnap.data!;
                           if (bd.isEmpty) {
                             return Text(
                                 S.of('trip.no_samples'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.grey));
+                                style: TextStyle(color: ctx.colors.fg.grey));
                           }
                           final has740 = bd.keys.any((k) => k.startsWith('740/'));
                           final lines = (bd.entries.toList()
@@ -838,8 +839,8 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                             '${has740 ? "" : " (PDU 740 silent all trip)"}.\n'
                             'Recorded DIDs:\n$lines',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: Colors.grey, fontSize: 11),
+                            style: TextStyle(
+                                color: ctx.colors.fg.grey, fontSize: 11),
                           );
                         },
                       ),
@@ -855,7 +856,7 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                     return Center(
                       child: Text(
                         S.of('trip.all_idle'),
-                        style: const TextStyle(color: Colors.grey),
+                        style: TextStyle(color: ctx.colors.fg.grey),
                       ),
                     );
                   }
@@ -915,11 +916,11 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                               // without an arrow / leader line.
                               Color labelColor;
                               if (bins[idx] >= maxCount * 0.8) {
-                                labelColor = Colors.redAccent;
+                                labelColor = ctx.colors.fg.redAccent;
                               } else if (bins[idx] >= maxCount * 0.5) {
-                                labelColor = Colors.yellowAccent.shade700;
+                                labelColor = ctx.colors.fg.yellowAccent700;
                               } else {
-                                labelColor = Colors.greenAccent.shade400;
+                                labelColor = ctx.colors.fg.greenAccent400;
                               }
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 2),
@@ -950,8 +951,8 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   '${idx * binSize}',
-                                  style: const TextStyle(
-                                      fontSize: 10, color: Colors.grey),
+                                  style: TextStyle(
+                                      fontSize: 10, color: ctx.colors.fg.grey),
                                 ),
                               );
                             },
@@ -964,11 +965,11 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                         // strong (>= 50%) yellow, anything else green.
                         Color barColor;
                         if (bins[i] >= maxCount * 0.8) {
-                          barColor = Colors.redAccent;
+                          barColor = ctx.colors.fg.redAccent;
                         } else if (bins[i] >= maxCount * 0.5) {
-                          barColor = Colors.yellowAccent.shade700;
+                          barColor = ctx.colors.fg.yellowAccent700;
                         } else {
-                          barColor = Colors.greenAccent.shade400;
+                          barColor = ctx.colors.fg.greenAccent400;
                         }
                         return BarChartGroupData(
                           x: i,
@@ -995,8 +996,8 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text('km/h',
-                style: TextStyle(fontSize: 11, color: Colors.grey)),
+            Text('km/h',
+                style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
           ],
         ),
       ),
@@ -1018,8 +1019,8 @@ class _MetricRow extends StatelessWidget {
           SizedBox(
             width: 180,
             child: Text(label,
-                style: const TextStyle(
-                    fontSize: 12, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 12, color: context.colors.fg.grey)),
           ),
           Expanded(
             child: Text(value,
@@ -1118,10 +1119,10 @@ class _ChartCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(title.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 1.5,
-                            color: Colors.grey)),
+                            color: context.colors.fg.grey)),
                     // v0.1.29+128: source caption — only when the curve
                     // is built from snapshots, so live-sample charts look
                     // exactly as before.
@@ -1133,7 +1134,7 @@ class _ChartCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 10,
-                              color: Colors.grey.shade600),
+                              color: context.colors.fg.grey600),
                         ),
                       ),
                     ],
@@ -1150,10 +1151,10 @@ class _ChartCard extends StatelessWidget {
                           ? Center(
                               child: Text(S.of('common.no_data'),
                                   style: TextStyle(
-                                      color: Colors.grey.shade600,
+                                      color: context.colors.fg.grey600,
                                       fontSize: 12)),
                             )
-                          : _buildChart(data.pts),
+                          : _buildChart(context.colors, data.pts),
                 ),
               ],
             ),
@@ -1258,7 +1259,7 @@ class _ChartCard extends StatelessWidget {
     return (pts: pts, fromSnapshots: pts.isNotEmpty);
   }
 
-  Widget _buildChart(List<({DateTime ts, double? v})> samples) {
+  Widget _buildChart(AppColors colors, List<({DateTime ts, double? v})> samples) {
     final points = <FlSpot>[];
     final t0 = samples.first.ts;
     double minY = double.infinity;
@@ -1284,7 +1285,7 @@ class _ChartCard extends StatelessWidget {
       return Center(
         child: Text(
             S.of('trip.only_n_points').replaceFirst('{n}', '${points.length}'),
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            style: TextStyle(color: colors.fg.grey600, fontSize: 12)),
       );
     }
     // Add ~5% padding to y range
@@ -1299,7 +1300,7 @@ class _ChartCard extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (_) => FlLine(
-            color: Colors.grey.shade800,
+            color: colors.chart.grey800,
             strokeWidth: 0.5,
           ),
         ),
@@ -1314,7 +1315,7 @@ class _ChartCard extends StatelessWidget {
               reservedSize: 40,
               getTitlesWidget: (value, _) => Text(
                 value.toStringAsFixed(value.abs() < 10 ? 1 : 0),
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                style: TextStyle(fontSize: 10, color: colors.fg.grey),
               ),
             ),
           ),
@@ -1325,7 +1326,7 @@ class _ChartCard extends StatelessWidget {
               getTitlesWidget: (value, _) {
                 final mins = (value / 60).round();
                 return Text('${mins}m',
-                    style: const TextStyle(fontSize: 10, color: Colors.grey));
+                    style: TextStyle(fontSize: 10, color: colors.fg.grey));
               },
             ),
           ),
@@ -1346,11 +1347,11 @@ class _ChartCard extends StatelessWidget {
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => Colors.black87,
+            getTooltipColor: (_) => colors.fg.black87,
             getTooltipItems: (spots) => spots
                 .map((s) => LineTooltipItem(
                       '${s.y.toStringAsFixed(2)} $unit',
-                      const TextStyle(color: Colors.white, fontSize: 11),
+                      TextStyle(color: colors.fg.white, fontSize: 11),
                     ))
                 .toList(),
           ),
@@ -1427,9 +1428,9 @@ class EnergySplitCard extends StatelessWidget {
     final model = trip.energySplitModel;
     final estimate = model == EnergySplitModel.versionV2s;
     final parts = <(String, double, Color)>[
-      (S.of('trip.split_motion'), sh.motion, EnergySplitBar.motionColor),
+      (S.of('trip.split_motion'), sh.motion, context.colors.chart.splitMotion),
       (S.of(EnergySplitModel.climateLabelKey(model, sh.other)),
-          sh.climate, EnergySplitBar.climateColor),
+          sh.climate, context.colors.chart.splitClimate),
       if (EnergySplitModel.showsOther(model, sh.other))
         (
           EnergySplitModel.otherIsEstimate(model, sh.other)
@@ -1437,7 +1438,7 @@ class EnergySplitCard extends StatelessWidget {
                   '(${S.of('trip.split_estimate')})'
               : S.of('trip.split_other'),
           sh.other,
-          EnergySplitBar.otherColor
+          context.colors.chart.splitOther
         ),
     ];
     return Card(
@@ -1451,8 +1452,8 @@ class EnergySplitCard extends StatelessWidget {
                     ? '${S.of('trip.energy_split').toUpperCase()} · '
                         '${S.of('trip.split_estimate').toUpperCase()}'
                     : S.of('trip.energy_split').toUpperCase(),
-                style: const TextStyle(
-                    fontSize: 11, letterSpacing: 1.5, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 11, letterSpacing: 1.5, color: context.colors.fg.grey)),
             const SizedBox(height: 10),
             EnergySplitBar(shares: sh),
             const SizedBox(height: 10),
@@ -1617,18 +1618,18 @@ class _PowerBarCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bolt,
-                        size: 14, color: Colors.greenAccent),
+                    Icon(Icons.bolt,
+                        size: 14, color: context.colors.fg.greenAccent),
                     const SizedBox(width: 6),
                     Text(S.of('trip.power_profile').toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 1.5,
-                            color: Colors.grey)),
+                            color: context.colors.fg.grey)),
                     const Spacer(),
                     Text('kW',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade500)),
+                            fontSize: 10, color: context.colors.fg.grey)),
                   ],
                 ),
                 // v0.1.43+142 §4 (Q3): source caption under the title —
@@ -1639,7 +1640,7 @@ class _PowerBarCard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(S.of('trip.chart_src_series'),
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade600)),
+                            fontSize: 10, color: context.colors.fg.grey600)),
                   ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -1655,8 +1656,8 @@ class _PowerBarCard extends StatelessWidget {
                         drawVerticalLine: false,
                         getDrawingHorizontalLine: (v) => FlLine(
                           color: v == 0
-                              ? Colors.grey.shade600
-                              : Colors.grey.shade800,
+                              ? context.colors.chart.grey600
+                              : context.colors.chart.grey800,
                           strokeWidth: v == 0 ? 1 : 0.5,
                         ),
                       ),
@@ -1673,8 +1674,8 @@ class _PowerBarCard extends StatelessWidget {
                             reservedSize: 34,
                             getTitlesWidget: (v, _) => Text(
                               v.toStringAsFixed(0),
-                              style: const TextStyle(
-                                  fontSize: 10, color: Colors.grey),
+                              style: TextStyle(
+                                  fontSize: 10, color: context.colors.fg.grey),
                             ),
                           ),
                         ),
@@ -1687,8 +1688,8 @@ class _PowerBarCard extends StatelessWidget {
                               toY: bins[i],
                               width: 3,
                               color: bins[i] >= 0
-                                  ? Colors.greenAccent
-                                  : Colors.lightBlueAccent,
+                                  ? context.colors.chart.greenAccent
+                                  : context.colors.chart.lightBlueAccent,
                               borderRadius: BorderRadius.zero,
                             ),
                           ]),
@@ -1699,16 +1700,16 @@ class _PowerBarCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.arrow_upward,
-                        size: 12, color: Colors.greenAccent),
+                    Icon(Icons.arrow_upward,
+                        size: 12, color: context.colors.fg.greenAccent),
                     Text(' ${S.of('trip.traction')}   ',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade400)),
-                    const Icon(Icons.arrow_downward,
-                        size: 12, color: Colors.lightBlueAccent),
+                            fontSize: 10, color: context.colors.fg.grey400)),
+                    Icon(Icons.arrow_downward,
+                        size: 12, color: context.colors.fg.lightBlueAccent),
                     Text(' ${S.of('trip.regen')}',
                         style: TextStyle(
-                            fontSize: 10, color: Colors.grey.shade400)),
+                            fontSize: 10, color: context.colors.fg.grey400)),
                     const Spacer(),
                     if (regenKwh != null)
                       Text(
@@ -1721,8 +1722,8 @@ class _PowerBarCard extends StatelessWidget {
                                 peakRegen != null
                                     ? peakRegen.abs().toStringAsFixed(0)
                                     : '—'),
-                        style: const TextStyle(
-                            fontSize: 11, color: Colors.lightBlueAccent),
+                        style: TextStyle(
+                            fontSize: 11, color: context.colors.fg.lightBlueAccent),
                       ),
                   ],
                 ),

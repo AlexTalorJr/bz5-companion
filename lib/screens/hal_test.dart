@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 
 import '../services/hal_telemetry_channel.dart';
 import '../services/hal_telemetry_service.dart';
+import '../theme/app_colors.dart';
 
 class HalTestScreen extends StatefulWidget {
   const HalTestScreen({super.key});
@@ -166,7 +167,7 @@ class _HalTestScreenState extends State<HalTestScreen> {
                               'speed/rpm need motion)'
                           : 'Stopped. Tap Start to subscribe.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(color: context.colors.fg.grey),
                     ),
                   )
                 // v0.1.29+67: dense grid instead of a list — with 45+
@@ -224,9 +225,9 @@ class _HalTestScreenState extends State<HalTestScreen> {
               const Spacer(),
               if (_running)
                 Text('${_totalEvents} ev',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontFeatures: [FontFeature.tabularFigures()],
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
             ],
           ),
           const SizedBox(height: 10),
@@ -237,7 +238,7 @@ class _HalTestScreenState extends State<HalTestScreen> {
               '${_byName.isNotEmpty ? ' · ${_byName.length} params' : ''}',
               style: TextStyle(
                 fontSize: 13,
-                color: s.failed > 0 ? Colors.orangeAccent : Colors.greenAccent,
+                color: s.failed > 0 ? context.colors.fg.orangeAccent : context.colors.fg.greenAccent,
               ),
             ),
           if (s != null && s.errors.isNotEmpty)
@@ -247,7 +248,7 @@ class _HalTestScreenState extends State<HalTestScreen> {
                 s.errors.entries
                     .map((e) => '${e.key}: ${e.value}')
                     .join('\n'),
-                style: const TextStyle(fontSize: 11, color: Colors.orange),
+                style: TextStyle(fontSize: 11, color: context.colors.fg.orange),
               ),
             ),
           if (_error != null)
@@ -255,7 +256,7 @@ class _HalTestScreenState extends State<HalTestScreen> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(_error!,
                   style:
-                      const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                      TextStyle(fontSize: 12, color: context.colors.fg.redAccent)),
             ),
         ],
       ),
@@ -308,7 +309,7 @@ class _HalTestScreenState extends State<HalTestScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.04),
+          color: context.colors.bg.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(
@@ -319,10 +320,10 @@ class _HalTestScreenState extends State<HalTestScreen> {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 8.5,
                   fontFamily: 'monospace',
-                  color: Colors.grey),
+                  color: context.colors.fg.grey),
             ),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -337,9 +338,9 @@ class _HalTestScreenState extends State<HalTestScreen> {
             ),
             Text(
               '${st.hz.toStringAsFixed(1)} Hz · ${st.count}',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 8.5,
-                  color: Colors.grey,
+                  color: context.colors.fg.grey,
                   fontFeatures: [FontFeature.tabularFigures()]),
             ),
           ],

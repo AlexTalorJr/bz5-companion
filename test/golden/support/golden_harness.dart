@@ -6,13 +6,27 @@
 // 720 × 1106 dp (поле владельца, band_card.dart), телефон — 411 × 891 dp.
 //
 // Тема — buildDarkTheme() из приложения, та же функция, что в
-// MaterialApp. Шрифт тестовый (квадраты Ahem): сравниваются цвет и
-// разметка, начертание — нет. Язык строк — русский, как у владельца.
+// MaterialApp. Язык строк — русский, как у владельца.
 //
-// Эталоны в репозиторий не коммитятся (.gitignore): в +246 CI снимает
-// их и выкладывает артефактом, с +247 сравнивает с родительским
-// коммитом в том же прогоне.
+// v0.2.48+247 — ШРИФТЫ НАСТОЯЩИЕ. В +246 текст рисовался тестовым
+// шрифтом (квадраты Ahem): глиф шириной в кегль, примерно вдвое шире
+// цифры Roboto. На нём вилка ячейки атласа «14.6–15.7» не влезала в
+// ячейку и переносилась — Golden падал на переполнении, которого на
+// устройстве нет (замер ширины с Roboto — +170, комментарий в
+// atlas_grid.dart). Теперь loadGoldenFonts() грузит Roboto и
+// MaterialIcons из кэша Flutter SDK (bin/cache/artifacts/material_fonts)
+// — те же файлы, что `flutter build` кладёт в APK. Нет файлов — тест
+// падает с явным сообщением, а не снимает квадраты молча.
+//
+// Эталоны в репозиторий не коммитятся (.gitignore): CI снимает их на
+// родительском коммите и сравнивает с текущим в том же прогоне
+// (.github/workflows/golden.yml). Этот файл копируется в рабочую копию
+// родителя, поэтому обязан компилироваться и на его коде: только
+// buildDarkTheme() и виджеты, без AppColors.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -70,3 +84,63 @@ Future<void> pumpGolden(
 /// Имя файла эталона: `goldens/<цель>_<устройство>.png` рядом с тестом.
 String goldenPath(String target, GoldenDevice device) =>
     'goldens/${target}_${device.name}.png';
+
+
+/// Каталог шрифтов Material в кэше SDK. Ищется от FLUTTER_ROOT (если
+/// задан) и от пути исполняемого файла тестов: flutter_tester лежит в
+/// <FLUTTER_ROOT>/bin/cache/artifacts/engine/<платформа>/.
+Directory _materialFontsDir() {
+  final candidates = <String>[];
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null && root.isNotEmpty) {
+    candidates.add('$root/bin/cache/artifacts/material_fonts');
+  }
+  var dir = File(Platform.resolvedExecutable).parent;
+  for (var i = 0; i < 6; i++) {
+    candidates.add('${dir.path}/bin/cache/artifacts/material_fonts');
+    candidates.add('${dir.path}/material_fonts');
+    dir = dir.parent;
+  }
+  for (final c in candidates) {
+    final d = Directory(c);
+    if (d.existsSync() &&
+        d.listSync().any((e) => e.path.endsWith('MaterialIcons-Regular.otf'))) {
+      return d;
+    }
+  }
+  throw StateError(
+      'golden: шрифты Material не найдены (искал: ${candidates.join(', ')}). '
+      'Без них снимки сняли бы тестовый шрифт — сравнение было бы ложным.');
+}
+
+bool _fontsLoaded = false;
+
+/// Грузит Roboto (все начертания Roboto-*.ttf) и MaterialIcons в движок
+/// тестов. Звать из setUpAll каждого файла golden: загрузка — настоящий
+/// ввод-вывод, внутри testWidgets (поддельное время) он бы завис.
+Future<void> loadGoldenFonts() async {
+  if (_fontsLoaded) return;
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final dir = _materialFontsDir();
+  final files = dir.listSync().whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  final roboto = FontLoader('Roboto');
+  var robotoCount = 0;
+  for (final f in files) {
+    final name = f.uri.pathSegments.last;
+    if (name.startsWith('Roboto-') && name.endsWith('.ttf')) {
+      final bytes = f.readAsBytesSync();
+      roboto.addFont(Future.value(ByteData.sublistView(bytes)));
+      robotoCount++;
+    }
+  }
+  if (robotoCount == 0) {
+    throw StateError('golden: в ${dir.path} нет файлов Roboto-*.ttf');
+  }
+  await roboto.load();
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(Future.value(ByteData.sublistView(
+        File('${dir.path}/MaterialIcons-Regular.otf').readAsBytesSync())));
+  await icons.load();
+  _fontsLoaded = true;
+}

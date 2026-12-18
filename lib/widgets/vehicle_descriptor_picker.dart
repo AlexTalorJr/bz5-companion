@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/native_car_channel.dart';
 import '../services/vehicle_catalog_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.35+134: reusable make/model picker for the pair/start vehicle
 /// descriptor. Used inline on the pairing screen and inside the
@@ -154,7 +155,7 @@ class _VehicleDescriptorPickerState extends State<VehicleDescriptorPicker> {
         : vc.modelsFor(_make!);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(S.of('vehicle.make'),
-          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
       const SizedBox(height: 4),
       Wrap(spacing: 8, runSpacing: 4, children: [
         for (final m in vc.makes)
@@ -200,7 +201,7 @@ class _VehicleDescriptorPickerState extends State<VehicleDescriptorPicker> {
       ] else if (_make != null) ...[
         const SizedBox(height: 8),
         Text(S.of('vehicle.model'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
         const SizedBox(height: 4),
         Wrap(spacing: 8, runSpacing: 4, children: [
           for (final m in models)

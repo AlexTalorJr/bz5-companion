@@ -13,6 +13,7 @@
 // MissingPluginException вне catch провалил бы тест после снимка.
 import 'package:flutter/foundation.dart';
 
+import 'package:bz5_companion/services/cell_pair.dart';
 import 'package:bz5_companion/services/cloud_sync_service.dart';
 import 'package:bz5_companion/services/connection.dart';
 import 'package:bz5_companion/services/energy_split_service.dart';
@@ -34,6 +35,27 @@ class FakeConnection extends ChangeNotifier implements ConnectionService {
     this.tripDuration,
     this.tripPeakSpeedKmh,
     this.tripCurrentAvgSpeedKmh,
+    // v0.2.48+247: экраны водителя и ячеек.
+    this.vehicleSpeedKmh,
+    this.instantPowerKw,
+    this.powerFlowDirection,
+    this.parkingPawlEngaged,
+    this.rangeEstimateKm,
+    this.packVoltageFromCells,
+    this.hvBusV,
+    this.packCurrentA,
+    this.packCellCount,
+    this.packModuleCount,
+    this.globalMinCellMv,
+    this.globalMaxCellMv,
+    this.globalMinCellIndex,
+    this.globalMaxCellIndex,
+    this.tripMinTempC,
+    this.tripMaxTempC,
+    this.sohAhPct,
+    this.liveCells = const [],
+    this.moduleSnapshots = const [],
+    this.numerics = const {},
   });
 
   @override
@@ -66,6 +88,56 @@ class FakeConnection extends ChangeNotifier implements ConnectionService {
   final double? tripCurrentAvgSpeedKmh;
 
   @override
+  final double? vehicleSpeedKmh;
+  @override
+  final double? instantPowerKw;
+  @override
+  final int? powerFlowDirection;
+  @override
+  final bool? parkingPawlEngaged;
+  @override
+  final double? rangeEstimateKm;
+  @override
+  final double? packVoltageFromCells;
+  @override
+  final double? hvBusV;
+  @override
+  final double? packCurrentA;
+  @override
+  final int? packCellCount;
+  @override
+  final int? packModuleCount;
+  @override
+  final int? globalMinCellMv;
+  @override
+  final int? globalMaxCellMv;
+  @override
+  final int? globalMinCellIndex;
+  @override
+  final int? globalMaxCellIndex;
+  @override
+  final double? tripMinTempC;
+  @override
+  final double? tripMaxTempC;
+  @override
+  final double? sohAhPct;
+  @override
+  final List<int> liveCells;
+  @override
+  final List<ModuleSnapshot> moduleSnapshots;
+
+  /// Ответы readNumeric по ключу '<ECU>/<DID>', например '791/0009'
+  /// (передача). Нет ключа — null, как у сервиса без данных.
+  final Map<String, double> numerics;
+
+  // Ненулевые члены, которые читают экраны водителя и ячеек: без
+  // явного значения noSuchMethod вернул бы null и уронил тест.
+  @override
+  bool get matchSpeedometer => false;
+  @override
+  List<ChargingSample> get chargingHistory => const [];
+
+  @override
   bool get chargingLogActive => false;
   @override
   int get chargingLogRowsWritten => 0;
@@ -73,7 +145,7 @@ class FakeConnection extends ChangeNotifier implements ConnectionService {
   double? get chargingBlockAvgPassSeconds => null;
 
   @override
-  double? readNumeric(String ecuTx, String did) => null;
+  double? readNumeric(String ecuTx, String did) => numerics['$ecuTx/$did'];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -114,4 +186,27 @@ class HeadUnitHal extends HalTelemetryService {
   HalSourceMode get mode => HalSourceMode.halOnly;
   @override
   bool get running => true;
+}
+
+/// v0.2.48+247: голова с данными BMS для экрана ячеек — сводка HAL
+/// (без донгла поячеечных значений нет). Значения — как в поездке
+/// 02.12: пара ячеек 3,301–3,309 В, батарея 21 °C, изоляция 14,7 МОм.
+class CellsHal extends HeadUnitHal {
+  @override
+  bool get useHalForCellSpread => true;
+  @override
+  CellTriple? get halCellTripleForDisplay =>
+      (minMv: 3301.0, maxMv: 3309.0, spreadMv: 8.0);
+  @override
+  double? get halCellIdxLowest => 47;
+  @override
+  double? get halCellIdxHighest => 112;
+  @override
+  double? get halBatteryTempC => 21;
+  @override
+  bool get useHalForInsulation => true;
+  @override
+  double? get halInsulationMOhm => 14.7;
+  @override
+  double? get halSohAhPct => 97.5;
 }

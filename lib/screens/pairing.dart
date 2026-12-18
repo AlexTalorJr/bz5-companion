@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/locale_service.dart';
 import '../widgets/vehicle_descriptor_picker.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.29+127 (C3): device-side pairing screen (CLIENT_API §1.2).
 ///
@@ -84,7 +85,7 @@ class _PairingScreenState extends State<PairingScreen> {
         cs.isRegistered
             ? S.of('pairing.intro_live')
             : S.of('pairing.intro_fresh'),
-        style: const TextStyle(color: Colors.grey, fontSize: 13),
+        style: TextStyle(color: context.colors.fg.grey, fontSize: 13),
       ),
       const SizedBox(height: 12),
       // Kind chips — mirrors the register-device kinds. Default matches
@@ -109,7 +110,7 @@ class _PairingScreenState extends State<PairingScreen> {
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
       Text(S.of('vehicle.pairing_hint'),
-          style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          style: TextStyle(color: context.colors.fg.grey, fontSize: 12)),
       const SizedBox(height: 8),
       const VehicleDescriptorPicker(),
       const SizedBox(height: 16),
@@ -130,7 +131,7 @@ class _PairingScreenState extends State<PairingScreen> {
       if (!vehicleReady) ...[
         const SizedBox(height: 6),
         Text(S.of('pairing.vehicle_required'),
-            style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+            style: TextStyle(color: context.colors.fg.orangeAccent, fontSize: 12)),
       ],
     ];
   }
@@ -138,7 +139,7 @@ class _PairingScreenState extends State<PairingScreen> {
   List<Widget> _waiting(CloudSyncService cs) {
     return [
       Text(S.of('pairing.enter_on_phone'),
-          style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          style: TextStyle(color: context.colors.fg.grey, fontSize: 13)),
       const SizedBox(height: 16),
       Center(
         child: SelectableText(
@@ -155,7 +156,7 @@ class _PairingScreenState extends State<PairingScreen> {
       Center(
         child: Text(
           '${S.of('pairing.expires_in')} ${cs.pairSecondsLeft}s',
-          style: const TextStyle(color: Colors.grey),
+          style: TextStyle(color: context.colors.fg.grey),
         ),
       ),
       const SizedBox(height: 8),
@@ -182,7 +183,7 @@ class _PairingScreenState extends State<PairingScreen> {
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading:
-            const Icon(Icons.check_circle, color: Colors.lightGreenAccent),
+            Icon(Icons.check_circle, color: context.colors.fg.lightGreenAccent),
         title: Text(fresh
             ? S.of('pairing.paired_fresh')
             : S.of('pairing.paired_live')),
@@ -192,7 +193,7 @@ class _PairingScreenState extends State<PairingScreen> {
         // poll; until it lands the subtitle shows the '—' placeholder
         // and fills in via the service's notifyListeners.
         subtitle: Text(_pairedIdentityLine(cs),
-            style: const TextStyle(fontSize: 13, color: Colors.grey)),
+            style: TextStyle(fontSize: 13, color: context.colors.fg.grey)),
       ),
       if (fresh) ...[
         const SizedBox(height: 8),
@@ -204,7 +205,7 @@ class _PairingScreenState extends State<PairingScreen> {
         ),
         if (cs.restoreError != null)
           Text(cs.restoreError!,
-              style: const TextStyle(color: Colors.orangeAccent)),
+              style: TextStyle(color: context.colors.fg.orangeAccent)),
       ],
       const SizedBox(height: 16),
       FilledButton(
@@ -220,7 +221,7 @@ class _PairingScreenState extends State<PairingScreen> {
   List<Widget> _terminal(CloudSyncService cs, String msg,
       {required bool retry}) {
     return [
-      Text(msg, style: const TextStyle(color: Colors.orangeAccent)),
+      Text(msg, style: TextStyle(color: context.colors.fg.orangeAccent)),
       const SizedBox(height: 16),
       if (retry)
         FilledButton(

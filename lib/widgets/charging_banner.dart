@@ -36,7 +36,7 @@ import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/speed_profile_service.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import '../screens/wide/charging_view_wide.dart';
 
 /// Wraps a scaffold body. Shows the charging banner above [child] while
@@ -252,7 +252,7 @@ class _ChargingBanner extends StatelessWidget {
     final detail = parts.isEmpty ? S.of('chg.starting') : parts.join(' • ');
 
     return Material(
-      color: Colors.amber.shade900.withValues(alpha: 0.25),
+      color: context.colors.bg.amber900.withValues(alpha: 0.25),
       child: InkWell(
         onTap: onTap,
         child: SafeArea(
@@ -261,7 +261,7 @@ class _ChargingBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.bolt, color: Colors.amber, size: 20),
+                Icon(Icons.bolt, color: context.colors.fg.amber, size: 20),
                 const SizedBox(width: 8),
                 // v0.2.39+238: длинная строка этапа уменьшается под ширину,
                 // а не обрезается многоточием (поле 25.11).
@@ -273,14 +273,14 @@ class _ChargingBanner extends StatelessWidget {
                       S.of('chg.banner').replaceFirst('{detail}', detail),
                       maxLines: 1,
                       softWrap: false,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w500,
-                        color: Colors.amber,
+                        color: context.colors.fg.amber,
                       ),
                     ),
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Colors.amber, size: 20),
+                Icon(Icons.chevron_right, color: context.colors.fg.amber, size: 20),
               ],
             ),
           ),
@@ -332,7 +332,7 @@ class AtlasSummaryPlate extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Material(
-        color: AtlasTokens.revealBg,
+        color: context.colors.atlas.revealBg,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -340,14 +340,14 @@ class AtlasSummaryPlate extends StatelessWidget {
           child: Container(
             height: 56,
             decoration: BoxDecoration(
-              border: Border.all(color: AtlasTokens.revealBorder),
+              border: Border.all(color: context.colors.atlas.revealBorder),
               borderRadius: BorderRadius.circular(14),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                const Icon(Icons.inventory_2,
-                    size: 20, color: AtlasTokens.success),
+                Icon(Icons.inventory_2,
+                    size: 20, color: context.colors.atlas.success),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -360,23 +360,23 @@ class AtlasSummaryPlate extends StatelessWidget {
                             .replaceFirst('{n}', '$unrevealed'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            color: AtlasTokens.t100),
+                            color: context.colors.atlas.t100),
                       ),
                       Text(
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11, color: AtlasTokens.t50),
+                        style: TextStyle(
+                            fontSize: 11, color: context.colors.atlas.t50),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right,
-                    size: 20, color: AtlasTokens.t40),
+                Icon(Icons.chevron_right,
+                    size: 20, color: context.colors.atlas.t40),
               ],
             ),
           ),
@@ -418,10 +418,10 @@ class _ChargingSessionScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.power_off, size: 64, color: Colors.grey),
+                  Icon(Icons.power_off, size: 64, color: context.colors.fg.grey),
                   const SizedBox(height: 16),
                   Text(S.of('chg.session_ended'),
-                      style: const TextStyle(fontSize: 18, color: Colors.grey)),
+                      style: TextStyle(fontSize: 18, color: context.colors.fg.grey)),
                 ],
               ),
             ),

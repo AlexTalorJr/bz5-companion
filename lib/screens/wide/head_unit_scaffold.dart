@@ -13,6 +13,7 @@ import 'dashboard_wide.dart';
 import '../speed_profile.dart';
 import 'history_wide.dart';
 import 'settings_wide.dart';
+import '../../theme/app_colors.dart';
 
 /// v0.1.4: Top-level scaffold for head unit / tablet (≥840 dp wide).
 ///
@@ -165,7 +166,7 @@ class _HeadUnitScaffoldState extends State<HeadUnitScaffold> {
                 NavigationRailDestination(
                   icon: Badge(
                     isLabelVisible: svc.status != ConnectionStatus.connected,
-                    backgroundColor: Colors.red,
+                    backgroundColor: context.colors.bg.red,
                     child: const Icon(Icons.settings_outlined),
                   ),
                   selectedIcon: const Icon(Icons.settings),

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.7: Diagnostics / DTC reader screen.
 ///
@@ -166,18 +167,18 @@ class _ScanControlCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.medical_information,
-                    color: Colors.lightBlueAccent, size: 28),
+                Icon(Icons.medical_information,
+                    color: context.colors.fg.lightBlueAccent, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(S.of('dtc.scan_hdr'),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12,
                               letterSpacing: 1.5,
-                              color: Colors.grey)),
+                              color: context.colors.fg.grey)),
                       Text(
                         running
                             ? S
@@ -189,8 +190,8 @@ class _ScanControlCard extends StatelessWidget {
                                     .replaceFirst(
                                         '{t}', _formatTime(lastScanAt))
                                 : S.of('dtc.scan_desc')),
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.white70),
+                        style: TextStyle(
+                            fontSize: 13, color: context.colors.fg.white70),
                       ),
                     ],
                   ),
@@ -198,11 +199,11 @@ class _ScanControlCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: running ? null : onRun,
                   icon: running
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
+                              strokeWidth: 2, color: context.colors.fg.white))
                       : Icon(hasResults ? Icons.refresh : Icons.play_arrow),
                   label: Text(running
                       ? S.of('dtc.scanning')
@@ -227,7 +228,7 @@ class _ScanControlCard extends StatelessWidget {
                       .of('dtc.progress')
                       .replaceFirst('{a}', '$progressDone')
                       .replaceFirst('{b}', '$progressTotal'),
-                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
             ],
           ],
         ),
@@ -261,15 +262,15 @@ class _SummaryBanner extends StatelessWidget {
     final String title;
     final IconData icon;
     if (activeFaults > 0) {
-      color = Colors.red;
+      color = context.colors.fg.red;
       icon = Icons.error;
       title = S.of('dtc.active_found').replaceFirst('{n}', '$activeFaults');
     } else if (totalDtcs > 0) {
-      color = Colors.lightBlueAccent;
+      color = context.colors.fg.lightBlueAccent;
       icon = Icons.info_outline;
       title = S.of('dtc.clean_no_active');
     } else {
-      color = Colors.green;
+      color = context.colors.fg.green;
       icon = Icons.check_circle;
       title = S.of('dtc.all_clean');
     }
@@ -303,7 +304,7 @@ class _SummaryBanner extends StatelessWidget {
                       .replaceFirst('{a}', '$activeFaults')
                       .replaceFirst('{r}', '$readinessFlags')
                       .replaceFirst('{i}', '$ecusWithIssues'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
                 ),
               ],
             ),
@@ -322,13 +323,13 @@ class _EcuResultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color statusColor;
     if (result.activeFaultCount > 0) {
-      statusColor = Colors.red;
+      statusColor = context.colors.fg.red;
     } else if (result.dtcs.isNotEmpty) {
-      statusColor = Colors.lightBlueAccent;
+      statusColor = context.colors.fg.lightBlueAccent;
     } else if (result.errors.isNotEmpty) {
-      statusColor = Colors.orange;
+      statusColor = context.colors.fg.orange;
     } else {
-      statusColor = Colors.green;
+      statusColor = context.colors.fg.green;
     }
 
     final statusText = result.activeFaultCount > 0
@@ -369,12 +370,12 @@ class _EcuResultTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber,
-                      size: 14, color: Colors.orange),
+                  Icon(Icons.warning_amber,
+                      size: 14, color: context.colors.fg.orange),
                   const SizedBox(width: 8),
                   Text(
                     S.of('dtc.ext_session'),
-                    style: const TextStyle(fontSize: 11, color: Colors.orange),
+                    style: TextStyle(fontSize: 11, color: context.colors.fg.orange),
                   ),
                 ],
               ),
@@ -383,7 +384,7 @@ class _EcuResultTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(S.of('dtc.no_dtc'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  style: TextStyle(color: context.colors.fg.grey, fontSize: 12)),
             )
           else ...[
             ...result.dtcs.map((d) => _DtcRow(dtc: d)),
@@ -394,13 +395,13 @@ class _EcuResultTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Errors:',
-                        style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    Text('Errors:',
+                        style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
                     ...result.errors.map((e) => Padding(
                           padding: const EdgeInsets.only(left: 8, top: 2),
                           child: Text('• $e',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.orange)),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.colors.fg.orange)),
                         )),
                   ],
                 ),
@@ -419,7 +420,7 @@ class _DtcRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = dtc.isActiveFault;
-    final color = isActive ? Colors.red : Colors.grey.shade400;
+    final color = isActive ? context.colors.fg.red : context.colors.fg.grey400;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -449,13 +450,13 @@ class _DtcRow extends StatelessWidget {
               children: [
                 Text(
                   dtc.statusSummary,
-                  style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  style: TextStyle(fontSize: 12, color: context.colors.fg.white70),
                 ),
                 Text(
                   'status 0x${dtc.status.toRadixString(16).padLeft(2, "0").toUpperCase()} · raw ${dtc.rawHex}',
                   style: TextStyle(
                       fontSize: 10,
-                      color: Colors.grey.shade500,
+                      color: context.colors.fg.grey,
                       fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
               ],
@@ -479,43 +480,43 @@ class _EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.medical_services_outlined,
-                size: 56, color: Colors.grey.shade600),
+                size: 56, color: context.colors.fg.grey600),
             const SizedBox(height: 16),
             Text(S.of('dtc.tap_run'),
-                style: const TextStyle(fontSize: 15, color: Colors.grey)),
+                style: TextStyle(fontSize: 15, color: context.colors.fg.grey)),
             const SizedBox(height: 8),
             Text(
               S.of('dtc.scan_takes'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
             ),
             const SizedBox(height: 24),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade900,
+                color: context.colors.bg.grey900,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('dtc.flags_hdr'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.0,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(height: 8),
                   Row(children: [
-                    const Icon(Icons.error_outline,
-                        size: 14, color: Colors.red),
+                    Icon(Icons.error_outline,
+                        size: 14, color: context.colors.fg.red),
                     const SizedBox(width: 6),
                     Text(S.of('dtc.flag_active'),
                         style: const TextStyle(fontSize: 12)),
                   ]),
                   const SizedBox(height: 4),
                   Row(children: [
-                    const Icon(Icons.flag_outlined,
-                        size: 14, color: Colors.grey),
+                    Icon(Icons.flag_outlined,
+                        size: 14, color: context.colors.fg.grey),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(S.of('dtc.flag_readiness'),

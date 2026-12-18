@@ -5,6 +5,7 @@ import '../data/ecu_registry.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 class EcuExplorerScreen extends StatelessWidget {
   const EcuExplorerScreen({super.key});
@@ -23,7 +24,7 @@ class EcuExplorerScreen extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: entry.detailed != null ? Colors.blue : Colors.grey.shade800,
+                backgroundColor: entry.detailed != null ? context.colors.bg.blue : context.colors.bg.grey800,
                 child: Text(entry.txId.substring(1, 3),
                     style: const TextStyle(fontSize: 12)),
               ),
@@ -34,7 +35,7 @@ class EcuExplorerScreen extends StatelessWidget {
                   : '${entry.label}\nP/N ${entry.partNumber}'),
               trailing: entry.detailed != null
                   ? const Icon(Icons.chevron_right)
-                  : const Icon(Icons.help_outline, color: Colors.grey),
+                  : Icon(Icons.help_outline, color: context.colors.fg.grey),
               onTap: entry.detailed == null ? null : () {
                 Navigator.push(
                   context,
@@ -74,14 +75,14 @@ class _EcuDetailScreen extends StatelessWidget {
             leading: SizedBox(
               width: 48,
               child: Text(d.did,
-                  style: const TextStyle(fontFamily: 'monospace', color: Colors.lightBlueAccent)),
+                  style: TextStyle(fontFamily: 'monospace', color: context.colors.fg.lightBlueAccent)),
             ),
             title: Text(d.name),
             subtitle: d.notes != null
-                ? Text(d.notes!, style: const TextStyle(fontSize: 11, color: Colors.grey))
+                ? Text(d.notes!, style: TextStyle(fontSize: 11, color: context.colors.fg.grey))
                 : null,
             trailing: val == null
-                ? const Text('—', style: TextStyle(color: Colors.grey))
+                ? Text('—', style: TextStyle(color: context.colors.fg.grey))
                 : Text(val.display,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
           );

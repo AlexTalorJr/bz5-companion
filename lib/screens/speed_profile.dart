@@ -31,7 +31,7 @@ import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import '../services/speed_profile_service.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import '../widgets/atlas_grid.dart'
     show AtlasGhostCell, atlasCountsLabel, atlasMonthNames;
 import '../widgets/band_card.dart';
@@ -342,7 +342,7 @@ class _SpeedProfileScreenState extends State<SpeedProfileScreen> {
           child: Text(
             S.of('measure.sleep_note'),
             style:
-                TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.4)),
+                TextStyle(fontSize: 12, color: context.colors.fg.white.withOpacity(0.4)),
           ),
         );
 
@@ -442,7 +442,7 @@ class _ScreenHeader extends StatelessWidget {
         fontSize: bz3 ? 30 : 34,
         fontWeight: FontWeight.w500,
         letterSpacing: bz3 ? 0 : 2,
-        color: AtlasTokens.t85,
+        color: context.colors.atlas.t85,
       ),
     );
     return Row(
@@ -480,17 +480,17 @@ class _StatusChip extends StatelessWidget {
           style: TextStyle(
               fontSize: bz3 ? 13 : 16,
               fontWeight: FontWeight.w700,
-              color: AtlasTokens.gearP));
+              color: context.colors.atlas.gearP));
       label = Text(S.of('measure.chip_parked'),
           style: TextStyle(
               fontSize: mainSize,
-              color: bz3 ? const Color(0xCCFFFFFF) : AtlasTokens.t60));
+              color: bz3 ? context.colors.atlas.t80 : context.colors.atlas.t60));
     } else {
       lead = Container(
         width: dotSize,
         height: dotSize,
-        decoration: const BoxDecoration(
-            color: AtlasTokens.rec, shape: BoxShape.circle),
+        decoration: BoxDecoration(
+            color: context.colors.atlas.rec, shape: BoxShape.circle),
       );
       final rec = v == null
           ? S.of('measure.chip_rec_nv')
@@ -501,17 +501,17 @@ class _StatusChip extends StatelessWidget {
             style: TextStyle(
                 fontSize: mainSize,
                 color:
-                    bz3 ? const Color(0xCCFFFFFF) : AtlasTokens.t85)),
+                    bz3 ? context.colors.atlas.t80 : context.colors.atlas.t85)),
         if (!bz3)
           TextSpan(
               text: ', ${S.of('measure.chip_rec_tail')}',
               style: TextStyle(
-                  fontSize: mainSize, color: AtlasTokens.t40)),
+                  fontSize: mainSize, color: context.colors.atlas.t40)),
       ]));
     }
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(999),
       ),
       padding: bz3
@@ -612,7 +612,7 @@ class _BandBarCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: bz3
@@ -625,15 +625,15 @@ class _BandBarCard extends StatelessWidget {
               style: TextStyle(
                   fontSize: bz3 ? 16 : 18,
                   fontWeight: FontWeight.w500,
-                  color: AtlasTokens.t85)),
+                  color: context.colors.atlas.t85)),
           SizedBox(height: bz3 ? 4 : 6),
           Text(S.of('measure.chart_sub'),
               style: TextStyle(
-                  fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40)),
+                  fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t40)),
           SizedBox(height: bz3 ? 12 : 14),
           SizedBox(
             height: bz3 ? 140 : 180,
-            child: _chart(bands, earned, bestBand, top, bottom),
+            child: _chart(context.colors, bands, earned, bestBand, top, bottom),
           ),
           SizedBox(height: bz3 ? 12 : 14),
           Text(
@@ -643,13 +643,13 @@ class _BandBarCard extends StatelessWidget {
               style: TextStyle(
                   fontSize: 11,
                   height: 1.35,
-                  color: AtlasTokens.t40)),
+                  color: context.colors.atlas.t40)),
         ],
       ),
     );
   }
 
-  Widget _chart(List<int> bands, Map<int, double> earned, int? bestBand,
+  Widget _chart(AppColors colors, List<int> bands, Map<int, double> earned, int? bestBand,
       double top, double bottom) {
     // Three Y labels computed from the data range — never literals, or
     // a winter atlas would draw off the top of the card.
@@ -669,9 +669,9 @@ class _BandBarCard extends StatelessWidget {
           show: true,
           border: Border(
             left: BorderSide(
-                color: AtlasTokens.line, width: bz3 ? 1.5 : 2),
+                color: colors.atlas.line, width: bz3 ? 1.5 : 2),
             bottom: BorderSide(
-                color: AtlasTokens.line, width: bz3 ? 1.5 : 2),
+                color: colors.atlas.line, width: bz3 ? 1.5 : 2),
           ),
         ),
         titlesData: FlTitlesData(
@@ -693,7 +693,7 @@ class _BandBarCard extends StatelessWidget {
                   child: Text(v.toStringAsFixed(0),
                       style: TextStyle(
                           fontSize: bz3 ? 10 : 11,
-                          color: AtlasTokens.t35,
+                          color: colors.atlas.t35,
                           fontFeatures: const [
                             FontFeature.tabularFigures()
                           ])),
@@ -716,7 +716,7 @@ class _BandBarCard extends StatelessWidget {
                   child: Text('${bands[i]}',
                       style: TextStyle(
                           fontSize: bz3 ? 10 : 11,
-                          color: AtlasTokens.t35,
+                          color: colors.atlas.t35,
                           fontFeatures: const [
                             FontFeature.tabularFigures()
                           ])),
@@ -736,10 +736,10 @@ class _BandBarCard extends StatelessWidget {
                 toY: earned[bands[i]] ?? top * 0.06,
                 width: bz3 ? 8 : 10,
                 color: earned[bands[i]] == null
-                    ? AtlasTokens.chartBarIdle
+                    ? colors.atlas.chartBarIdle
                     : (bands[i] == bestBand
-                        ? AtlasTokens.progress
-                        : AtlasTokens.chartBarEarned),
+                        ? colors.atlas.progress
+                        : colors.atlas.chartBarEarned),
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(4)),
               ),
@@ -780,13 +780,13 @@ class _ZeroTo100Card extends StatelessWidget {
     final runs = session?.runs ?? const <ZeroTo100Run>[];
     final titleRow = <Widget>[
       Icon(Icons.timer_outlined,
-          size: bz3 ? 18 : 22, color: AtlasTokens.info),
+          size: bz3 ? 18 : 22, color: context.colors.atlas.info),
       SizedBox(width: bz3 ? 8 : 10),
       Text(S.of('measure.z100_title'),
           style: TextStyle(
               fontSize: bz3 ? 14 : 16,
               fontWeight: FontWeight.w500,
-              color: bz3 ? const Color(0xB3FFFFFF) : AtlasTokens.t85)),
+              color: bz3 ? context.colors.atlas.t70 : context.colors.atlas.t85)),
     ];
     final Widget content;
     if (runs.isEmpty && firstEntry) {
@@ -799,7 +799,7 @@ class _ZeroTo100Card extends StatelessWidget {
               style: TextStyle(
                   fontSize: bz3 ? 11 : 12,
                   height: 1.4,
-                  color: AtlasTokens.t50)),
+                  color: context.colors.atlas.t50)),
         ],
       );
     } else if (runs.isEmpty) {
@@ -816,7 +816,7 @@ class _ZeroTo100Card extends StatelessWidget {
           SizedBox(height: bz3 ? 6 : 8),
           Text(S.of('measure.z100_ready'),
               style: TextStyle(
-                  fontSize: bz3 ? 11 : 12, color: AtlasTokens.t50)),
+                  fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t50)),
         ],
       );
     } else {
@@ -835,30 +835,30 @@ class _ZeroTo100Card extends StatelessWidget {
                   style: TextStyle(
                       fontSize: bz3 ? 24 : 32,
                       fontWeight: FontWeight.w700,
-                      color: AtlasTokens.t100,
+                      color: context.colors.atlas.t100,
                       fontFeatures: const [
                         FontFeature.tabularFigures()
                       ])),
               SizedBox(width: bz3 ? 6 : 8),
               Text(S.of('measure.z100_sec'),
                   style: TextStyle(
-                      fontSize: bz3 ? 13 : 16, color: AtlasTokens.t50)),
+                      fontSize: bz3 ? 13 : 16, color: context.colors.atlas.t50)),
               const Spacer(),
               Text('${S.of('measure.z100_last')}, ${_fmtDay(last.tsMs)}',
                   style: TextStyle(
-                      fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40)),
+                      fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t40)),
             ],
           ),
           SizedBox(height: bz3 ? 6 : 8),
           Text(S.of('measure.z100_ready'),
               style: TextStyle(
-                  fontSize: bz3 ? 11 : 12, color: AtlasTokens.t50)),
+                  fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t50)),
         ],
       );
     }
     return Container(
       decoration: BoxDecoration(
-        color: bz3 ? AtlasTokens.cardMuted : AtlasTokens.card,
+        color: bz3 ? context.colors.atlas.cardMuted : context.colors.atlas.card,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: bz3
@@ -907,14 +907,14 @@ class _IntentCard extends StatelessWidget {
         padding: EdgeInsets.only(top: 12 * k),
         child: Container(
           decoration: BoxDecoration(
-            color: AtlasTokens.cardMuted,
+            color: context.colors.atlas.cardMuted,
             borderRadius: BorderRadius.circular(12 * k),
           ),
           padding: EdgeInsets.symmetric(
               horizontal: 18 * k, vertical: 14 * k),
           child: Row(
             children: [
-              Icon(Icons.flag, size: 18 * k, color: AtlasTokens.t35),
+              Icon(Icons.flag, size: 18 * k, color: context.colors.atlas.t35),
               SizedBox(width: 12 * k),
               Expanded(
                 child: Column(
@@ -926,11 +926,11 @@ class _IntentCard extends StatelessWidget {
                           .replaceFirst('{v}', '${taken.band}')
                           .replaceFirst('{w}', _windowWord(taken.window)),
                       style: TextStyle(
-                          fontSize: 13 * k, color: AtlasTokens.t85),
+                          fontSize: 13 * k, color: context.colors.atlas.t85),
                     ),
                     Text(S.of('measure.intent_taken_note'),
                         style: TextStyle(
-                            fontSize: 11 * k, color: AtlasTokens.t40)),
+                            fontSize: 11 * k, color: context.colors.atlas.t40)),
                   ],
                 ),
               ),
@@ -938,7 +938,7 @@ class _IntentCard extends StatelessWidget {
                 onPressed: sp.clearAtlasIntent,
                 child: Text(S.of('measure.intent_drop'),
                     style: TextStyle(
-                        fontSize: 12 * k, color: AtlasTokens.t50)),
+                        fontSize: 12 * k, color: context.colors.atlas.t50)),
               ),
             ],
           ),
@@ -961,7 +961,7 @@ class _IntentCard extends StatelessWidget {
       padding: EdgeInsets.only(top: 12 * k),
       child: Container(
         decoration: BoxDecoration(
-          color: AtlasTokens.card,
+          color: context.colors.atlas.card,
           borderRadius: BorderRadius.circular(12 * k),
         ),
         padding: EdgeInsets.all(14 * k),
@@ -970,13 +970,13 @@ class _IntentCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.flag, size: 20 * k, color: AtlasTokens.info),
+                Icon(Icons.flag, size: 20 * k, color: context.colors.atlas.info),
                 SizedBox(width: 10 * k),
                 Text(S.of('measure.intent_title'),
                     style: TextStyle(
                         fontSize: 14 * k,
                         fontWeight: FontWeight.w500,
-                        color: AtlasTokens.t100)),
+                        color: context.colors.atlas.t100)),
               ],
             ),
             SizedBox(height: 12 * k),
@@ -989,7 +989,7 @@ class _IntentCard extends StatelessWidget {
               style: TextStyle(
                   fontSize: 17 * k,
                   fontWeight: FontWeight.w700,
-                  color: AtlasTokens.t100,
+                  color: context.colors.atlas.t100,
                   fontFeatures: const [FontFeature.tabularFigures()]),
             ),
             SizedBox(height: 8 * k),
@@ -998,7 +998,7 @@ class _IntentCard extends StatelessWidget {
                     ? S.of('measure.intent_new')
                     : S.of('measure.intent_refine'),
                 style: TextStyle(
-                    fontSize: 12 * k, color: AtlasTokens.t50)),
+                    fontSize: 12 * k, color: context.colors.atlas.t50)),
             if (t != null)
               Padding(
                 padding: EdgeInsets.only(top: 4 * k),
@@ -1007,15 +1007,15 @@ class _IntentCard extends StatelessWidget {
                         .of('measure.intent_ctx')
                         .replaceFirst('{t}', '${t.round()}'),
                     style: TextStyle(
-                        fontSize: 12 * k, color: AtlasTokens.t40)),
+                        fontSize: 12 * k, color: context.colors.atlas.t40)),
               ),
             SizedBox(height: 14 * k),
             Row(
               children: [
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AtlasTokens.progress,
-                    foregroundColor: AtlasTokens.onProgress,
+                    backgroundColor: context.colors.atlas.progress,
+                    foregroundColor: context.colors.atlas.onProgress,
                     shape: const StadiumBorder(),
                     padding: EdgeInsets.symmetric(
                         horizontal: 20 * k, vertical: 9 * k),
@@ -1029,8 +1029,8 @@ class _IntentCard extends StatelessWidget {
                 SizedBox(width: 8 * k),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0x2EFFFFFF)),
-                    foregroundColor: AtlasTokens.t60,
+                    side: BorderSide(color: context.colors.atlas.outline18),
+                    foregroundColor: context.colors.atlas.t60,
                     shape: const StadiumBorder(),
                     padding: EdgeInsets.symmetric(
                         horizontal: 20 * k, vertical: 9 * k),
@@ -1089,7 +1089,7 @@ class _AtlasEntryCard extends StatelessWidget {
     final enabled = data != null;
     final body = Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.card,
+        color: context.colors.atlas.card,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: bz3
@@ -1102,13 +1102,13 @@ class _AtlasEntryCard extends StatelessWidget {
                 Row(
                   children: [
                     Icon(Icons.grid_view,
-                        size: bz3 ? 18 : 22, color: AtlasTokens.info),
+                        size: bz3 ? 18 : 22, color: context.colors.atlas.info),
                     SizedBox(width: bz3 ? 8 : 10),
                     Text(S.of('atlas.title'),
                         style: TextStyle(
                             fontSize: bz3 ? 14 : 16,
                             fontWeight: FontWeight.w500,
-                            color: AtlasTokens.t85)),
+                            color: context.colors.atlas.t85)),
                   ],
                 ),
                 SizedBox(height: bz3 ? 10 : 12),
@@ -1126,25 +1126,25 @@ class _AtlasEntryCard extends StatelessWidget {
                     style: TextStyle(
                         fontSize: bz3 ? 11 : 12,
                         height: 1.4,
-                        color: AtlasTokens.t50)),
+                        color: context.colors.atlas.t50)),
               ],
             )
           : Row(
               children: [
                 Icon(Icons.grid_view,
-                    size: bz3 ? 18 : 22, color: AtlasTokens.info),
+                    size: bz3 ? 18 : 22, color: context.colors.atlas.info),
                 SizedBox(width: bz3 ? 8 : 10),
                 Expanded(
                   child: Text(
                     '${S.of('atlas.title')}: $counts',
                     style: TextStyle(
-                        fontSize: bz3 ? 13 : 16, color: AtlasTokens.t85),
+                        fontSize: bz3 ? 13 : 16, color: context.colors.atlas.t85),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 SizedBox(width: bz3 ? 8 : 10),
                 Icon(Icons.chevron_right,
-                    size: bz3 ? 18 : 20, color: AtlasTokens.t40),
+                    size: bz3 ? 18 : 20, color: context.colors.atlas.t40),
               ],
             ),
     );
@@ -1201,7 +1201,7 @@ class _SyncCard extends StatelessWidget {
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: AtlasTokens.card,
+          color: context.colors.atlas.card,
           borderRadius: BorderRadius.circular(radius),
         ),
         padding: bz3
@@ -1210,7 +1210,7 @@ class _SyncCard extends StatelessWidget {
         child: Row(
           children: [
             Icon(Icons.cloud_done,
-                size: bz3 ? 18 : 22, color: AtlasTokens.info),
+                size: bz3 ? 18 : 22, color: context.colors.atlas.info),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1220,18 +1220,18 @@ class _SyncCard extends StatelessWidget {
                       style: TextStyle(
                           fontSize: bz3 ? 14 : 16,
                           fontWeight: FontWeight.w500,
-                          color: AtlasTokens.t85)),
+                          color: context.colors.atlas.t85)),
                   SizedBox(height: bz3 ? 4 : 6),
                   Text(S.of('measure.sync_sub'),
                       style: TextStyle(
-                          fontSize: bz3 ? 11 : 12, color: AtlasTokens.t40),
+                          fontSize: bz3 ? 11 : 12, color: context.colors.atlas.t40),
                       overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
             const SizedBox(width: 10),
             Icon(Icons.chevron_right,
-                size: bz3 ? 18 : 20, color: AtlasTokens.t40),
+                size: bz3 ? 18 : 20, color: context.colors.atlas.t40),
           ],
         ),
       ),
@@ -1250,16 +1250,6 @@ class _RevealCard extends StatelessWidget {
     required this.reveals,
     required this.onOk,
   });
-
-  // Токены §2 дизайн-контракта.
-  static const Color _bg = Color(0xFF141F1A); // revealBg
-  static const Color _border = Color(0x405CE85C); // rgba(92,232,92,.25)
-  static const Color _success = Color(0xFF5CE85C); // check_circle
-  static const Color _info = Color(0xFF81D4FA); // grid_view (cell_new)
-  static const Color _silver = Color(0xFFB9C4CE);
-  static const Color _gold = Color(0xFFE9C46A);
-  static const Color _progress = Color(0xFF1DE9B6); // кнопка «Ок»
-  static const Color _onProgress = Color(0xFF00251C);
 
   static int _typeRank(String t) =>
       t == 'band_matured' ? 0 : (t == 'star_up' ? 1 : 2);
@@ -1318,15 +1308,15 @@ class _RevealCard extends StatelessWidget {
     }
   }
 
-  Widget _iconFor(Map<String, dynamic> p, String type) {
+  Widget _iconFor(AppColors colors, Map<String, dynamic> p, String type) {
     switch (type) {
       case 'band_matured':
-        return const Icon(Icons.check_circle, size: 28, color: _success);
+        return Icon(Icons.check_circle, size: 28, color: colors.atlas.success);
       case 'star_up':
         return Icon(Icons.star,
-            size: 28, color: p['level'] == 'gold' ? _gold : _silver);
+            size: 28, color: p['level'] == 'gold' ? colors.atlas.markFifteen : colors.atlas.markFive);
       default:
-        return const Icon(Icons.grid_view, size: 28, color: _info);
+        return Icon(Icons.grid_view, size: 28, color: colors.atlas.info);
     }
   }
 
@@ -1366,8 +1356,8 @@ class _RevealCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: _bg,
-        border: Border.all(color: _border),
+        color: context.colors.atlas.revealBg,
+        border: Border.all(color: context.colors.atlas.revealBorder),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: EdgeInsets.all(bz3 ? 12 : 14),
@@ -1377,7 +1367,7 @@ class _RevealCard extends StatelessWidget {
           // 1. Строка поездки.
           Text(tripLine,
               style: TextStyle(
-                  fontSize: 16, color: Colors.white.withOpacity(0.85))),
+                  fontSize: 16, color: context.colors.fg.white.withOpacity(0.85))),
           // 2. Reveal-события 0…N.
           for (final r in sorted)
             Padding(
@@ -1385,12 +1375,12 @@ class _RevealCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _iconFor(_payload(r), r.type),
+                  _iconFor(context.colors, _payload(r), r.type),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(_lineFor(_payload(r), r.type),
-                        style: const TextStyle(
-                            fontSize: 16, color: Colors.white)),
+                        style: TextStyle(
+                            fontSize: 16, color: context.colors.fg.white)),
                   ),
                 ],
               ),
@@ -1399,12 +1389,12 @@ class _RevealCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Divider(
-                height: 1, color: Colors.white.withOpacity(0.08)),
+                height: 1, color: context.colors.line.white.withOpacity(0.08)),
           ),
           // 4. Микро-лут (всегда при видимой карточке, §138).
           Text(lootLine,
               style: TextStyle(
-                  fontSize: 12, color: Colors.white.withOpacity(0.6))),
+                  fontSize: 12, color: context.colors.fg.white.withOpacity(0.6))),
           // 5. Предвкушение (white .4, если есть; грубое, без
           // чисел-целей — инвариант И2).
           if (soonBand != null)
@@ -1416,15 +1406,15 @@ class _RevealCard extends StatelessWidget {
                       .replaceFirst('{v}', '$soonBand'),
                   style: TextStyle(
                       fontSize: 12,
-                      color: Colors.white.withOpacity(0.4))),
+                      color: context.colors.fg.white.withOpacity(0.4))),
             ),
           // 6. Кнопка «Ок» (pill, progress/onProgress, цель ≥48 dp).
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _progress,
-                foregroundColor: _onProgress,
+                backgroundColor: context.colors.atlas.progress,
+                foregroundColor: context.colors.atlas.onProgress,
                 shape: const StadiumBorder(),
                 // vertical 16 НЕ уменьшается вместе с кеглем: канон
                 // §6.3 требует цель нажатия ≥48 dp, а 13 pt при

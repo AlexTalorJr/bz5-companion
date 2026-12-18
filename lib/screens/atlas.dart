@@ -23,7 +23,7 @@ import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import '../services/speed_profile_service.dart';
-import '../theme/atlas_tokens.dart';
+import '../theme/app_colors.dart';
 import '../widgets/atlas_export.dart';
 import '../widgets/atlas_grid.dart';
 import '../widgets/responsive.dart';
@@ -106,7 +106,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
     final k = wide ? 1.7 : (bz3 ? 1.35 : 1.0);
 
     return Scaffold(
-      backgroundColor: AtlasTokens.bg,
+      backgroundColor: context.colors.atlas.bg,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -120,7 +120,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                   padding: const EdgeInsets.all(20),
                   children: [
                     Text('${S.of('atlas.load_failed')} ${snap.error}',
-                        style: const TextStyle(color: AtlasTokens.t60)),
+                        style: TextStyle(color: context.colors.atlas.t60)),
                   ],
                 );
               }
@@ -157,7 +157,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                           style: TextStyle(
                               fontSize: 12 * k,
                               height: 1.5,
-                              color: AtlasTokens.info)),
+                              color: context.colors.atlas.info)),
                       SizedBox(height: 10 * k),
                     ],
                     AtlasGrid(
@@ -187,7 +187,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                           style: TextStyle(
                               fontSize: 11 * k,
                               height: 1.5,
-                              color: AtlasTokens.t45)),
+                              color: context.colors.atlas.t45)),
                     ],
                     // A picker is a picker: the legend, the prose and the
                     // year row are noise while choosing a goal.
@@ -200,13 +200,13 @@ class _AtlasScreenState extends State<AtlasScreen> {
                         style: TextStyle(
                             fontSize: 11 * k,
                             height: 1.55,
-                            color: AtlasTokens.t45),
+                            color: context.colors.atlas.t45),
                       ),
                       if (onHeadUnit) ...[
                         SizedBox(height: 8 * k),
                         Text(S.of('atlas.view_only'),
                             style: TextStyle(
-                                fontSize: 11 * k, color: AtlasTokens.t40)),
+                                fontSize: 11 * k, color: context.colors.atlas.t40)),
                       ],
                       SizedBox(height: 16 * k),
                       AtlasYearRow(data: data, scaleFactor: k),
@@ -245,7 +245,7 @@ class _Header extends StatelessWidget {
         if (canPop) ...[
           IconButton(
             icon: Icon(Icons.arrow_back, size: 22 * k),
-            color: AtlasTokens.t85,
+            color: context.colors.atlas.t85,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             onPressed: () => Navigator.of(context).maybePop(),
@@ -256,19 +256,19 @@ class _Header extends StatelessWidget {
             style: TextStyle(
                 fontSize: 22 * k,
                 fontWeight: FontWeight.w500,
-                color: AtlasTokens.t100)),
+                color: context.colors.atlas.t100)),
         const Spacer(),
         // Counter is CUMULATIVE («сколько накоплено»), never a remainder
         // — a remainder would be a completion percentage (И2).
         Text(
           atlasCountsLabel(data.cellCount, data.bandCount),
-          style: TextStyle(fontSize: 11.5 * k, color: AtlasTokens.t50),
+          style: TextStyle(fontSize: 11.5 * k, color: context.colors.atlas.t50),
         ),
         if (showExport) ...[
           SizedBox(width: 6 * k),
           IconButton(
             icon: Icon(Icons.ios_share, size: 20 * k),
-            color: AtlasTokens.t60,
+            color: context.colors.atlas.t60,
             tooltip: S.of('export.share'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -301,7 +301,7 @@ class _SeasonLine extends StatelessWidget {
             .replaceFirst('{hi}', '$hi');
     return Text(text,
         style: TextStyle(
-            fontSize: 11.5 * scaleFactor, color: AtlasTokens.t50));
+            fontSize: 11.5 * scaleFactor, color: context.colors.atlas.t50));
   }
 }
 
@@ -332,7 +332,7 @@ class _TabPills extends StatelessWidget {
             onTap: () => onChanged(i),
             child: Container(
               decoration: BoxDecoration(
-                color: i == index ? AtlasTokens.cardActive : null,
+                color: i == index ? context.colors.atlas.cardActive : null,
                 borderRadius: BorderRadius.circular(999),
               ),
               padding: EdgeInsets.symmetric(
@@ -342,7 +342,7 @@ class _TabPills extends StatelessWidget {
                     fontSize: 12.5 * k,
                     fontWeight:
                         i == index ? FontWeight.w500 : FontWeight.w400,
-                    color: i == index ? AtlasTokens.t100 : AtlasTokens.t50,
+                    color: i == index ? context.colors.atlas.t100 : context.colors.atlas.t50,
                   )),
             ),
           ),
@@ -362,13 +362,13 @@ class _StubCard extends StatelessWidget {
     final k = scaleFactor;
     return Container(
       decoration: BoxDecoration(
-        color: AtlasTokens.cardMuted,
+        color: context.colors.atlas.cardMuted,
         borderRadius: BorderRadius.circular(16 * k),
       ),
       padding: EdgeInsets.symmetric(horizontal: 18 * k, vertical: 22 * k),
       child: Text(S.of('atlas.stub'),
           style: TextStyle(
-              fontSize: 12 * k, height: 1.5, color: AtlasTokens.t45)),
+              fontSize: 12 * k, height: 1.5, color: context.colors.atlas.t45)),
     );
   }
 }

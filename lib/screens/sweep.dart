@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
 import 'sweep_results.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.14: In-car DID sweep launcher.
 ///
@@ -254,7 +255,7 @@ class _SweepScreenState extends State<SweepScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 16),
-          const Icon(Icons.search, size: 64, color: Colors.lightBlueAccent),
+          Icon(Icons.search, size: 64, color: context.colors.fg.lightBlueAccent),
           const SizedBox(height: 16),
           Text(S.of('sw.in_progress'),
               textAlign: TextAlign.center,
@@ -269,15 +270,15 @@ class _SweepScreenState extends State<SweepScreen> {
                   .replaceFirst('{n}', '${svc.sweepQueueTotal}')
                   .replaceFirst('{tx}', svc.sweepQueueTx),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: TextStyle(fontSize: 14, color: context.colors.fg.grey),
             ),
           ],
           const SizedBox(height: 24),
           LinearProgressIndicator(
             value: svc.sweepProgress,
             minHeight: 8,
-            backgroundColor: Colors.grey.shade800,
-            valueColor: const AlwaysStoppedAnimation(Colors.lightBlueAccent),
+            backgroundColor: context.colors.bg.grey800,
+            valueColor: AlwaysStoppedAnimation(context.colors.fg.lightBlueAccent),
           ),
           const SizedBox(height: 12),
           Row(
@@ -292,25 +293,25 @@ class _SweepScreenState extends State<SweepScreen> {
                       fontSize: 14,
                       fontFeatures: [FontFeature.tabularFigures()])),
               Text(S.of('sw.eta_fmt').replaceFirst('{t}', etaStr),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey,
+                      color: context.colors.fg.grey,
                       fontFeatures: [FontFeature.tabularFigures()])),
             ],
           ),
           const SizedBox(height: 24),
           Card(
-            color: Colors.black.withValues(alpha: 0.4),
+            color: context.colors.bg.black.withValues(alpha: 0.4),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('sw.current_did'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(height: 4),
                   Text('0x${svc.sweepCurrentDid}',
                       style: const TextStyle(
@@ -326,8 +327,8 @@ class _SweepScreenState extends State<SweepScreen> {
             icon: const Icon(Icons.stop),
             label: Text(S.of('sw.cancel')),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+              backgroundColor: context.colors.bg.redAccent,
+              foregroundColor: context.colors.fg.white,
               minimumSize: const Size.fromHeight(56),
             ),
             onPressed: () => svc.cancelSweep(),
@@ -347,7 +348,7 @@ class _SweepScreenState extends State<SweepScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.bluetooth_disabled,
-                  size: 56, color: Colors.grey.shade600),
+                  size: 56, color: context.colors.fg.grey600),
               const SizedBox(height: 16),
               Text(S.of('common.not_connected_title'),
                   style: const TextStyle(fontSize: 16)),
@@ -355,7 +356,7 @@ class _SweepScreenState extends State<SweepScreen> {
               Text(
                 S.of('sw.connect_hint'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
               ),
             ],
           ),
@@ -375,10 +376,10 @@ class _SweepScreenState extends State<SweepScreen> {
       children: [
         if (busyReason != null) ...[
           Card(
-            color: Colors.orange.shade900.withValues(alpha: 0.3),
+            color: context.colors.bg.orange900.withValues(alpha: 0.3),
             child: ListTile(
               leading:
-                  const Icon(Icons.lock_outline, color: Colors.orangeAccent),
+                  Icon(Icons.lock_outline, color: context.colors.fg.orangeAccent),
               title: Text(busyReason),
               subtitle: Text(S.of('sw.busy_note')),
             ),
@@ -387,9 +388,9 @@ class _SweepScreenState extends State<SweepScreen> {
         ],
         if (_justFinishedRunIds != null) ...[
           Card(
-            color: Colors.green.shade900.withValues(alpha: 0.3),
+            color: context.colors.bg.green900.withValues(alpha: 0.3),
             child: ListTile(
-              leading: const Icon(Icons.check_circle, color: Colors.greenAccent),
+              leading: Icon(Icons.check_circle, color: context.colors.fg.greenAccent),
               title: Text(S.of('sw.complete')),
               subtitle: Text(_justFinishedRunIds!.length == 1
                   ? S
@@ -517,10 +518,10 @@ class _SweepScreenState extends State<SweepScreen> {
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text(title,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1.5,
-                color: Colors.grey,
+                color: context.colors.fg.grey,
                 fontWeight: FontWeight.w500)),
       );
 
@@ -536,7 +537,7 @@ class _SweepScreenState extends State<SweepScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(preset.name),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -554,7 +555,7 @@ class _SweepScreenState extends State<SweepScreen> {
             const SizedBox(height: 12),
             Text(
               S.of('sw.confirm_note'),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: ctx.colors.fg.grey),
             ),
           ],
         ),
@@ -661,14 +662,14 @@ class _PresetTile extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: Icon(Icons.flash_on,
-            color: enabled ? Colors.lightBlueAccent : Colors.grey),
+            color: enabled ? context.colors.fg.lightBlueAccent : context.colors.fg.grey),
         title: Text(preset.name,
-            style: TextStyle(color: enabled ? null : Colors.grey)),
+            style: TextStyle(color: enabled ? null : context.colors.fg.grey)),
         subtitle: Text(preset.description,
             style: TextStyle(
                 fontSize: 12,
-                color: enabled ? null : Colors.grey.shade700)),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                color: enabled ? null : context.colors.fg.grey700)),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         onTap: onTap,
         enabled: enabled,
       ),

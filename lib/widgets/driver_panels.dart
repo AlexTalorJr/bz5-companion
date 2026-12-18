@@ -42,6 +42,7 @@ import '../services/energy_split_service.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import 'energy_split_bar.dart';
+import '../theme/app_colors.dart';
 
 /// Speed (huge) + status strip (Pack V / Bat / PDU temps).
 ///
@@ -104,8 +105,8 @@ class SpeedAndStatusStrip extends StatelessWidget {
     final inverterTempC = hal.halInverterTempC;
 
     final hvColor = (hvBus != null && hvBus < 390)
-        ? Colors.redAccent
-        : Colors.white70;
+        ? context.colors.fg.redAccent
+        : context.colors.fg.white70;
 
     // v0.1.29+115: three tiers. `roomy` (BZ3 Driver) sits between compact
     // (dashboard tall) and full (BZ5 wide) — the 210 dp slot fits a much
@@ -135,7 +136,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
             style: TextStyle(
                 fontSize: speedFontSize,
                 fontWeight: FontWeight.w400,
-                color: Colors.white,
+                color: context.colors.fg.white,
                 height: 0.85),
           ),
           SizedBox(width: compact ? 4 : 8),
@@ -144,7 +145,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
             child: Text('km/h',
                 style: TextStyle(
                     fontSize: unitFontSize,
-                    color: Colors.grey,
+                    color: context.colors.fg.grey,
                     fontWeight: FontWeight.w300)),
           ),
         ],
@@ -156,7 +157,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Row(
         children: [
-          Icon(Icons.bolt, size: iconSize, color: Colors.yellowAccent),
+          Icon(Icons.bolt, size: iconSize, color: context.colors.fg.yellowAccent),
           SizedBox(width: compact ? 3 : 4),
           Text(
               packFromCells != null
@@ -181,12 +182,12 @@ class SpeedAndStatusStrip extends StatelessWidget {
                     fontSize: statusFontSize,
                     fontWeight: FontWeight.w400,
                     color: current.held
-                        ? Colors.grey
+                        ? context.colors.fg.grey
                         : current.amps < -3
-                            ? Colors.greenAccent
-                            : Colors.white70)),
+                            ? context.colors.fg.greenAccent
+                            : context.colors.fg.white70)),
           SizedBox(width: compact ? 12 : 24),
-          Icon(Icons.thermostat, size: iconSize, color: Colors.orangeAccent),
+          Icon(Icons.thermostat, size: iconSize, color: context.colors.fg.orangeAccent),
           SizedBox(width: compact ? 3 : 4),
           Text(
               batTemp != null
@@ -195,10 +196,10 @@ class SpeedAndStatusStrip extends StatelessWidget {
               style: TextStyle(
                   fontSize: statusFontSize,
                   fontWeight: FontWeight.w400,
-                  color: Colors.white70)),
+                  color: context.colors.fg.white70)),
           SizedBox(width: compact ? 12 : 24),
           Icon(Icons.device_thermostat,
-              size: iconSize, color: Colors.deepOrangeAccent),
+              size: iconSize, color: context.colors.fg.deepOrangeAccent),
           SizedBox(width: compact ? 3 : 4),
           Text(
               halInvActive
@@ -213,7 +214,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
               style: TextStyle(
                   fontSize: statusFontSize,
                   fontWeight: FontWeight.w400,
-                  color: Colors.white70)),
+                  color: context.colors.fg.white70)),
         ],
       ),
     );
@@ -239,11 +240,11 @@ class SpeedAndStatusStrip extends StatelessWidget {
         duration: const Duration(milliseconds: 120),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFFF3B30),
+            color: context.colors.bg.brakeBar,
             borderRadius: BorderRadius.circular(barSlotHeight / 2),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x80FF3B30),
+                color: context.colors.bg.brakeGlow,
                 blurRadius: 8,
                 spreadRadius: 0.5,
               ),
@@ -263,7 +264,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
                 style: TextStyle(
                     fontSize: compact ? 10 : 12,
                     letterSpacing: compact ? 1.0 : 1.5,
-                    color: Colors.grey)),
+                    color: context.colors.fg.grey)),
             // v0.1.29+66: the temporary +64 HAL·OBD2 dual-readout is gone —
             // HAL speed was confirmed against both OBD2 and the cluster on
             // live drives (tracks the cluster, 1–3 km/h truer than OBD2).
@@ -411,7 +412,7 @@ class TripMetricsPanel extends StatelessWidget {
               // see a flashing red number from early-trip noise.
               valueColor: tripAgeSec < 120 || consumption == null
                   ? null
-                  : consumptionColor(consumption)),
+                  : consumptionColor(context.colors, consumption)),
         ),
       ],
     );
@@ -461,31 +462,31 @@ class TripMetricsPanel extends StatelessWidget {
             Row(
               children: [
                 Icon(Icons.timeline,
-                    size: compact ? 12 : 14, color: Colors.grey),
+                    size: compact ? 12 : 14, color: context.colors.fg.grey),
                 const SizedBox(width: 6),
                 Text(S.of('drv.this_trip'),
                     style: TextStyle(
                         fontSize: compact ? 10 : 11,
                         letterSpacing: 1.5,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
                 const SizedBox(width: 10),
                 Text(tripIdLabel,
                     style: TextStyle(
-                        fontSize: compact ? 10 : 11, color: Colors.grey)),
+                        fontSize: compact ? 10 : 11, color: context.colors.fg.grey)),
                 const Spacer(),
                 if (tripCostStr != null) ...[
                   Text(S.of('drv.trip_cost'),
                       style: TextStyle(
                           fontSize: compact ? 9 : 10,
                           letterSpacing: 1.2,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(width: 8),
                   Text(
                     tripCostStr,
                     style: TextStyle(
                       fontSize: compact ? 18 : 22,
                       fontWeight: FontWeight.w500,
-                      color: Colors.amberAccent,
+                      color: context.colors.fg.amberAccent,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -503,7 +504,7 @@ class TripMetricsPanel extends StatelessWidget {
             // separator. Wide mode (driver_view_wide.dart) already
             // had Expanded — unchanged.
             Expanded(child: row1),
-            Divider(height: compact ? 16 : 16, color: Colors.white24),
+            Divider(height: compact ? 16 : 16, color: context.colors.line.white24),
             Expanded(child: row2),
             // v0.2.26+225: живое накопленное разделение энергии — одна
             // строка снизу. Ряды выше в Expanded и уступают ей высоту.
@@ -556,20 +557,20 @@ class _LiveEnergySplitRow extends StatelessWidget {
                   style: TextStyle(
                       fontSize: compact ? 9 : 10,
                       letterSpacing: 1.2,
-                      color: Colors.grey)),
+                      color: context.colors.fg.grey)),
               const SizedBox(width: 10),
               if (sh == null)
                 Text(S.of('drv.split_calculating'),
-                    style: TextStyle(fontSize: fs, color: Colors.grey))
+                    style: TextStyle(fontSize: fs, color: context.colors.fg.grey))
               else ...[
                 Expanded(child: EnergySplitBar(shares: sh, height: 8)),
                 for (final p in <(double, Color)>[
-                  (sh.motion, EnergySplitBar.motionColor),
-                  (sh.climate, EnergySplitBar.climateColor),
+                  (sh.motion, context.colors.chart.splitMotion),
+                  (sh.climate, context.colors.chart.splitClimate),
                   // v0.2.31+230: у v2 «прочего» нет; v0.2.34+233: и у v2s.
                   // v0.2.38+237: есть, когда в раскладке бортовая сеть 12 В.
                   if (EnergySplitModel.showsOther(v.model, sh.other))
-                    (sh.other, EnergySplitBar.otherColor),
+                    (sh.other, context.colors.chart.splitOther),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(left: 10),
@@ -622,12 +623,12 @@ class ParkedClimateRow extends StatelessWidget {
               style: TextStyle(
                   fontSize: compact ? 9 : 10,
                   letterSpacing: 1.2,
-                  color: Colors.grey)),
+                  color: context.colors.fg.grey)),
           const SizedBox(width: 10),
           Text('${now.toStringAsFixed(1)} kW',
               style: TextStyle(
                   fontSize: fs,
-                  color: EnergySplitBar.climateColor,
+                  color: context.colors.chart.splitClimate,
                   fontFeatures: const [FontFeature.tabularFigures()])),
           const Spacer(),
           Text(
@@ -640,7 +641,7 @@ class ParkedClimateRow extends StatelessWidget {
                   '(${S.of('trip.split_estimate')})'}',
               style: TextStyle(
                   fontSize: fs,
-                  color: Colors.grey,
+                  color: context.colors.fg.grey,
                   fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ),
@@ -731,8 +732,8 @@ class TripCell extends StatelessWidget {
                           : valueFontSize,
                       fontWeight: FontWeight.w300,
                       color: isCalculating
-                          ? Colors.grey
-                          : (valueColor ?? Colors.white),
+                          ? context.colors.fg.grey
+                          : (valueColor ?? context.colors.fg.white),
                       fontStyle: isCalculating
                           ? FontStyle.italic
                           : FontStyle.normal)),
@@ -742,8 +743,8 @@ class TripCell extends StatelessWidget {
                     style: TextStyle(
                         fontSize: unitFontSize,
                         color: isCalculating
-                            ? Colors.grey.shade600
-                            : Colors.grey,
+                            ? context.colors.fg.grey600
+                            : context.colors.fg.grey,
                         fontStyle: isCalculating
                             ? FontStyle.italic
                             : FontStyle.normal)),
@@ -756,7 +757,7 @@ class TripCell extends StatelessWidget {
             style: TextStyle(
                 fontSize: labelFontSize,
                 letterSpacing: 0.5,
-                color: Colors.grey)),
+                color: context.colors.fg.grey)),
       ],
       ),
     );
@@ -775,11 +776,11 @@ class TripCell extends StatelessWidget {
 /// The thresholds align with our anchor: 16.7 kWh/100km on the 32 km
 /// mixed-city trip on 2026-05-19, which felt normal — so 17 is the
 /// lower bound of "spirited".
-Color consumptionColor(double kwh100km) {
-  if (kwh100km < 13) return Colors.greenAccent;
-  if (kwh100km < 17) return Colors.white;
-  if (kwh100km < 22) return Colors.yellowAccent;
-  return Colors.orangeAccent;
+Color consumptionColor(AppColors colors, double kwh100km) {
+  if (kwh100km < 13) return colors.fg.greenAccent;
+  if (kwh100km < 17) return colors.fg.white;
+  if (kwh100km < 22) return colors.fg.yellowAccent;
+  return colors.fg.orangeAccent;
 }
 
 /// v0.1.29+75: HAL-exclusive drive panel — the right half of the driver
@@ -835,7 +836,7 @@ class HalExtrasPanel extends StatelessWidget {
     // the 3-wide grid (~80 dp columns): value 18, unit 10, label 10.
     Widget cell(
         String labelKey, ({String text, bool dim}) d, String unit) {
-      final valueColor = d.dim ? Colors.grey.shade600 : Colors.white;
+      final valueColor = d.dim ? context.colors.fg.grey600 : context.colors.fg.white;
       return Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -861,7 +862,7 @@ class HalExtrasPanel extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 10,
                             color:
-                                d.dim ? Colors.grey.shade700 : Colors.grey)),
+                                d.dim ? context.colors.fg.grey700 : context.colors.fg.grey)),
                   ],
                 ],
               ),
@@ -870,10 +871,10 @@ class HalExtrasPanel extends StatelessWidget {
             Text(S.of(labelKey),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10,
                     height: 1.0,
-                    color: Colors.grey,
+                    color: context.colors.fg.grey,
                     letterSpacing: 0.2)),
           ],
         ),
@@ -931,13 +932,13 @@ class HalExtrasPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.electric_bolt, size: 14, color: Colors.grey),
+                Icon(Icons.electric_bolt, size: 14, color: context.colors.fg.grey),
                 const SizedBox(width: 6),
                 Text(S.of('drv.hal_extras'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.5,
-                        color: Colors.grey)),
+                        color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 4),
@@ -950,9 +951,9 @@ class HalExtrasPanel extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     gridRow([tripA, tripB, rpm]),
-                    const Divider(height: 1, color: Colors.white12),
+                    Divider(height: 1, color: context.colors.line.white12),
                     gridRow([torque, mPower, motorTemp]),
-                    const Divider(height: 1, color: Colors.white12),
+                    Divider(height: 1, color: context.colors.line.white12),
                     gridRow([invTemp]),
                   ],
                 ),

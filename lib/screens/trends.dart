@@ -10,6 +10,7 @@ import '../services/locale_service.dart';
 import '../services/cost_settings.dart';
 import '../services/trend_aggregator.dart';
 import '../widgets/responsive.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.29+35: Trends tab — rebuilt from the ground up.
 ///
@@ -151,7 +152,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.insights, size: 56, color: Colors.grey.shade600),
+            Icon(Icons.insights, size: 56, color: context.colors.fg.grey600),
             const SizedBox(height: 16),
             Text(S.of('trends.empty_title'),
                 style: const TextStyle(fontSize: 15)),
@@ -159,7 +160,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
             Text(
               S.of('trends.empty_hint'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
             ),
           ],
         ),
@@ -338,7 +339,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           title: S.of('trends.cumulative_dist'),
           subtitle: S.of('trends.cumulative_dist_sub'),
           points: agg.cumulativeOdometer,
-          color: Colors.lightBlueAccent,
+          color: context.colors.fg.lightBlueAccent,
           unit: S.of('trends.km'),
           // v0.1.32+131: curved. _LineCard draws with
           // preventCurveOverShooting + 0.25 smoothness, so a monotone
@@ -354,7 +355,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                 .of('trends.cost_by_month_sub')
                 .replaceFirst('{v}', cost.currencySymbol),
             bars: agg.costPerMonth,
-            color: Colors.amberAccent,
+            color: context.colors.fg.amberAccent,
             currency: cost.currencySymbol,
             // Cost is ALWAYS monthly (money per day is noise) — the axis
             // and text fallback keep month labels regardless of window.
@@ -371,7 +372,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           title: S.of('trends.cons_by_period'),
           subtitle: S.of('trends.cons_by_period_sub'),
           bars: agg.consumptionPerPeriod,
-          color: Colors.tealAccent,
+          color: context.colors.fg.tealAccent,
           unit: S.of('trends.kwh100'),
           bucket: bucket,
           footer: consFooter,
@@ -380,7 +381,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           title: S.of('trends.regen_by_period'),
           subtitle: S.of('trends.regen_by_period_sub'),
           bars: agg.regenSharePerPeriod,
-          color: Colors.greenAccent,
+          color: context.colors.fg.greenAccent,
           unit: '%',
           bucket: bucket,
           footer: regenFooter,
@@ -407,7 +408,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           title: S.of('trends.cell_spread'),
           subtitle: S.of('trends.cell_spread_sub'),
           points: cellSpreadPts,
-          color: Colors.orangeAccent,
+          color: context.colors.fg.orangeAccent,
           footer: spreadFooter,
         ),
       ]),
@@ -456,7 +457,7 @@ class _SectionLabel extends StatelessWidget {
           style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Colors.grey.shade500)),
+              color: context.colors.fg.grey)),
     );
   }
 }
@@ -470,22 +471,22 @@ class _TotalsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final isWide = LayoutBreakpoints.useHeadUnitLayout(context);
     final cards = <Widget>[
-      _metric(
+      _metric(context.colors,
           Icons.route,
           S.of('trends.m_dist'),
           S
               .of('trends.m_km_fmt')
               .replaceFirst('{n}', _fmt(agg.totalDistanceKm))),
-      _metric(
+      _metric(context.colors,
           Icons.bolt,
           S.of('trends.m_energy'),
           S
               .of('trends.m_kwh_fmt')
               .replaceFirst('{n}', _fmt(agg.totalEnergyKwh))),
       if (cost.isConfigured)
-        _metric(Icons.payments_outlined, S.of('trends.m_spent'),
+        _metric(context.colors, Icons.payments_outlined, S.of('trends.m_spent'),
             '${cost.currencySymbol} ${_fmt(agg.totalCostMoney)}'),
-      _metric(
+      _metric(context.colors,
           Icons.eco_outlined,
           S.of('trends.m_regen'),
           S
@@ -522,7 +523,7 @@ class _TotalsGrid extends StatelessWidget {
     );
   }
 
-  Widget _metric(IconData icon, String label, String value) {
+  Widget _metric(AppColors colors, IconData icon, String label, String value) {
     return Card(
       // v0.1.33+132: no implicit margin — the wide Row spaces cards itself
       // and the phone GridView has its own crossAxisSpacing; the default
@@ -536,13 +537,13 @@ class _TotalsGrid extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: Colors.grey.shade500),
+                Icon(icon, size: 15, color: colors.fg.grey),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(label,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 12, color: Colors.grey.shade500)),
+                          fontSize: 12, color: colors.fg.grey)),
                 ),
               ],
             ),
@@ -617,13 +618,13 @@ class _ChartCardShell extends StatelessWidget {
               child: Text(subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                  style: TextStyle(fontSize: 10, color: context.colors.fg.grey600)),
             ),
             const SizedBox(height: 8),
             Expanded(child: body),
             const SizedBox(height: 4),
             Text(footer,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                style: TextStyle(fontSize: 10, color: context.colors.fg.grey600)),
           ],
         ),
       ),
@@ -689,14 +690,14 @@ class _LineCard extends StatelessWidget {
       color: color,
       footer: footer,
       body: spots.length < 2
-          ? _notEnough(spots.length)
+          ? _notEnough(context.colors, spots.length)
           : LineChart(
               LineChartData(
                 minY: effectiveMinY,
                 maxY: effectiveMaxY,
                 gridData: const FlGridData(show: false),
-                titlesData: _chartTitles(
-                  bottom: _timeSideTitles(
+                titlesData: _chartTitles(context.colors,
+                  bottom: _timeSideTitles(context.colors,
                     minX: spots.first.x,
                     maxX: spots.last.x,
                   ),
@@ -786,7 +787,7 @@ class _SpreadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = points.length;
     final body = n < 2
-        ? _notEnough(n)
+        ? _notEnough(context.colors, n)
         : Builder(builder: (context) {
             final ys = [for (final p in points) p.y];
             // p95 by rank on a sorted copy (n is small — trips in window).
@@ -821,8 +822,8 @@ class _SpreadCard extends StatelessWidget {
                 minY: 0,
                 maxY: maxY,
                 gridData: const FlGridData(show: false),
-                titlesData: _chartTitles(
-                  bottom: _timeSideTitles(
+                titlesData: _chartTitles(context.colors,
+                  bottom: _timeSideTitles(context.colors,
                     minX: points.first.x,
                     maxX: points.last.x,
                   ),
@@ -897,7 +898,7 @@ class _SohComboCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = Colors.lightGreenAccent;
+    final color = context.colors.fg.lightGreenAccent;
     // Time axis spans BOTH series.
     double minX = double.infinity, maxX = double.negativeInfinity;
     for (final p in bmsPoints) {
@@ -917,14 +918,14 @@ class _SohComboCard extends StatelessWidget {
       color: color,
       footer: footer,
       body: !hasAnything
-          ? _notEnough(0)
+          ? _notEnough(context.colors, 0)
           : LineChart(
               LineChartData(
                 minY: forcedMinY,
                 maxY: forcedMaxY,
                 gridData: const FlGridData(show: false),
-                titlesData: _chartTitles(
-                  bottom: _timeSideTitles(minX: minX, maxX: maxX),
+                titlesData: _chartTitles(context.colors,
+                  bottom: _timeSideTitles(context.colors, minX: minX, maxX: maxX),
                 ),
                 borderData: FlBorderData(show: false),
                 lineBarsData: [
@@ -1009,18 +1010,18 @@ class _BarCard extends StatelessWidget {
       subtitle: subtitle,
       color: color,
       footer: footer,
-      body: _body(),
+      body: _body(context.colors),
     );
   }
 
-  Widget _body() {
-    if (bars.isEmpty) return _notEnough(0);
+  Widget _body(AppColors colors) {
+    if (bars.isEmpty) return _notEnough(colors, 0);
 
     // v0.1.29+45: with one or two months a "bar chart" is just rectangles
     // with no comparison to make. Show the months as text instead — same
     // information, no fake graph. The bar chart re-engages at 3+ months,
     // where there's actually a shape to read.
-    if (bars.length < 3) return _textFallback();
+    if (bars.length < 3) return _textFallback(colors);
 
     double maxV = 0;
     for (final b in bars) {
@@ -1039,8 +1040,8 @@ class _BarCard extends StatelessWidget {
       BarChartData(
         maxY: maxV * 1.1 + 0.1,
         gridData: const FlGridData(show: false),
-        titlesData: _chartTitles(
-          bottom: _periodBarSideTitles(bars, bucket),
+        titlesData: _chartTitles(colors,
+          bottom: _periodBarSideTitles(colors, bars, bucket),
         ),
         borderData: FlBorderData(show: false),
         // v0.1.29+46: BarTouchData in fl_chart 0.68 has no const ctor —
@@ -1078,7 +1079,7 @@ class _BarCard extends StatelessWidget {
                 backDrawRodData: BackgroundBarChartRodData(
                   show: true,
                   toY: maxV * 1.1 + 0.1,
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: colors.chart.white.withValues(alpha: 0.04),
                 ),
               ),
             ]),
@@ -1087,7 +1088,7 @@ class _BarCard extends StatelessWidget {
     );
   }
 
-  Widget _textFallback() {
+  Widget _textFallback(AppColors colors) {
     // v0.1.31+130: label follows the bucket (dd.MM for day bars), value
     // follows the card kind — currency prefixes (unchanged for cost),
     // unit suffixes (consumption / regen).
@@ -1109,7 +1110,7 @@ class _BarCard extends StatelessWidget {
             children: [
               Text(labelFmt(b.start),
                   style: TextStyle(
-                      fontSize: 13, color: Colors.grey.shade400)),
+                      fontSize: 13, color: colors.fg.grey400)),
               Text(valueText(b.value),
                   style: TextStyle(
                       fontSize: 15,
@@ -1164,7 +1165,7 @@ String _fmtMonthRu(DateTime d) {
 /// v0.1.29+44: was `_leftOnlyTitles` — now optionally accepts a bottom
 /// axis. Bottom defaults to hidden (preserves the old behaviour for any
 /// caller that doesn't have a meaningful x-axis to draw).
-FlTitlesData _chartTitles({SideTitles? bottom}) => FlTitlesData(
+FlTitlesData _chartTitles(AppColors colors, {SideTitles? bottom}) => FlTitlesData(
       rightTitles:
           const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -1177,7 +1178,7 @@ FlTitlesData _chartTitles({SideTitles? bottom}) => FlTitlesData(
           reservedSize: 40,
           getTitlesWidget: (v, _) => Text(
             v.toStringAsFixed(v.abs() < 10 ? 1 : 0),
-            style: const TextStyle(fontSize: 10, color: Colors.grey),
+            style: TextStyle(fontSize: 10, color: colors.fg.grey),
           ),
         ),
       ),
@@ -1196,7 +1197,7 @@ FlTitlesData _chartTitles({SideTitles? bottom}) => FlTitlesData(
 /// Returns a no-label SideTitles when the span is degenerate (single
 /// point or all-identical x); the chart still renders, just without
 /// dates underneath — better than an interval of 0 crashing fl_chart.
-SideTitles _timeSideTitles({required double minX, required double maxX}) {
+SideTitles _timeSideTitles(AppColors colors, {required double minX, required double maxX}) {
   final span = maxX - minX;
   if (span <= 0) return const SideTitles(showTitles: false);
   // 3 interior ticks ⇒ partition into 4 segments. Step is the chart x
@@ -1232,7 +1233,7 @@ SideTitles _timeSideTitles({required double minX, required double maxX}) {
         space: 2,
         child: Text(
           fmt(dt),
-          style: const TextStyle(fontSize: 9, color: Colors.grey),
+          style: TextStyle(fontSize: 9, color: colors.fg.grey),
         ),
       );
     },
@@ -1247,7 +1248,7 @@ SideTitles _timeSideTitles({required double minX, required double maxX}) {
 /// pattern on a 12-bucket axis). Format adapts to multi-year ranges.
 /// v0.1.31+130: generalized to both bucket kinds — day buckets label as
 /// "dd.MM", month buckets keep the original month / MM.yy logic.
-SideTitles _periodBarSideTitles(List<PeriodBar> bars, TrendBucket bucket) {
+SideTitles _periodBarSideTitles(AppColors colors, List<PeriodBar> bars, TrendBucket bucket) {
   if (bars.isEmpty) return const SideTitles(showTitles: false);
   final n = bars.length;
   final step = ((n + 3) / 4).floor().clamp(1, n);
@@ -1279,18 +1280,18 @@ SideTitles _periodBarSideTitles(List<PeriodBar> bars, TrendBucket bucket) {
         space: 2,
         child: Text(
           fmt(bars[i].start),
-          style: const TextStyle(fontSize: 9, color: Colors.grey),
+          style: TextStyle(fontSize: 9, color: colors.fg.grey),
         ),
       );
     },
   );
 }
 
-Widget _notEnough(int n) => Center(
+Widget _notEnough(AppColors colors, int n) => Center(
       child: Text(
         n == 0
             ? S.of('common.no_data')
             : S.of('trends.not_enough').replaceFirst('{n}', '$n'),
-        style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+        style: TextStyle(color: colors.fg.grey600, fontSize: 11),
       ),
     );

@@ -871,13 +871,13 @@ MUTATIONS = [
     ('BZ1', ST,
      "      if (context.watch<HalTelemetryService>().canUseHal)\n"
      "        SwitchListTile(\n"
-     "          secondary: const Icon(Icons.play_circle_outline,\n"
-     "              color: Colors.lightBlueAccent),\n"
+     "          secondary: Icon(Icons.play_circle_outline,\n"
+     "              color: context.colors.fg.lightBlueAccent),\n"
      "          title: Text(S.of('settings.autostart.title')),",
      "      if (false)\n"
      "        SwitchListTile(\n"
-     "          secondary: const Icon(Icons.play_circle_outline,\n"
-     "              color: Colors.lightBlueAccent),\n"
+     "          secondary: Icon(Icons.play_circle_outline,\n"
+     "              color: context.colors.fg.lightBlueAccent),\n"
      "          title: Text('settings.autostart.title'),",
      'убрать тумблер из основного списка — он снова достижим только '
      'через 15 тапов'),
@@ -1019,8 +1019,8 @@ MUTATIONS = [
      'заглянуть внутрь и не узнать своё — ступень есть, толку нет'),
 
     ('CA5', BC,
-     '                Expanded(flex: 3, child: _leftBlock()),',
-     '                SizedBox(width: 200, child: _leftBlock()),',
+     '                Expanded(flex: 3, child: _leftBlock(context.colors)),',
+     '                SizedBox(width: 200, child: _leftBlock(context.colors)),',
      'вернуть жёсткий слот в 200 dp — подпись стадии обрежется на любом '
      'экране'),
 
@@ -1614,7 +1614,7 @@ MUTATIONS = [
 
     # CI2 — расшифровка источника, +205.
     ('CI2', DW,
-     "                              color: Colors.white54)),\n"
+     "                              color: context.colors.fg.white54)),\n"
      "                    ],\n"
      "                  ],\n"
      "                ),\n"
@@ -1626,16 +1626,16 @@ MUTATIONS = [
      "    );\n"
      "  }\n"
      "}",
-     "                              color: Colors.white54)),\n"
+     "                              color: context.colors.fg.white54)),\n"
      "                    ],\n"
      "                  ],\n"
      "                ),\n"
      "              ],\n"
      "            ),\n"
-     "            const Text(\n"
+     "            Text(\n"
      "                'live · avg cell × series count  ·  hv bus · "
      "790/0x0015 (post-contactor)',\n"
-     "                style: TextStyle(fontSize: 11, color: Colors.grey)),\n"
+     "                style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),\n"
      "          ],\n"
      "        ),\n"
      "      ),\n"
@@ -1955,8 +1955,8 @@ MUTATIONS = [
      "    'chg.cc_phase': 'CC фаза',",
      'вернуть инженерный «CC фаза»'),
     ('CS2', CW,
-     '      ChargingPhase.cv => Colors.white,',
-     '      ChargingPhase.cv => Colors.orangeAccent,',
+     '      ChargingPhase.cv => context.colors.fg.white,',
+     '      ChargingPhase.cv => context.colors.fg.orangeAccent,',
      'вернуть оранжевый CV — норма выглядит предупреждением'),
 
     # CS3 — одно время на всех экранах, +216.
@@ -2435,8 +2435,8 @@ MUTATIONS = [
      'экран сам выбирает источник тока'),
     # CY2 — экран скорости, +223.
     ('CY2', 'lib/widgets/driver_panels.dart',
-     '                    color: current.held\n                        ? Colors.grey',
-     '                    color: false\n                        ? Colors.grey',
+     '                    color: current.held\n                        ? context.colors.fg.grey',
+     '                    color: false\n                        ? context.colors.fg.grey',
      'удерживаемый ток не отличается от живого'),
     ('CY2', 'lib/widgets/driver_panels.dart',
      "            Text(' · ${current.amps.toStringAsFixed(1)} A',",
@@ -4375,6 +4375,80 @@ MUTATIONS = [
      '              ChangeNotifierProvider<HalTelemetryService>.value(\n                  value: HalTelemetryService()),\n            ],\n            body: const Scaffold(',
      '              ChangeNotifierProvider<HalTelemetryService>(\n                  create: (_) => HalTelemetryService()),\n            ],\n            body: const Scaffold(',
      'dispose HAL зовёт канал после снимка'),
+
+    # ═══ DU — v0.2.48+247: цвета экранов — токены темы AppColors ═══
+    ('DU1', 'lib/widgets/energy_split_bar.dart',
+     '      (shares.other, context.colors.chart.splitOther),',
+     '      (shares.other, Colors.grey),',
+     'литерал Colors.* снова в экране'),
+    ('DU1', 'lib/widgets/band_card.dart',
+     '                color: context.colors.atlas.t75)),',
+     '                color: const Color(0xBFFFFFFF))),',
+     'шестнадцатеричный литерал снова в экране'),
+    ('DU1', 'lib/widgets/charging_banner.dart',
+     '        color: context.colors.atlas.revealBg,',
+     '        color: AtlasTokens.revealBg,',
+     'вторая система цветов — статические AtlasTokens'),
+    ('DU2', 'lib/theme/app_colors.dart',
+     '        onBrightFill: Color.lerp(a.onBrightFill, b.onBrightFill, t)!,\n',
+     '',
+     'токен без строки lerp — анимация темы его потеряет'),
+    ('DU2', 'lib/theme/app_theme.dart',
+     '      extensions: const <ThemeExtension<dynamic>>[AppColors.dark],\n',
+     '',
+     'тема без расширения — экраны молча берут запасные тёмные'),
+    ('DU2', 'lib/widgets/energy_split_bar.dart',
+     '      (shares.other, context.colors.chart.splitOther),',
+     '      (shares.other, context.colors.chart.splitOthers),',
+     'ссылка на токен, которого нет в теме'),
+    ('DU2', 'tools/argb_diff_check.py',
+     "        chain = re.sub(r'\\s+', '', src[b:ch.end()]) if ch else ''",
+     "        chain = ''",
+     'сверка ARGB не видит цепочку .withValues'),
+    ('DU3', 'lib/screens/cells.dart',
+     '  Widget build(BuildContext context) {\n    final svc = context.watch<ConnectionService>();\n    // v0.1.29+60',
+     '  Widget build(BuildContext context) {\n    final svc = context.watch<ConnectionService>();\n    final dark = Theme.of(context).brightness == Brightness.dark;\n    // v0.1.29+60',
+     'проверка яркости темы в виджете'),
+    ('DU4', 'lib/screens/wide/driver_view_wide.dart',
+     '      old.regenFull != regenFull ||\n      !identical(old.colors, colors);',
+     '      old.regenFull != regenFull;',
+     'рисовальщик не перерисуется при смене темы'),
+    ('DU5', '.github/workflows/golden.yml',
+     '        run: python3 tools/argb_diff_check.py HEAD~1 .\n',
+     '        run: echo skipped\n',
+     'CI не сверяет ARGB с родителем'),
+    ('DU5', '.github/workflows/golden.yml',
+     '      - name: Current — compare with the parent (no update)\n        run: >\n          flutter test --tags golden\n',
+     '      - name: Current — compare with the parent (no update)\n        run: >\n          flutter test --tags golden --update-goldens\n',
+     'текущий коммит перезаписывает эталоны вместо сравнения'),
+    ('DU5', 'test/golden/support/golden_harness.dart',
+     "    throw StateError('golden: в ${dir.path} нет файлов Roboto-*.ttf');\n",
+     '',
+     'без Roboto снимки молча сняли бы тестовый шрифт'),
+    ('DU5', 'test/golden/screens_test.dart',
+     '  setUpAll(loadGoldenFonts);\n',
+     '',
+     'файл снимков без настоящих шрифтов'),
+    ('DU6', 'lib/theme/app_colors.dart',
+     '    onBrightFill: Color(0xFF1A0A00),',
+     '    onBrightFill: Color(0xFF1A0A01),',
+     'тёмное значение на бит другое'),
+    ('DU6', 'lib/theme/app_colors.dart',
+     '    greenAccent400: Color(0xFF00E676),',
+     '    greenAccent400: Color(0xFF00E677),',
+     'токен с именем Material не равен цвету Material'),
+    ('DT5', 'lib/theme/app_theme.dart',
+     '      extensions: const <ThemeExtension<dynamic>>[AppColors.dark],\n',
+     '',
+     'тема без AppColors'),
+    ('DT6', 'test/golden/screens_test.dart',
+     "        matchesGoldenFile(goldenPath('trip_cards', d)));",
+     "        findsOneWidget);",
+     'карточки поездки без снимка'),
+    ('DT6', 'test/golden/screens_test.dart',
+     '        hist.dispose();\n',
+     '',
+     'таймер истории висит после теста'),
 ]
 
 

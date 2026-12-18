@@ -16,6 +16,7 @@ import '../data/database.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.14: list of all past sweep runs.
 ///
@@ -45,7 +46,7 @@ class SweepRunListScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.search_off,
-                        size: 56, color: Colors.grey.shade600),
+                        size: 56, color: context.colors.fg.grey600),
                     const SizedBox(height: 16),
                     Text(S.of('sw.no_runs'),
                         style: const TextStyle(fontSize: 15)),
@@ -54,7 +55,7 @@ class SweepRunListScreen extends StatelessWidget {
                       S.of('sw.no_runs_hint'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12, color: Colors.grey.shade600),
+                          fontSize: 12, color: context.colors.fg.grey600),
                     ),
                   ],
                 ),
@@ -80,7 +81,7 @@ class SweepRunListScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 12),
                 ),
                 trailing: Text('#${r.id}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                    style: TextStyle(color: context.colors.fg.grey, fontSize: 11)),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => SweepResultsScreen(runId: r.id),
@@ -172,7 +173,7 @@ class _SweepResultsScreenState extends State<SweepResultsScreen> {
                     if (filtered.isEmpty) {
                       return Center(
                         child: Text(S.of('sw.no_match'),
-                            style: TextStyle(color: Colors.grey.shade600)),
+                            style: TextStyle(color: context.colors.fg.grey600)),
                       );
                     }
                     return ListView.builder(
@@ -392,16 +393,16 @@ class _RunHeader extends StatelessWidget {
                         fontSize: 18, fontWeight: FontWeight.w500)),
                 const Spacer(),
                 if (inProgress)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(right: 8),
                     child: Text('RUNNING',
                         style: TextStyle(
                             fontSize: 10,
-                            color: Colors.orangeAccent,
+                            color: context.colors.fg.orangeAccent,
                             letterSpacing: 1.5)),
                   ),
                 Text('#${run.id}',
-                    style: const TextStyle(color: Colors.grey)),
+                    style: TextStyle(color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 4),
@@ -418,7 +419,7 @@ class _RunHeader extends StatelessWidget {
             Text(
               '$dateStr'
               '${duration != null ? ' · ${duration}s' : ''}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
             ),
             const SizedBox(height: 4),
             Text(
@@ -438,8 +439,8 @@ class _RunHeader extends StatelessWidget {
                     S
                         .of('sw.car_state_fmt')
                         .replaceFirst('{s}', '${run.carState}'),
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.lightBlueAccent)),
+                    style: TextStyle(
+                        fontSize: 12, color: context.colors.fg.lightBlueAccent)),
               ),
             if (run.notes != null && run.notes!.isNotEmpty)
               Padding(
@@ -489,8 +490,8 @@ class _ResultTile extends StatelessWidget {
     final hasData = result.rawHex != null && result.rawHex!.isNotEmpty;
     final hasError = result.errorCode != null;
     final Color leadingColor = hasData
-        ? Colors.greenAccent
-        : (hasError ? Colors.orangeAccent : Colors.grey);
+        ? context.colors.fg.greenAccent
+        : (hasError ? context.colors.fg.orangeAccent : context.colors.fg.grey);
 
     String subtitle;
     if (hasData) {
@@ -514,10 +515,10 @@ class _ResultTile extends StatelessWidget {
               fontSize: 14,
               fontFeatures: [FontFeature.tabularFigures()])),
       subtitle: Text(subtitle,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 11,
               fontFamily: 'monospace',
-              color: Colors.grey)),
+              color: context.colors.fg.grey)),
       trailing: hasData
           ? IconButton(
               icon: const Icon(Icons.copy, size: 16),

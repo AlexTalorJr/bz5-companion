@@ -4,17 +4,23 @@
 # обязан не изменить тёмную тему ни на один пиксель. Проверять это
 # глазами на голове нельзя — нужно сравнение картинок «до» и «после».
 #
-# +246 (этот файл): снимает эталоны на текущем коде и выкладывает PNG
-# артефактом `golden-<sha>`. Сравнивать пока не с чем.
-#
-# +247: тот же прогон дополнительно поднимет рабочую копию родительского
-# коммита (git worktree), скопирует туда test/golden/ текущего коммита,
-# снимет там эталоны (--update-goldens), перенесёт PNG сюда и запустит
-# `flutter test --tags golden` без обновления: любое различие — FAIL.
+# v0.2.48+247 — СРАВНЕНИЕ С РОДИТЕЛЬСКИМ КОММИТОМ. Один прогон:
+#   1. рабочая копия родителя (HEAD~1) поднимается рядом (git worktree);
+#   2. туда копируется test/golden/ ТЕКУЩЕГО коммита — обе стороны
+#      снимают одни и те же сцены одним и тем же стендом, разница только
+#      в коде приложения;
+#   3. на родителе снимаются эталоны (--update-goldens);
+#   4. PNG переносятся сюда, и `flutter test --tags golden` текущего
+#      коммита сравнивает без обновления: любое различие — FAIL.
+# До снимков — сверка ARGB по коду (tools/argb_diff_check.py): та же
+# проверка цветов без отрисовки, она покрывает и экраны без снимков.
 # Эталоны в репозиторий не коммитятся (.gitignore) и сами не обновляются.
+# Артефакт golden-<sha>: эталоны родителя, снимки текущего коммита и
+# картинки различий (test/golden/failures/), если они есть.
 #
-# Шрифт в тестах — тестовый (квадраты Ahem): сравниваются цвет и
-# разметка, начертание нет.
+# Шрифты в снимках настоящие (Roboto и MaterialIcons из кэша SDK,
+# test/golden/support/golden_harness.dart); шаг ниже печатает каталог,
+# откуда они берутся.
 #
 # НЕЗАВИСИМ от build.yml и Tests: красный golden не мешает сборке APK.
 
@@ -28,11 +34,23 @@ on:
 jobs:
   golden:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+
+    env:
+      PARENT_DIR: ${{ github.workspace }}/../golden-parent
 
     steps:
-      - name: Checkout
+      - name: Checkout (with parent commit)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # Сверка ARGB по коду: каждая цветовая ссылка текущего коммита
+      # даёт в тёмной теме тот же цвет, что у родителя (литерал, токен
+      # атласа или токен AppColors). Быстро и без Flutter; снимки ниже —
+      # вторая, независимая проверка того же.
+      - name: ARGB of every colour reference vs the parent
+        run: python3 tools/argb_diff_check.py HEAD~1 .
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -47,28 +65,72 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Create Android project files
+      - name: Material fonts in the SDK cache
+        run: |
+          FLUTTER_BIN_DIR="$(dirname "$(command -v flutter)")"
+          # Только для журнала: если каталога нет, стенд сам упадёт с
+          # явной ошибкой (golden_harness.dart, loadGoldenFonts).
+          ls -la "$FLUTTER_BIN_DIR/cache/artifacts/material_fonts/" || true
+
+      - name: Parent worktree with the current golden tests
+        run: |
+          PARENT_SHA="$(git rev-parse HEAD~1)"
+          echo "parent: $PARENT_SHA"
+          git worktree add "$PARENT_DIR" "$PARENT_SHA"
+          rm -rf "$PARENT_DIR/test/golden"
+          cp -r test/golden "$PARENT_DIR/test/golden"
+          rm -rf "$PARENT_DIR/test/golden/goldens" "$PARENT_DIR/test/golden/failures"
+
+      - name: Parent — create, dependencies, Drift code
+        working-directory: ${{ env.PARENT_DIR }}
         run: |
           flutter create --platforms=android \
             --org com.bz5companion \
             --project-name bz5_companion .
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Generate Drift code
-        run: dart run build_runner build --delete-conflicting-outputs
-
-      - name: Golden snapshots (dark theme, current code)
+      - name: Parent — snapshots (reference)
+        working-directory: ${{ env.PARENT_DIR }}
         run: >
           flutter test --tags golden --update-goldens
           --reporter expanded --timeout 120s test/golden
+
+      - name: Current — create, dependencies, Drift code
+        run: |
+          flutter create --platforms=android \
+            --org com.bz5companion \
+            --project-name bz5_companion .
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Take the parent snapshots as reference
+        run: |
+          rm -rf test/golden/goldens test/golden/failures
+          mkdir -p test/golden/goldens
+          cp "$PARENT_DIR"/test/golden/goldens/*.png test/golden/goldens/
+          ls test/golden/goldens | wc -l
+
+      - name: Current — compare with the parent (no update)
+        run: >
+          flutter test --tags golden
+          --reporter expanded --timeout 120s test/golden
+
+      - name: Current snapshots for the artifact
+        if: always()
+        run: |
+          mkdir -p golden-out/parent golden-out/current
+          cp test/golden/goldens/*.png golden-out/parent/ 2>/dev/null || true
+          cp -r test/golden/failures golden-out/failures 2>/dev/null || true
+          flutter test --tags golden --update-goldens \
+            --reporter compact --timeout 120s test/golden || true
+          cp test/golden/goldens/*.png golden-out/current/ 2>/dev/null || true
 
       - name: Upload golden PNGs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: golden-${{ github.sha }}
-          path: test/golden/goldens/
+          path: golden-out/
           if-no-files-found: warn
           retention-days: 30

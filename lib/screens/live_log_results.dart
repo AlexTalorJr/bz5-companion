@@ -16,6 +16,7 @@ import '../data/database.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.15: list of all past Live Log sessions.
 class LiveLogSessionListScreen extends StatelessWidget {
@@ -43,7 +44,7 @@ class LiveLogSessionListScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.timeline,
-                        size: 56, color: Colors.grey.shade600),
+                        size: 56, color: context.colors.fg.grey600),
                     const SizedBox(height: 16),
                     Text(S.of('ll.no_sessions'),
                         style: const TextStyle(fontSize: 15)),
@@ -52,7 +53,7 @@ class LiveLogSessionListScreen extends StatelessWidget {
                       S.of('ll.no_sessions_hint'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12, color: Colors.grey.shade600),
+                          fontSize: 12, color: context.colors.fg.grey600),
                     ),
                   ],
                 ),
@@ -81,7 +82,7 @@ class LiveLogSessionListScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 12),
                 ),
                 trailing: Text('#${s.id}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                    style: TextStyle(color: context.colors.fg.grey, fontSize: 11)),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => LiveLogResultsScreen(sessionId: s.id),
@@ -365,16 +366,16 @@ class _Header extends StatelessWidget {
                         fontSize: 18, fontWeight: FontWeight.w500)),
                 const Spacer(),
                 if (inProgress)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(right: 8),
                     child: Text('RUNNING',
                         style: TextStyle(
                             fontSize: 10,
-                            color: Colors.orangeAccent,
+                            color: context.colors.fg.orangeAccent,
                             letterSpacing: 1.5)),
                   ),
                 Text('#${session.id}',
-                    style: const TextStyle(color: Colors.grey)),
+                    style: TextStyle(color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 4),
@@ -397,7 +398,7 @@ class _Header extends StatelessWidget {
             Text(
               '$dateStr'
               '${duration != null ? " · ${duration}s" : ""}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
             ),
             const SizedBox(height: 2),
             Text(
@@ -416,8 +417,8 @@ class _Header extends StatelessWidget {
                     S
                         .of('sw.car_state_fmt')
                         .replaceFirst('{s}', '${session.carState}'),
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.lightBlueAccent)),
+                    style: TextStyle(
+                        fontSize: 12, color: context.colors.fg.lightBlueAccent)),
               ),
             if (session.notes != null && session.notes!.isNotEmpty)
               Padding(
@@ -468,7 +469,7 @@ class _EntriesTable extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                  color: Colors.grey.shade800.withValues(alpha: 0.5)),
+                  color: context.colors.line.grey800.withValues(alpha: 0.5)),
             ),
           ),
           child: Row(
@@ -477,9 +478,9 @@ class _EntriesTable extends StatelessWidget {
               SizedBox(
                 width: 40,
                 child: Text('$c',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey,
+                        color: context.colors.fg.grey,
                         fontFeatures: [FontFeature.tabularFigures()])),
               ),
               Expanded(
@@ -498,9 +499,9 @@ class _EntriesTable extends StatelessWidget {
                           SizedBox(
                             width: 80,
                             child: Text(k,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.grey,
+                                    color: context.colors.fg.grey,
                                     fontFeatures: [
                                       FontFeature.tabularFigures()
                                     ])),
@@ -514,8 +515,8 @@ class _EntriesTable extends StatelessWidget {
                                       fontSize: 12,
                                       fontFamily: 'monospace',
                                       color: isError
-                                          ? Colors.orangeAccent
-                                          : Colors.white)),
+                                          ? context.colors.fg.orangeAccent
+                                          : context.colors.fg.white)),
                             ),
                           ),
                         ],

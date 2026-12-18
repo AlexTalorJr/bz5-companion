@@ -5,6 +5,7 @@ import '../services/locale_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/strings.dart';
+import '../theme/app_colors.dart';
 import 'dashboard.dart' show kAppVersion;
 
 /// About screen: app identity, disclaimer and the APP info card (which
@@ -47,16 +48,16 @@ class _IntroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.blueGrey.shade900,
+      color: context.colors.bg.blueGrey900,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.info_outline,
-                    color: Colors.lightBlueAccent, size: 22),
+                    color: context.colors.fg.lightBlueAccent, size: 22),
                 SizedBox(width: 8),
                 Text('BZ5 Companion',
                     style: TextStyle(
@@ -66,8 +67,8 @@ class _IntroCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               S.of('about.intro.body'),
-              style: const TextStyle(
-                  fontSize: 13, color: Colors.white70, height: 1.4),
+              style: TextStyle(
+                  fontSize: 13, color: context.colors.fg.white70, height: 1.4),
             ),
           ],
         ),
@@ -82,29 +83,29 @@ class _DisclaimerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.orange.shade900.withValues(alpha: 0.3),
+      color: context.colors.bg.orange900.withValues(alpha: 0.3),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                color: Colors.orangeAccent, size: 22),
+            Icon(Icons.warning_amber_rounded,
+                color: context.colors.fg.orangeAccent, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.of('about.disclaimer.label'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           letterSpacing: 1.5,
-                          color: Colors.orangeAccent)),
+                          color: context.colors.fg.orangeAccent)),
                   const SizedBox(height: 8),
                   Text(
                     S.of('about.disclaimer.body'),
-                    style: const TextStyle(
-                        fontSize: 12, height: 1.5, color: Colors.white70),
+                    style: TextStyle(
+                        fontSize: 12, height: 1.5, color: context.colors.fg.white70),
                   ),
                 ],
               ),
@@ -174,7 +175,7 @@ class _AppInfoCardState extends State<_AppInfoCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.grey.shade900,
+      color: context.colors.bg.grey900,
       child: InkWell(
         onTap: _onTap,
         child: Padding(
@@ -183,10 +184,10 @@ class _AppInfoCardState extends State<_AppInfoCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(S.of('about.app.label'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       letterSpacing: 1.5,
-                      color: Colors.grey)),
+                      color: context.colors.fg.grey)),
               const SizedBox(height: 8),
               // v0.1.29+94: show the build version so "which version is on
               // the car?" is answerable on-device (no more guessing whether
@@ -221,14 +222,14 @@ class _SpecRow extends StatelessWidget {
           SizedBox(
             width: 170,
             child: Text(label,
-                style: const TextStyle(
-                    fontSize: 13, color: Colors.grey, height: 1.4)),
+                style: TextStyle(
+                    fontSize: 13, color: context.colors.fg.grey, height: 1.4)),
           ),
           Expanded(
             child: Text(value,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
-                    color: Colors.white,
+                    color: context.colors.fg.white,
                     height: 1.4,
                     fontFeatures: [FontFeature.tabularFigures()])),
           ),

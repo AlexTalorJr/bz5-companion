@@ -11,6 +11,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../widgets/driver_panels.dart';
+import '../theme/app_colors.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -85,7 +86,7 @@ class _NotConnected extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(halDead ? Icons.sync_disabled : Icons.bluetooth_disabled,
-                size: 80, color: Colors.grey),
+                size: 80, color: context.colors.fg.grey),
             const SizedBox(height: 24),
             Text(
                 halDead
@@ -333,13 +334,13 @@ class _AccountBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.amberAccent.withValues(alpha: 0.14),
+        color: context.colors.bg.amberAccent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+        border: Border.all(color: context.colors.line.amberAccent.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off, color: Colors.amberAccent, size: 22),
+          Icon(Icons.cloud_off, color: context.colors.fg.amberAccent, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -350,7 +351,7 @@ class _AccountBanner extends StatelessWidget {
                         fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(S.of('dash.account_hint'),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
               ],
             ),
           ),
@@ -405,7 +406,7 @@ class _StaleDashboard extends StatelessWidget {
         const _AccountBanner(),
         Row(
           children: [
-            const Icon(Icons.history, color: Colors.grey, size: 32),
+            Icon(Icons.history, color: context.colors.fg.grey, size: 32),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -425,7 +426,7 @@ class _StaleDashboard extends StatelessWidget {
                         style: Theme.of(context)
                             .textTheme
                             .bodyMedium
-                            ?.copyWith(color: Colors.grey)),
+                            ?.copyWith(color: context.colors.fg.grey)),
                   ),
                 ],
               ),
@@ -439,14 +440,14 @@ class _StaleDashboard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.bolt, color: Colors.greenAccent),
+                  Icon(Icons.bolt, color: context.colors.fg.greenAccent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('${S.of('dash.charging')}$powerTxt',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Colors.greenAccent)),
+                            color: context.colors.fg.greenAccent)),
                   ),
                 ],
               ),
@@ -459,7 +460,7 @@ class _StaleDashboard extends StatelessWidget {
           children: [
             _MetricCard(
               icon: Icons.battery_full,
-              color: Colors.tealAccent,
+              color: context.colors.fg.tealAccent,
               label: 'SOC',
               value: data.socRow?.soc != null
                   ? '${data.socRow!.soc!.toStringAsFixed(0)}%'
@@ -471,7 +472,7 @@ class _StaleDashboard extends StatelessWidget {
             ),
             _MetricCard(
               icon: Icons.speed,
-              color: Colors.blue,
+              color: context.colors.fg.blue,
               label: S.of('dash.odometer_s'),
               value: data.odoRow?.odometer != null
                   ? '${data.odoRow!.odometer!.toStringAsFixed(1)} km'
@@ -483,7 +484,7 @@ class _StaleDashboard extends StatelessWidget {
             ),
             _MetricCard(
               icon: Icons.favorite,
-              color: Colors.green,
+              color: context.colors.fg.green,
               label: 'SOH',
               value: data.sohRow?.soh != null
                   ? '${data.sohRow!.soh!.round()}%'
@@ -498,7 +499,7 @@ class _StaleDashboard extends StatelessWidget {
             // its OWN row's date.
             _MetricCard(
               icon: Icons.thermostat,
-              color: Colors.orange,
+              color: context.colors.fg.orange,
               label: S.of('dash.stale.batt_temp'),
               value: data.tempRow?.batteryTempC != null
                   ? '${data.tempRow!.batteryTempC!.toStringAsFixed(0)} °C'
@@ -513,7 +514,7 @@ class _StaleDashboard extends StatelessWidget {
         const SizedBox(height: 24),
         Text(S.of('dash.find_hint'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey, fontSize: 13)),
+            style: TextStyle(color: context.colors.fg.grey, fontSize: 13)),
       ],
       ),
     );
@@ -818,14 +819,14 @@ class _Connected extends StatelessWidget {
           children: [
             _MetricCard(
               icon: Icons.favorite,
-              color: Colors.green,
+              color: context.colors.fg.green,
               label: 'SOH',
               value: sohDisplay,
               sub: sohSub,
             ),
             _MetricCard(
               icon: Icons.thermostat,
-              color: Colors.orange,
+              color: context.colors.fg.orange,
               label: S.of('dash.battery_s'),
               // v0.1.29+72: HAL probe_highest_temp (verified = battery
               // temp) when fresh, else OBD2 790/002F. Decoder применяет
@@ -844,7 +845,7 @@ class _Connected extends StatelessWidget {
             //   3. packV nominal — 740/0x0022 platform constant (~450V)
             _MetricCard(
               icon: Icons.bolt,
-              color: Colors.yellowAccent,
+              color: context.colors.fg.yellowAccent,
               label: 'Pack V',
               value: packFromCells != null
                   ? '${packFromCells.toStringAsFixed(1)} V'
@@ -856,7 +857,7 @@ class _Connected extends StatelessWidget {
             ),
             _MetricCard(
               icon: Icons.speed,
-              color: Colors.blue,
+              color: context.colors.fg.blue,
               label: S.of('dash.odometer_s'),
               value: odo != null ? '${odo.toStringAsFixed(1)} km' : '—',
             ),
@@ -867,14 +868,14 @@ class _Connected extends StatelessWidget {
             if (!useTallLayout)
               _MetricCard(
                 icon: Icons.refresh,
-                color: Colors.purpleAccent,
+                color: context.colors.fg.purpleAccent,
                 label: 'Cycles',
                 value: cycles != null ? '$cycles' : '—',
               ),
             if (!useTallLayout)
               _MetricCard(
                 icon: Icons.directions_car,
-                color: _gearColor(gear, parkingEngaged, isCharging),
+                color: _gearColor(context.colors, gear, parkingEngaged, isCharging),
                 label: 'Gear',
                 // v5: правильный mapping 1=P, 2=R, 3=N, 4=D
                 value: _gearStr(gear),
@@ -887,7 +888,7 @@ class _Connected extends StatelessWidget {
             if (!useTallLayout && vehicleSpeed != null && vehicleSpeed > 0.5)
               _MetricCard(
                 icon: Icons.speed,
-                color: Colors.cyanAccent,
+                color: context.colors.fg.cyanAccent,
                 label: 'Speed',
                 value: '${vehicleSpeed.toStringAsFixed(0)} km/h',
               ),
@@ -935,13 +936,13 @@ class _Connected extends StatelessWidget {
             // Consumption above.
             _MetricCard(
               icon: Icons.device_thermostat,
-              color: pduTemp1 != null ? _pduTempColor(pduTemp1) : Colors.grey,
+              color: pduTemp1 != null ? _pduTempColor(context.colors, pduTemp1) : context.colors.fg.grey,
               label: 'PDU T1',
               value: pduTemp1 != null ? '${pduTemp1.toInt()}°C' : '—',
             ),
             _MetricCard(
               icon: Icons.device_thermostat,
-              color: pduTemp2 != null ? _pduTempColor(pduTemp2) : Colors.grey,
+              color: pduTemp2 != null ? _pduTempColor(context.colors, pduTemp2) : context.colors.fg.grey,
               label: 'PDU T2',
               value: pduTemp2 != null ? '${pduTemp2.toInt()}°C' : '—',
             ),
@@ -980,16 +981,16 @@ class _Connected extends StatelessWidget {
   }
 
   /// v5: Цвет gear-карточки в зависимости от состояния.
-  Color _gearColor(double? g, bool? parkingEngaged, bool isCharging) {
-    if (g == null) return Colors.grey;
-    if (parkingEngaged == true) return Colors.lightBlueAccent;
-    if (isCharging) return Colors.amber;
+  Color _gearColor(AppColors colors, double? g, bool? parkingEngaged, bool isCharging) {
+    if (g == null) return colors.fg.grey;
+    if (parkingEngaged == true) return colors.fg.lightBlueAccent;
+    if (isCharging) return colors.fg.amber;
     return switch (g.toInt()) {
-      1 => Colors.lightBlueAccent,  // P
-      2 => Colors.redAccent,         // R
-      3 => Colors.orangeAccent,      // N
-      4 => Colors.greenAccent,       // D
-      _ => Colors.grey,
+      1 => colors.fg.lightBlueAccent,  // P
+      2 => colors.fg.redAccent,         // R
+      3 => colors.fg.orangeAccent,      // N
+      4 => colors.fg.greenAccent,       // D
+      _ => colors.fg.grey,
     };
   }
 
@@ -1004,12 +1005,12 @@ class _Connected extends StatelessWidget {
   /// significantly lower than junction, so 70 °C heatsink ≈ 95-100 °C
   /// junction. Anything above 70 °C here would deserve a warning toast,
   /// but we don't have that infrastructure yet — color is the only cue.
-  Color _pduTempColor(double t) {
-    if (t < 35) return Colors.lightBlueAccent;
-    if (t < 45) return Colors.greenAccent;
-    if (t < 55) return Colors.yellowAccent;
-    if (t < 65) return Colors.orangeAccent;
-    return Colors.redAccent;
+  Color _pduTempColor(AppColors colors, double t) {
+    if (t < 35) return colors.fg.lightBlueAccent;
+    if (t < 45) return colors.fg.greenAccent;
+    if (t < 55) return colors.fg.yellowAccent;
+    if (t < 65) return colors.fg.orangeAccent;
+    return colors.fg.redAccent;
   }
 }
 
@@ -1024,10 +1025,10 @@ class _Connected extends StatelessWidget {
 /// Regen (energy returning to pack, dir = −1) green, discharge
 /// (energy leaving, dir = 1) blue, near-zero deadband grey. Matches
 /// the +33 powerFlowDirection contract from connection.dart.
-Color _flowColor(int? dir) {
-  if (dir == -1) return Colors.greenAccent;
-  if (dir == 1) return Colors.lightBlueAccent;
-  return Colors.grey;
+Color _flowColor(AppColors colors, int? dir) {
+  if (dir == -1) return colors.fg.greenAccent;
+  if (dir == 1) return colors.fg.lightBlueAccent;
+  return colors.fg.grey;
 }
 
 /// v5: Parking pawl status — explicit indicator
@@ -1038,14 +1039,14 @@ class _ParkingPawlRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: engaged ? Colors.green.shade900 : Colors.grey.shade900,
+      color: engaged ? context.colors.bg.green900 : context.colors.bg.grey900,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
         child: Row(
           children: [
             Icon(
               engaged ? Icons.lock : Icons.lock_open,
-              color: engaged ? Colors.greenAccent : Colors.grey,
+              color: engaged ? context.colors.fg.greenAccent : context.colors.fg.grey,
               size: 20,
             ),
             const SizedBox(width: 12),
@@ -1079,7 +1080,7 @@ class _SocCard extends StatelessWidget {
     // polled at least once.
     final displaySoc = socPrecise ?? soc;
     final pct = displaySoc ?? 0;
-    final color = pct < 20 ? Colors.red : pct < 50 ? Colors.orange : Colors.green;
+    final color = pct < 20 ? context.colors.fg.red : pct < 50 ? context.colors.fg.orange : context.colors.fg.green;
 
     return Card(
       elevation: 4,
@@ -1089,8 +1090,8 @@ class _SocCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('drv.soc'),
-                style: const TextStyle(
-                    fontSize: 12, letterSpacing: 1.5, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 12, letterSpacing: 1.5, color: context.colors.fg.grey)),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1112,9 +1113,9 @@ class _SocCard extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(width: 4),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 12),
-                  child: Text('%', style: TextStyle(fontSize: 24, color: Colors.grey)),
+                  child: Text('%', style: TextStyle(fontSize: 24, color: context.colors.fg.grey)),
                 ),
                 const Spacer(),
                 if (rangeKm != null || rangeWait)
@@ -1124,8 +1125,8 @@ class _SocCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(S.of('dash.range_s'),
-                            style: const TextStyle(
-                                fontSize: 11, color: Colors.grey)),
+                            style: TextStyle(
+                                fontSize: 11, color: context.colors.fg.grey)),
                         Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w400)),
                       ],
@@ -1139,7 +1140,7 @@ class _SocCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: pct / 100,
                 minHeight: 8,
-                backgroundColor: Colors.grey.shade800,
+                backgroundColor: context.colors.bg.grey800,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -1194,10 +1195,10 @@ class _TallSocCard extends StatelessWidget {
     final pct = displaySoc ?? 0;
     // Same threshold band as _SocCard for consistency across phone/tall.
     final color = pct < 20
-        ? Colors.redAccent
+        ? context.colors.fg.redAccent
         : pct < 50
-            ? Colors.orangeAccent
-            : Colors.greenAccent;
+            ? context.colors.fg.orangeAccent
+            : context.colors.fg.greenAccent;
 
     // FP-safe one-decimal split — shared helper since +131, kept in
     // lockstep across every SOC card. Integral values (SocSource.display)
@@ -1211,8 +1212,8 @@ class _TallSocCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(S.of('drv.soc'),
-                style: const TextStyle(
-                    fontSize: 10, letterSpacing: 1.0, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 10, letterSpacing: 1.0, color: context.colors.fg.grey)),
             const SizedBox(height: 4),
             Expanded(
               child: FittedBox(
@@ -1236,11 +1237,11 @@ class _TallSocCard extends StatelessWidget {
                               color: color,
                               height: 0.9)),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 8),
                       child: Text(' %',
                           style: TextStyle(
-                              fontSize: 14, color: Colors.grey)),
+                              fontSize: 14, color: context.colors.fg.grey)),
                     ),
                   ],
                 ),
@@ -1253,15 +1254,15 @@ class _TallSocCard extends StatelessWidget {
                       .of('dash.range_inline')
                       .replaceFirst('{n}',
                           rangeKm == null ? '—' : '${rangeKm!.toInt()}'),
-                  style: const TextStyle(
-                      fontSize: 11, color: Colors.white70)),
+                  style: TextStyle(
+                      fontSize: 11, color: context.colors.fg.white70)),
             const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
                 value: (pct / 100).clamp(0.0, 1.0),
                 minHeight: 4,
-                backgroundColor: Colors.grey.shade800,
+                backgroundColor: context.colors.bg.grey800,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -1270,13 +1271,13 @@ class _TallSocCard extends StatelessWidget {
               children: [
                 Icon(Icons.directions_car,
                     size: 13,
-                    color: _gearTintColor(gear, parkingEngaged, isCharging)),
+                    color: _gearTintColor(context.colors, gear, parkingEngaged, isCharging)),
                 const SizedBox(width: 4),
                 Text(_gearLabel(gear, isCharging),
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: _gearTintColor(
+                        color: _gearTintColor(context.colors,
                             gear, parkingEngaged, isCharging))),
               ],
             ),
@@ -1297,16 +1298,16 @@ class _TallSocCard extends StatelessWidget {
     };
   }
 
-  Color _gearTintColor(double? g, bool? parking, bool isCharging) {
-    if (g == null && isCharging) return Colors.amber;
-    if (g == null) return Colors.grey;
-    if (parking == true) return Colors.lightBlueAccent;
+  Color _gearTintColor(AppColors colors, double? g, bool? parking, bool isCharging) {
+    if (g == null && isCharging) return colors.fg.amber;
+    if (g == null) return colors.fg.grey;
+    if (parking == true) return colors.fg.lightBlueAccent;
     return switch (g.toInt()) {
-      1 => Colors.lightBlueAccent,
-      2 => Colors.redAccent,
-      3 => Colors.orangeAccent,
-      4 => Colors.greenAccent,
-      _ => Colors.grey,
+      1 => colors.fg.lightBlueAccent,
+      2 => colors.fg.redAccent,
+      3 => colors.fg.orangeAccent,
+      4 => colors.fg.greenAccent,
+      _ => colors.fg.grey,
     };
   }
 }
@@ -1363,22 +1364,22 @@ class _ChargingBanner extends StatelessWidget {
     final liveLine = liveParts.isEmpty ? null : liveParts.join(' · ');
 
     return Card(
-      color: Colors.indigo.shade900,
+      color: context.colors.bg.indigo900,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             Row(
               children: [
-                const Icon(Icons.bolt, color: Colors.amber, size: 36),
+                Icon(Icons.bolt, color: context.colors.fg.amber, size: 36),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(S.of('dash.charging'),
-                          style: const TextStyle(
-                              letterSpacing: 1.5, color: Colors.amber)),
+                          style: TextStyle(
+                              letterSpacing: 1.5, color: context.colors.fg.amber)),
                       Text(
                           power > 0.1
                               ? '${power.toStringAsFixed(1)} kW'
@@ -1393,8 +1394,8 @@ class _ChargingBanner extends StatelessWidget {
                     children: [
                       if (etaHours80 != null) ...[
                         Text(S.of('dash.eta80'),
-                            style: const TextStyle(
-                                fontSize: 11, color: Colors.grey)),
+                            style: TextStyle(
+                                fontSize: 11, color: context.colors.fg.grey)),
                         Text(_fmtHours(etaHours80),
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w500)),
@@ -1402,8 +1403,8 @@ class _ChargingBanner extends StatelessWidget {
                       ],
                       if (etaHours != null) ...[
                         Text(S.of('dash.eta100'),
-                            style: const TextStyle(
-                                fontSize: 11, color: Colors.grey)),
+                            style: TextStyle(
+                                fontSize: 11, color: context.colors.fg.grey)),
                         Text(_fmtHours(etaHours),
                             style: TextStyle(
                                 fontSize: etaHours80 != null ? 15 : 18,
@@ -1417,7 +1418,7 @@ class _ChargingBanner extends StatelessWidget {
             // (left) and the live I/V/temp line (right). The whole block is
             // absent when nothing is live — no placeholder dashes.
             if (socReal != null || liveLine != null) ...[
-              const Divider(height: 24, color: Colors.white24),
+              Divider(height: 24, color: context.colors.line.white24),
               Row(
                 children: [
                   if (socReal != null)
@@ -1431,28 +1432,28 @@ class _ChargingBanner extends StatelessWidget {
                           Text(
                               S.of('dash.chg_delta').replaceFirst(
                                   '{d}', socDeltaPct!.toStringAsFixed(1)),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.greenAccent)),
+                                  color: context.colors.fg.greenAccent)),
                       ],
                     ),
                   const Spacer(),
                   if (liveLine != null)
                     Text(liveLine,
                         style:
-                            const TextStyle(fontSize: 13, color: Colors.grey)),
+                            TextStyle(fontSize: 13, color: context.colors.fg.grey)),
                 ],
               ),
             ],
             // v5: Charged this session — заменяет старый "Lifetime in"
             if (chargedSession != null && chargedSession! > 0.05) ...[
-              const Divider(height: 24, color: Colors.white24),
+              Divider(height: 24, color: context.colors.line.white24),
               Row(
                 children: [
-                  const Icon(Icons.water_drop, color: Colors.lightBlueAccent, size: 18),
+                  Icon(Icons.water_drop, color: context.colors.fg.lightBlueAccent, size: 18),
                   const SizedBox(width: 8),
                   Text(S.of('dash.this_session_inline'),
-                      style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                      style: TextStyle(fontSize: 13, color: context.colors.fg.grey)),
                   // v0.2.37+236: один знак, как на экране зарядки (счётчик
                   // 0x2D0 идёт шагом 0.1 кВт·ч).
                   Text('${chargedSession!.toStringAsFixed(1)} kWh',
@@ -1481,12 +1482,12 @@ class _TripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tripEnergy = svc.tripEnergyKwh ?? 0;
     return Card(
-      color: Colors.green.shade900,
+      color: context.colors.bg.green900,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            const Icon(Icons.fiber_manual_record, color: Colors.red),
+            Icon(Icons.fiber_manual_record, color: context.colors.fg.red),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1516,7 +1517,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.47+246';
+const String _kDiagVersion = 'v0.2.48+247';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the
@@ -1603,10 +1604,10 @@ class _MetricCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(label.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 9,
                           letterSpacing: 0.5,
-                          color: Colors.grey),
+                          color: context.colors.fg.grey),
                       overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 6),
@@ -1637,10 +1638,10 @@ class _MetricCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(label.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10,
                           letterSpacing: 0.5,
-                          color: Colors.grey),
+                          color: context.colors.fg.grey),
                       overflow: TextOverflow.ellipsis),
                 ),
               ]),
@@ -1658,7 +1659,7 @@ class _MetricCard extends StatelessWidget {
               // v0.1.42+141: per-card freshness (see the sub field doc).
               if (sub != null)
                 Text(sub!,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    style: TextStyle(fontSize: 10, color: context.colors.fg.grey),
                     overflow: TextOverflow.ellipsis),
             ],
           ),
@@ -1763,7 +1764,7 @@ class _PowerCardState extends State<_PowerCard> {
 
     return _MetricCard(
       icon: shownDir == -1 ? Icons.battery_charging_full : Icons.bolt,
-      color: _flowColor(shownDir),
+      color: _flowColor(context.colors, shownDir),
       label: shownDir == -1 ? 'Regen' : 'Power',
       value: shownPower != null
           ? '${shownPower.abs().toStringAsFixed(1)} kW'
@@ -1829,7 +1830,7 @@ class _ConsumptionCardState extends State<_ConsumptionCard> {
 
     return _MetricCard(
       icon: Icons.eco,
-      color: (shown != null && shown < 0) ? Colors.green : Colors.tealAccent,
+      color: (shown != null && shown < 0) ? context.colors.fg.green : context.colors.fg.tealAccent,
       label: S.of('dash.consumption_s'),
       value: shown != null ? '${shown.abs().toStringAsFixed(0)} Wh/km' : '—',
       stale: showHeld,
@@ -1855,7 +1856,7 @@ class _CellsSummaryCard extends StatelessWidget {
   /// v5: SOC-aware pороги для оценки балансировки.
   /// LFP имеет очень плоскую кривую SOC-V в среднем диапазоне и резкую
   /// на верхушке — поэтому пороги должны зависеть от уровня заряда.
-  ({String label, Color color}) _balanceQuality(int spread, double socPct) {
+  ({String label, Color color}) _balanceQuality(AppColors colors, int spread, double socPct) {
     int excellent, good, fair;
     if (socPct >= 90) {
       // На верхушке spread всегда выше из-за крутого LFP knee
@@ -1866,15 +1867,15 @@ class _CellsSummaryCard extends StatelessWidget {
       excellent = 20; good = 40; fair = 80;
     }
     if (spread <= excellent) {
-      return (label: S.of('dash.excellent_cap'), color: Colors.green);
+      return (label: S.of('dash.excellent_cap'), color: colors.fg.green);
     }
     if (spread <= good) {
-      return (label: S.of('dash.good_cap'), color: Colors.lightGreen);
+      return (label: S.of('dash.good_cap'), color: colors.fg.lightGreen);
     }
     if (spread <= fair) {
-      return (label: S.of('dash.fair_cap'), color: Colors.orange);
+      return (label: S.of('dash.fair_cap'), color: colors.fg.orange);
     }
-    return (label: S.of('dash.poor_cap'), color: Colors.red);
+    return (label: S.of('dash.poor_cap'), color: colors.fg.red);
   }
 
   @override
@@ -1892,7 +1893,7 @@ class _CellsSummaryCard extends StatelessWidget {
     final avg = cells.reduce((a, b) => a + b) / cells.length;
     // v5: показываем smoothed spread если есть, иначе instant
     final spreadDisplay = smoothedSpread ?? (hi - lo);
-    final quality = _balanceQuality(spreadDisplay, soc ?? 50);
+    final quality = _balanceQuality(context.colors, spreadDisplay, soc ?? 50);
 
     return Card(
       child: Padding(
@@ -1903,8 +1904,8 @@ class _CellsSummaryCard extends StatelessWidget {
             Row(
               children: [
                 Text(S.of('dash.cells_balance'),
-                    style: const TextStyle(
-                        fontSize: 11, letterSpacing: 1.5, color: Colors.grey)),
+                    style: TextStyle(
+                        fontSize: 11, letterSpacing: 1.5, color: context.colors.fg.grey)),
                 const Spacer(),
                 Text(quality.label,
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: quality.color)),
@@ -1949,7 +1950,7 @@ class _CellsBars extends StatelessWidget {
               heightFactor: 0.3 + 0.7 * ratio,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Color.lerp(Colors.blue.shade700, Colors.lightBlue.shade300, ratio),
+                  color: Color.lerp(context.colors.fg.blue700, context.colors.fg.lightBlue300, ratio),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1971,7 +1972,7 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
         Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color)),
       ],
     );

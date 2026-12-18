@@ -11,6 +11,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import 'trip_detail.dart';
 import 'trends.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.9: rebuilt history screen with two tabs:
 ///   - Trips: list of past + active trip with rich aggregates
@@ -152,7 +153,7 @@ class _TripsTabState extends State<_TripsTab> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.route_outlined,
-                      size: 64, color: Colors.grey.shade600),
+                      size: 64, color: context.colors.fg.grey600),
                   const SizedBox(height: 16),
                   Text(S.of('hist.empty_title'),
                       style: const TextStyle(fontSize: 15)),
@@ -160,7 +161,7 @@ class _TripsTabState extends State<_TripsTab> {
                   Text(
                     S.of('hist.empty_hint'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
                   ),
                 ],
               ),
@@ -218,9 +219,9 @@ class _ActiveTripCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: Colors.green.shade900.withValues(alpha: 0.25),
+      color: context.colors.bg.green900.withValues(alpha: 0.25),
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Colors.greenAccent, width: 1),
+        side: BorderSide(color: context.colors.line.greenAccent, width: 1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: InkWell(
@@ -237,21 +238,21 @@ class _ActiveTripCard extends StatelessWidget {
                 children: [
                   Container(
                     width: 10, height: 10,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.greenAccent,
+                      color: context.colors.bg.greenAccent,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(S.of('hist.active_trip'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.greenAccent)),
+                          color: context.colors.fg.greenAccent)),
                   const Spacer(),
                   Text('#${trip.id}',
-                      style: const TextStyle(
-                          fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(
+                          fontSize: 12, color: context.colors.fg.grey)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -341,8 +342,8 @@ class _TripCard extends StatelessWidget {
                             fontSize: 14, fontWeight: FontWeight.w500)),
                   ),
                   Text('#${trip.id}',
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.grey)),
+                      style: TextStyle(
+                          fontSize: 11, color: context.colors.fg.grey)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -385,17 +386,17 @@ class _MetricChip extends StatelessWidget {
         margin: const EdgeInsets.only(right: 6),
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.3),
+          color: context.colors.bg.black.withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9,
                     letterSpacing: 1.0,
-                    color: Colors.grey)),
+                    color: context.colors.fg.grey)),
             const SizedBox(height: 2),
             Text(value,
                 style: const TextStyle(
@@ -418,7 +419,7 @@ class _SmallChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.grey.shade800,
+        color: context.colors.bg.grey800,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(text,

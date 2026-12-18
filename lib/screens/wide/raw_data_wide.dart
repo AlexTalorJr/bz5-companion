@@ -5,6 +5,7 @@ import '../../data/ecu_registry.dart';
 import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/locale_service.dart';
+import '../../theme/app_colors.dart';
 
 /// v0.1.4: Raw Data screen for head unit.
 ///
@@ -52,7 +53,7 @@ class _RawDataWideScreenState extends State<RawDataWideScreen> {
           ? Center(
               child: Text(
                 S.of('common.not_connected_title'),
-                style: const TextStyle(color: Colors.grey, fontSize: 16),
+                style: TextStyle(color: context.colors.fg.grey, fontSize: 16),
               ),
             )
           : Padding(
@@ -140,10 +141,10 @@ class _EcuListPanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Text(S.of('raw.ecu_modules'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11,
                       letterSpacing: 1.5,
-                      color: Colors.grey)),
+                      color: context.colors.fg.grey)),
             ),
             Expanded(
               child: ListView.builder(
@@ -173,7 +174,7 @@ class _EcuListPanel extends StatelessWidget {
                               width: 8,
                               height: 8,
                               decoration: BoxDecoration(
-                                color: hasData ? Colors.greenAccent : Colors.grey,
+                                color: hasData ? context.colors.bg.greenAccent : context.colors.bg.grey,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -198,9 +199,9 @@ class _EcuListPanel extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(S.of(e.subtitle),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 11,
-                                          color: Colors.grey)),
+                                          color: context.colors.fg.grey)),
                                 ],
                               ),
                             ),
@@ -252,8 +253,8 @@ class _DidTablePanel extends StatelessWidget {
                       S
                           .of('raw.dids_live')
                           .replaceFirst('{n}', '${values.length}'),
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.grey)),
+                      style: TextStyle(
+                          fontSize: 11, color: context.colors.fg.grey)),
               ],
             ),
             const SizedBox(height: 10),
@@ -268,7 +269,7 @@ class _DidTablePanel extends StatelessWidget {
                         S.of('raw.no_data'),
                         textAlign: TextAlign.center,
                         style:
-                            const TextStyle(color: Colors.grey, fontSize: 13),
+                            TextStyle(color: context.colors.fg.grey, fontSize: 13),
                       ),
                     )
                   : ListView.builder(
@@ -296,7 +297,7 @@ class _DidTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         SizedBox(
           width: 90,
@@ -304,7 +305,7 @@ class _DidTableHeader extends StatelessWidget {
               style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 0.8,
-                  color: Colors.grey)),
+                  color: context.colors.fg.grey)),
         ),
         Expanded(
           flex: 2,
@@ -312,7 +313,7 @@ class _DidTableHeader extends StatelessWidget {
               style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 0.8,
-                  color: Colors.grey)),
+                  color: context.colors.fg.grey)),
         ),
         Expanded(
           flex: 3,
@@ -320,7 +321,7 @@ class _DidTableHeader extends StatelessWidget {
               style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 0.8,
-                  color: Colors.grey)),
+                  color: context.colors.fg.grey)),
         ),
       ],
     );
@@ -345,10 +346,10 @@ class _DidTableRow extends StatelessWidget {
           SizedBox(
             width: 90,
             child: Text('0x$did',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12,
                     fontFeatures: [FontFeature.tabularFigures()],
-                    color: Colors.white70)),
+                    color: context.colors.fg.white70)),
           ),
           Expanded(
             flex: 2,
@@ -366,7 +367,7 @@ class _DidTableRow extends StatelessWidget {
             child: Text(
               txt ?? '',
               style:
-                  const TextStyle(fontSize: 12, color: Colors.white70),
+                  TextStyle(fontSize: 12, color: context.colors.fg.white70),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -395,14 +396,14 @@ class _DiagnosticsPanel extends StatelessWidget {
     final canRun = inP || pawlEngaged;
 
     return Card(
-      color: Colors.grey.shade900,
+      color: context.colors.bg.grey900,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
             Icon(
               canRun ? Icons.science : Icons.lock_outline,
-              color: canRun ? Colors.lightBlueAccent : Colors.orange,
+              color: canRun ? context.colors.fg.lightBlueAccent : context.colors.fg.orange,
               size: 32,
             ),
             const SizedBox(width: 14),
@@ -412,10 +413,10 @@ class _DiagnosticsPanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(S.of('raw.diag_hdr'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
-                          color: Colors.grey)),
+                          color: context.colors.fg.grey)),
                   const SizedBox(height: 4),
                   Text(
                     canRun
@@ -423,7 +424,7 @@ class _DiagnosticsPanel extends StatelessWidget {
                         : S.of('raw.diag_locked'),
                     style: TextStyle(
                         fontSize: 12,
-                        color: canRun ? Colors.white70 : Colors.grey),
+                        color: canRun ? context.colors.fg.white70 : context.colors.fg.grey),
                   ),
                 ],
               ),

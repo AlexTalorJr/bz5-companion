@@ -6,6 +6,7 @@ import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.2: Cells screen теперь имеет два режима — CELLS и THERMAL.
 /// Переключатель в AppBar; данные общие из ConnectionService.
@@ -122,16 +123,16 @@ class _HalCumulativeView extends StatelessWidget {
     Color color;
     if (spreadMv == null) {
       quality = '—';
-      color = Colors.grey;
+      color = context.colors.fg.grey;
     } else if (spreadMv <= 30) {
       quality = S.of('dash.excellent_cap');
-      color = Colors.green;
+      color = context.colors.fg.green;
     } else if (spreadMv <= 80) {
       quality = S.of('dash.good_cap');
-      color = Colors.orange;
+      color = context.colors.fg.orange;
     } else {
       quality = S.of('dash.poor_cap');
-      color = Colors.red;
+      color = context.colors.fg.red;
     }
 
     String mv(double? v) => v == null ? '—' : '${(v * 1000).toInt()} mV';
@@ -155,7 +156,7 @@ class _HalCumulativeView extends StatelessWidget {
         // Positive, honest intro — what this screen IS, not an apology.
         Text(
           S.of('cells.state_intro'),
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
         ),
         const SizedBox(height: 12),
 
@@ -170,10 +171,10 @@ class _HalCumulativeView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(S.of('cells.spread_bar'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12,
                             letterSpacing: 1.0,
-                            color: Colors.grey)),
+                            color: context.colors.fg.grey)),
                     Text(
                       spreadMv == null ? '—' : '${spreadMv.toInt()} mV',
                       style: TextStyle(
@@ -191,7 +192,8 @@ class _HalCumulativeView extends StatelessWidget {
                   height: 14,
                   child: CustomPaint(
                     size: Size.infinite,
-                    painter: _SpreadBarPainter(color: color),
+                    painter: _SpreadBarPainter(
+                        colors: context.colors, color: color),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -255,14 +257,14 @@ class _HalCumulativeView extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(S.of('cells.insulation'),
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 12, color: context.colors.fg.grey)),
                       Text(
                         '${insulationMOhm.toStringAsFixed(1)} MΩ',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: insulationMOhm < 1.0 ? Colors.red : null),
+                            color: insulationMOhm < 1.0 ? context.colors.fg.red : null),
                       ),
                     ],
                   ),
@@ -276,7 +278,7 @@ class _HalCumulativeView extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 12,
                       letterSpacing: 1.0,
-                      color: Colors.grey.shade500),
+                      color: context.colors.fg.grey),
                 ),
               ],
             ),
@@ -291,13 +293,17 @@ class _HalCumulativeView extends StatelessWidget {
 /// Purely indicative — the numeric Δ is shown above it; this gives the eye
 /// a quick read on balance health without 137 per-cell columns.
 class _SpreadBarPainter extends CustomPainter {
+  /// Цвета темы (v0.2.48+247): рисовальщик не читает тему сам —
+  /// у paint() нет BuildContext, цвета приходят из build.
+  final AppColors colors;
   final Color color;
-  _SpreadBarPainter({required this.color});
+  _SpreadBarPainter({required this.colors,
+      required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
     final track = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = colors.chart.white.withValues(alpha: 0.08)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
         RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(7)),
@@ -314,14 +320,15 @@ class _SpreadBarPainter extends CustomPainter {
 
     final markerX = size.width / 2;
     final marker = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
+      ..color = colors.chart.white.withValues(alpha: 0.85)
       ..strokeWidth = 2;
     canvas.drawLine(
         Offset(markerX, 0), Offset(markerX, size.height), marker);
   }
 
   @override
-  bool shouldRepaint(_SpreadBarPainter old) => old.color != color;
+  bool shouldRepaint(_SpreadBarPainter old) => old.color != color ||
+      !identical(old.colors, colors);
 }
 
 
@@ -363,7 +370,7 @@ class _SummaryHeader extends StatelessWidget {
             : spread <= 100
                 ? S.of('dash.fair_cap')
                 : S.of('dash.poor_cap');
-    final balanceColor = spread <= 20 ? Colors.green : spread <= 50 ? Colors.lightGreen : spread <= 100 ? Colors.orange : Colors.red;
+    final balanceColor = spread <= 20 ? context.colors.fg.green : spread <= 50 ? context.colors.fg.lightGreen : spread <= 100 ? context.colors.fg.orange : context.colors.fg.red;
 
     return Card(
       child: Padding(
@@ -399,7 +406,7 @@ class _StatColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 12, color: context.colors.fg.grey)),
         const SizedBox(height: 4),
         Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: color)),
       ],
@@ -428,13 +435,13 @@ class _CellsHeatmap extends StatelessWidget {
       itemBuilder: (context, i) {
         final v = cells[i];
         final ratio = (v - lo) / spread;
-        final color = Color.lerp(Colors.blue.shade900, Colors.lightBlue.shade300, ratio)!;
+        final color = Color.lerp(context.colors.fg.blue900, context.colors.fg.lightBlue300, ratio)!;
 
         return Container(
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: context.colors.line.white12),
           ),
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -442,10 +449,10 @@ class _CellsHeatmap extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('M${(i ~/ 2) + 1}.${i % 2 == 0 ? "min" : "max"}',
-                  style: const TextStyle(fontSize: 10, color: Colors.white70)),
+                  style: TextStyle(fontSize: 10, color: context.colors.fg.white70)),
               Text('$v',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
-              const Text('mV', style: TextStyle(fontSize: 10, color: Colors.white70)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.colors.fg.white)),
+              Text('mV', style: TextStyle(fontSize: 10, color: context.colors.fg.white70)),
             ],
           ),
         );
@@ -473,7 +480,7 @@ class _ThermalView extends StatelessWidget {
 
     String rangeText = '—';
     String spreadText = '—';
-    Color spreadColor = Colors.grey;
+    Color spreadColor = context.colors.fg.grey;
     String spreadLabel = '';
 
     if (reportedTemps.isNotEmpty) {
@@ -486,16 +493,16 @@ class _ThermalView extends StatelessWidget {
       spreadText = '${delta.toStringAsFixed(0)}°C';
       // Pop classification
       if (delta <= 2) {
-        spreadColor = Colors.green;
+        spreadColor = context.colors.fg.green;
         spreadLabel = S.of('cells.even');
       } else if (delta <= 5) {
-        spreadColor = Colors.lightGreen;
+        spreadColor = context.colors.fg.lightGreen;
         spreadLabel = S.of('cells.normal');
       } else if (delta <= 10) {
-        spreadColor = Colors.orange;
+        spreadColor = context.colors.fg.orange;
         spreadLabel = S.of('cells.uneven');
       } else {
-        spreadColor = Colors.red;
+        spreadColor = context.colors.fg.red;
         spreadLabel = S.of('cells.check_cooling');
       }
     }
@@ -518,7 +525,7 @@ class _ThermalView extends StatelessWidget {
               child: _SummaryTile(
                 label: 'RANGE',
                 value: rangeText,
-                color: Colors.white,
+                color: context.colors.fg.white,
               ),
             ),
             const SizedBox(width: 8),
@@ -549,7 +556,7 @@ class _ThermalView extends StatelessWidget {
                           .of('cells.modules_hdr')
                           .replaceFirst('{m}', '${svc.packModuleCount ?? 10}')
                           .replaceFirst('{c}', '${svc.packCellCount ?? 136}'),
-                      style: const TextStyle(fontSize: 10, letterSpacing: 0.5, color: Colors.grey),
+                      style: TextStyle(fontSize: 10, letterSpacing: 0.5, color: context.colors.fg.grey),
                     ),
                     const Spacer(),
                     // v0.1.27: column heading now says only the
@@ -558,8 +565,8 @@ class _ThermalView extends StatelessWidget {
                     // delta (both in mV), neither is a temperature
                     // reading. Per-module temperature is shown
                     // inside the bar to the left.
-                    const Text('MIN..MAX mV · Δ',
-                        style: TextStyle(fontSize: 9, letterSpacing: 0.3, color: Colors.grey)),
+                    Text('MIN..MAX mV · Δ',
+                        style: TextStyle(fontSize: 9, letterSpacing: 0.3, color: context.colors.fg.grey)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -635,14 +642,14 @@ class _SummaryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.grey.shade900,
+      color: context.colors.bg.grey900,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(fontSize: 10, color: Colors.grey, letterSpacing: 0.5)),
+                style: TextStyle(fontSize: 10, color: context.colors.fg.grey, letterSpacing: 0.5)),
             const SizedBox(height: 2),
             Text(value,
                 style: TextStyle(fontSize: 17, color: color, fontWeight: FontWeight.w500)),
@@ -680,15 +687,15 @@ class _ModuleRow extends StatelessWidget {
     final tempForColor = temp ?? fallbackTempC;
     final delta = module.cellDelta;
     final deltaColor = delta == null
-        ? Colors.grey
-        : (delta > 15 ? Colors.red : (delta > 5 ? Colors.orange : Colors.green));
+        ? context.colors.fg.grey
+        : (delta > 15 ? context.colors.fg.red : (delta > 5 ? context.colors.fg.orange : context.colors.fg.green));
 
     // Цвет температурной полосы — относительно глобального диапазона.
     // v6.1: bar всегда полной ширины; разница температуры передаётся только
     // цветом. Раньше bar нормализовался по ширине (0.3..1.0), что давало
     // визуально ложное "M10 наполовину пустой" когда у него было всего
     // на 0.5°C ниже остальных модулей.
-    Color tempBarColor = const Color(0xFF7AB9D4);
+    Color tempBarColor = context.colors.chart.moduleTempCool;
     if (tempForColor != null &&
         tempRange != null &&
         tempRange!.isNotEmpty) {
@@ -699,13 +706,13 @@ class _ModuleRow extends StatelessWidget {
             ((tempForColor - tmin) / (tmax - tmin)).clamp(0.0, 1.0);
         // hot = orange, cool = blue
         tempBarColor = Color.lerp(
-          const Color(0xFF7AB9D4),
-          const Color(0xFFD4944A),
+          context.colors.chart.moduleTempCool,
+          context.colors.chart.moduleTempHot,
           ratio,
         )!;
       } else {
         // Все модули в пределах 0.5°C — единый нейтральный цвет.
-        tempBarColor = const Color(0xFFA8A496);
+        tempBarColor = context.colors.chart.moduleTempEven;
       }
     }
 
@@ -731,7 +738,7 @@ class _ModuleRow extends StatelessWidget {
           SizedBox(
             width: 30,
             child: Text('M${module.index}',
-                style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                style: TextStyle(fontSize: 12, color: context.colors.fg.white70)),
           ),
           // Temperature bar
           Expanded(
@@ -747,13 +754,13 @@ class _ModuleRow extends StatelessWidget {
                 height: 16,
                 decoration: BoxDecoration(
                   color: hasFill
-                      ? Colors.grey.shade800
+                      ? context.colors.bg.grey800
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   border: hasFill
                       ? null
                       : Border.all(
-                          color: Colors.grey.shade700,
+                          color: context.colors.line.grey700,
                           style: BorderStyle.solid,
                           width: 1),
                 ),
@@ -778,8 +785,8 @@ class _ModuleRow extends StatelessWidget {
                                   color: tempBarColor
                                               .computeLuminance() >
                                           0.4
-                                      ? const Color(0xFF1a0a00)
-                                      : Colors.white,
+                                      ? context.colors.fg.onBrightFill
+                                      : context.colors.fg.white,
                                   fontWeight: FontWeight.w500,
                                 ))
                             : Text(
@@ -801,10 +808,10 @@ class _ModuleRow extends StatelessWidget {
                                       ? (tempBarColor
                                                   .computeLuminance() >
                                               0.4
-                                          ? const Color(0xFF1a0a00)
+                                          ? context.colors.fg.onBrightFill
                                               .withOpacity(0.7)
-                                          : Colors.white70)
-                                      : Colors.grey.shade500,
+                                          : context.colors.fg.white70)
+                                      : context.colors.fg.grey,
                                   letterSpacing: 0.3,
                                 ),
                               ),
@@ -822,9 +829,9 @@ class _ModuleRow extends StatelessWidget {
               (module.cellAmV != null && module.cellBmV != null)
                   ? '${module.cellAmV}–${module.cellBmV}'
                   : '—',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: Colors.white70,
+                color: context.colors.fg.white70,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
               textAlign: TextAlign.right,
@@ -881,15 +888,15 @@ class _PackExtremesCard extends StatelessWidget {
 
     if (minV == null || maxV == null) {
       return Card(
-        color: Colors.grey.shade900,
+        color: context.colors.bg.grey900,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const Icon(Icons.battery_unknown, color: Colors.grey, size: 18),
+              Icon(Icons.battery_unknown, color: context.colors.fg.grey, size: 18),
               const SizedBox(width: 10),
               Text(S.of('dash.pack_extremes_loading'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                  style: TextStyle(color: context.colors.fg.grey, fontSize: 13)),
             ],
           ),
         ),
@@ -912,17 +919,17 @@ class _PackExtremesCard extends StatelessWidget {
       excellent = 20; good = 40; fair = 80;
     }
     if (spread <= excellent) {
-      quality = (label: S.of('dash.excellent'), color: Colors.green);
+      quality = (label: S.of('dash.excellent'), color: context.colors.fg.green);
     } else if (spread <= good) {
-      quality = (label: S.of('dash.good'), color: Colors.lightGreen);
+      quality = (label: S.of('dash.good'), color: context.colors.fg.lightGreen);
     } else if (spread <= fair) {
-      quality = (label: S.of('dash.fair'), color: Colors.orange);
+      quality = (label: S.of('dash.fair'), color: context.colors.fg.orange);
     } else {
-      quality = (label: S.of('dash.check'), color: Colors.red);
+      quality = (label: S.of('dash.check'), color: context.colors.fg.red);
     }
 
     return Card(
-      color: Colors.grey.shade900,
+      color: context.colors.bg.grey900,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -930,14 +937,14 @@ class _PackExtremesCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.battery_full, color: Colors.lightBlueAccent, size: 16),
+                Icon(Icons.battery_full, color: context.colors.fg.lightBlueAccent, size: 16),
                 const SizedBox(width: 6),
                 Text(
                     S
                         .of('dash.pack_extremes')
                         .replaceFirst('{n}', '$cellCount'),
-                    style: const TextStyle(
-                      fontSize: 10, letterSpacing: 0.8, color: Colors.grey,
+                    style: TextStyle(
+                      fontSize: 10, letterSpacing: 0.8, color: context.colors.fg.grey,
                     )),
               ],
             ),
@@ -962,7 +969,7 @@ class _PackExtremesCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Δ', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                      Text('Δ', style: TextStyle(fontSize: 10, color: context.colors.fg.grey)),
                       const SizedBox(height: 2),
                       RichText(
                         text: TextSpan(
@@ -972,8 +979,8 @@ class _PackExtremesCard extends StatelessWidget {
                           ),
                           children: [
                             TextSpan(text: '$spread', style: TextStyle(color: quality.color)),
-                            const TextSpan(text: ' mV',
-                                style: TextStyle(fontSize: 11, color: Colors.grey)),
+                            TextSpan(text: ' mV',
+                                style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
                           ],
                         ),
                       ),
@@ -1008,18 +1015,18 @@ class _ExtremesStat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 10, color: context.colors.fg.grey)),
         const SizedBox(height: 2),
         RichText(
           text: TextSpan(
-            style: const TextStyle(
-              fontSize: 17, fontWeight: FontWeight.w500, color: Colors.white,
+            style: TextStyle(
+              fontSize: 17, fontWeight: FontWeight.w500, color: context.colors.fg.white,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
             children: [
               TextSpan(text: '$valueMv'),
-              const TextSpan(text: ' mV',
-                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+              TextSpan(text: ' mV',
+                  style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
             ],
           ),
         ),
@@ -1027,7 +1034,7 @@ class _ExtremesStat extends StatelessWidget {
           cellIndex != null
               ? S.of('dash.cell_n').replaceFirst('{n}', '$cellIndex')
               : S.of('dash.cell_dash'),
-          style: const TextStyle(fontSize: 10, color: Colors.grey, letterSpacing: 0.3),
+          style: TextStyle(fontSize: 10, color: context.colors.fg.grey, letterSpacing: 0.3),
         ),
       ],
     );

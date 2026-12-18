@@ -18,6 +18,7 @@ import 'settings.dart';
 import 'driver_view_tall.dart';
 import 'speed_profile.dart';
 import 'wide/head_unit_scaffold.dart';
+import '../theme/app_colors.dart';
 
 /// v0.1.4: HomeScreen now picks layout based on screen width.
 ///   - <840 dp → phone layout (NavigationBar at bottom)
@@ -191,7 +192,7 @@ class _PhoneHomeScreenState extends State<_PhoneHomeScreen> {
           NavigationDestination(
             icon: Badge(
               isLabelVisible: svc.status != ConnectionStatus.connected,
-              backgroundColor: Colors.red,
+              backgroundColor: context.colors.bg.red,
               child: const Icon(Icons.settings_outlined),
             ),
             selectedIcon: const Icon(Icons.settings),
@@ -304,7 +305,7 @@ class _TallHomeScreenState extends State<_TallHomeScreen> {
           NavigationDestination(
             icon: Badge(
               isLabelVisible: svc.status != ConnectionStatus.connected,
-              backgroundColor: Colors.red,
+              backgroundColor: context.colors.bg.red,
               child: const Icon(Icons.settings_outlined),
             ),
             selectedIcon: const Icon(Icons.settings),

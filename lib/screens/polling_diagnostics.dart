@@ -28,6 +28,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
+import '../theme/app_colors.dart';
 
 class PollingDiagnosticsScreen extends StatefulWidget {
   const PollingDiagnosticsScreen({super.key});
@@ -104,7 +105,7 @@ class _PollingDiagnosticsScreenState extends State<PollingDiagnosticsScreen> {
             child: Text(
               S.of('polld.how_to'),
               style:
-                  TextStyle(fontSize: 12, color: Colors.grey.shade400),
+                  TextStyle(fontSize: 12, color: context.colors.fg.grey400),
             ),
           ),
         ],
@@ -121,10 +122,10 @@ class _SectionHeader extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
           text.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             letterSpacing: 1.0,
-            color: Colors.lightBlueAccent,
+            color: context.colors.fg.lightBlueAccent,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -144,11 +145,11 @@ class _Row extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey)),
+          Text(label, style: TextStyle(color: context.colors.fg.grey)),
           Text(
             value,
             style: TextStyle(
-              color: warn ? Colors.orangeAccent : Colors.white,
+              color: warn ? context.colors.fg.orangeAccent : context.colors.fg.white,
               fontSize: 15,
               fontWeight: FontWeight.w500,
               fontFamily: 'monospace',

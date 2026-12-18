@@ -42,6 +42,7 @@ Widget _tripHost(GoldenDevice d) {
 }
 
 void main() {
+  setUpAll(loadGoldenFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final d in kDevices) {

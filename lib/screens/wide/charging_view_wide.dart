@@ -8,6 +8,7 @@ import '../../services/connection.dart';
 import '../../services/hal_telemetry_service.dart';
 import '../../services/soc_resolver.dart';
 import '../../services/locale_service.dart';
+import '../../theme/app_colors.dart';
 
 /// v0.1.26: Charging Companion view for the head-unit Driver tab.
 ///
@@ -173,7 +174,7 @@ class _ChargingLogBar extends StatelessWidget {
     // графикам. Тот же смысл умещается в чип высотой 48 dp.
     return Card(
       margin: EdgeInsets.zero,
-      color: active ? Colors.green.shade900.withValues(alpha: 0.35) : null,
+      color: active ? context.colors.bg.green900.withValues(alpha: 0.35) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Row(
@@ -181,7 +182,7 @@ class _ChargingLogBar extends StatelessWidget {
             Icon(
               active ? Icons.fiber_manual_record : Icons.battery_charging_full,
               size: 18,
-              color: active ? Colors.greenAccent : Colors.grey,
+              color: active ? context.colors.fg.greenAccent : context.colors.fg.grey,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -197,7 +198,7 @@ class _ChargingLogBar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: active ? Colors.greenAccent : null,
+                      color: active ? context.colors.fg.greenAccent : null,
                     ),
                   ),
                   if (active)
@@ -209,16 +210,16 @@ class _ChargingLogBar extends StatelessWidget {
                               '{pass}', pass?.toStringAsFixed(1) ?? '—'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, color: Colors.grey),
+                      style: TextStyle(
+                          fontSize: 13, color: context.colors.fg.grey),
                     )
                   else
                     Text(
                       S.of('chg.log.hint'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, color: Colors.grey),
+                      style: TextStyle(
+                          fontSize: 13, color: context.colors.fg.grey),
                     ),
                 ],
               ),
@@ -275,7 +276,9 @@ class _FitLine extends StatelessWidget {
 
 class _HeroTile extends StatelessWidget {
   final String caption;
-  final Color captionColor;
+  /// null — серый подписи из темы (fg.grey); до +247 был значением
+  /// по умолчанию Colors.grey, константы по умолчанию из темы не бывает.
+  final Color? captionColor;
   final String value;
   final double valueSize;
   final Color valueColor;
@@ -288,7 +291,7 @@ class _HeroTile extends StatelessWidget {
     required this.value,
     required this.valueSize,
     required this.valueColor,
-    this.captionColor = Colors.grey,
+    this.captionColor,
     this.unit,
     this.notes = const [],
     this.cardColor,
@@ -308,7 +311,7 @@ class _HeroTile extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 14,
                     letterSpacing: 2,
-                    color: captionColor,
+                    color: captionColor ?? context.colors.fg.grey,
                     fontWeight: FontWeight.w500)),
             const Spacer(),
             Row(
@@ -343,7 +346,7 @@ class _HeroTile extends StatelessWidget {
             const Spacer(),
             for (final n in notes)
               _FitLine(n,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade400)),
+                  style: TextStyle(fontSize: 13, color: context.colors.fg.grey400)),
           ],
         ),
       ),
@@ -423,10 +426,10 @@ class _TopHeroRow extends StatelessWidget {
     // оценочной окраски). Выделяется только «Почти готово» — это событие для
     // водителя, а не оценка процесса.
     final phaseColor = switch (phase) {
-      ChargingPhase.unknown => Colors.grey,
-      ChargingPhase.cc => Colors.white,
-      ChargingPhase.cv => Colors.white,
-      ChargingPhase.almostDone => Colors.lightBlueAccent,
+      ChargingPhase.unknown => context.colors.fg.grey,
+      ChargingPhase.cc => context.colors.fg.white,
+      ChargingPhase.cv => context.colors.fg.white,
+      ChargingPhase.almostDone => context.colors.fg.lightBlueAccent,
     };
 
     final soc = resolveUiSocPct(hal, svc) ?? svc.readNumeric('790', '0005');
@@ -445,15 +448,15 @@ class _TopHeroRow extends StatelessWidget {
         flex: 34,
         child: _HeroTile(
           caption: S.of('chg.power_hdr'),
-          captionColor: Colors.amberAccent,
-          cardColor: Colors.amber.shade900.withValues(alpha: 0.12),
+          captionColor: context.colors.fg.amberAccent,
+          cardColor: context.colors.fg.amber900.withValues(alpha: 0.12),
           value: kw > 0 ? kw.toStringAsFixed(1) : '—',
           // Макет просил 112 dp, но в плитку высотой около 168 dp при
           // отступах, заголовке и подписях столько не влезает — остаётся
           // примерно 80. Берём 76: число всё равно самое крупное на
           // экране, вторые по величине идут 32.
           valueSize: wide ? 76 : 64,
-          valueColor: kw > 0 ? Colors.amberAccent : Colors.grey,
+          valueColor: kw > 0 ? context.colors.fg.amberAccent : context.colors.fg.grey,
           unit: 'kW',
           notes: [
             // v0.2.17+216: «HV bus» — жаргон; водителю это напряжение батареи.
@@ -504,7 +507,7 @@ class _TopHeroRow extends StatelessWidget {
           caption: S.of('chg.eta100'),
           value: etaEff == null ? '— : —' : _formatEta(etaEff),
           valueSize: 30,
-          valueColor: Colors.lightBlueAccent,
+          valueColor: context.colors.fg.lightBlueAccent,
           notes: [
             etaEff == null ? S.of('chg.eta_wait') : S.of('chg.eta_note'),
           ],
@@ -519,16 +522,16 @@ class _TopHeroRow extends StatelessWidget {
             caption: S.of('chg.charge_hdr'),
             value: formatSocPct(soc, maxDecimals: soc < 100 ? 1 : 0),
             valueSize: 30,
-            valueColor: Colors.white,
+            valueColor: context.colors.fg.white,
             unit: '%',
             extra: ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
                 value: (soc / 100).clamp(0.0, 1.0),
                 minHeight: 6,
-                backgroundColor: Colors.white24,
+                backgroundColor: context.colors.bg.white24,
                 valueColor:
-                    const AlwaysStoppedAnimation<Color>(Colors.lightBlueAccent),
+                    AlwaysStoppedAnimation<Color>(context.colors.fg.lightBlueAccent),
               ),
             ),
             // v0.2.17+216: прирост переехал сюда из плитки ФАЗА — он про
@@ -639,8 +642,8 @@ class _ChartCard extends StatelessWidget {
             Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 14, letterSpacing: 2, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: 14, letterSpacing: 2, color: context.colors.fg.grey)),
             const SizedBox(height: 2),
             // v0.2.14+213: строка «накопление… (1 сэмплов)» рисовалась по
             // центру пустого графика и читалась как оторванный текст поверх
@@ -655,7 +658,7 @@ class _ChartCard extends StatelessWidget {
                     : subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+                style: TextStyle(fontSize: 13, color: context.colors.fg.grey600)),
             const SizedBox(height: 8),
             Expanded(
               child:
@@ -682,7 +685,7 @@ class _EmptyChartGrid extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         for (var i = 0; i < 4; i++)
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.05)),
+          Container(height: 1, color: context.colors.bg.white.withValues(alpha: 0.05)),
       ],
     );
   }
@@ -724,29 +727,29 @@ class _PowerChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             getDrawingHorizontalLine: (_) => FlLine(
-                color: Colors.white.withValues(alpha: 0.05), strokeWidth: 1),
+                color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(unit: '', minY: 0, maxY: maxKw * 1.1 + 1),
+              _axisTitles(context.colors, unit: '', minY: 0, maxY: maxKw * 1.1 + 1),
           borderData: FlBorderData(
             show: true,
             border: Border(
               left: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
               bottom: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
             ),
           ),
           lineBarsData: [
             LineChartBarData(
               spots: spots,
               isCurved: false,
-              color: Colors.amberAccent,
+              color: context.colors.chart.amberAccent,
               barWidth: 1.5,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
                 show: true,
-                color: Colors.amberAccent.withValues(alpha: 0.12),
+                color: context.colors.chart.amberAccent.withValues(alpha: 0.12),
               ),
             ),
           ],
@@ -801,31 +804,31 @@ class _CellVChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             getDrawingHorizontalLine: (_) => FlLine(
-                color: Colors.white.withValues(alpha: 0.05), strokeWidth: 1),
+                color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(unit: '', minY: lo - pad, maxY: hi + pad),
+              _axisTitles(context.colors, unit: '', minY: lo - pad, maxY: hi + pad),
           borderData: FlBorderData(
             show: true,
             border: Border(
               left: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
               bottom: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
             ),
           ),
           lineBarsData: [
             LineChartBarData(
               spots: minSpots,
               isCurved: false,
-              color: Colors.lightBlueAccent,
+              color: context.colors.chart.lightBlueAccent,
               barWidth: 1.3,
               dotData: const FlDotData(show: false),
             ),
             LineChartBarData(
               spots: maxSpots,
               isCurved: false,
-              color: Colors.redAccent,
+              color: context.colors.chart.redAccent,
               barWidth: 1.3,
               dotData: const FlDotData(show: false),
             ),
@@ -879,29 +882,29 @@ class _TempChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             getDrawingHorizontalLine: (_) => FlLine(
-                color: Colors.white.withValues(alpha: 0.05), strokeWidth: 1),
+                color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(unit: '', minY: lo - pad, maxY: hi + pad),
+              _axisTitles(context.colors, unit: '', minY: lo - pad, maxY: hi + pad),
           borderData: FlBorderData(
             show: true,
             border: Border(
               left: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
               bottom: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10), width: 1),
+                  color: context.colors.line.white.withValues(alpha: 0.10), width: 1),
             ),
           ),
           lineBarsData: [
             LineChartBarData(
               spots: spots,
               isCurved: false,
-              color: Colors.orangeAccent,
+              color: context.colors.chart.orangeAccent,
               barWidth: 1.5,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
                 show: true,
-                color: Colors.orangeAccent.withValues(alpha: 0.12),
+                color: context.colors.chart.orangeAccent.withValues(alpha: 0.12),
               ),
             ),
           ],
@@ -911,7 +914,7 @@ class _TempChart extends StatelessWidget {
   }
 }
 
-FlTitlesData _axisTitles({
+FlTitlesData _axisTitles(AppColors colors, {
   required String unit,
   required double minY,
   required double maxY,
@@ -940,7 +943,7 @@ FlTitlesData _axisTitles({
           v.toStringAsFixed(v.abs() < 10 ? 1 : 0),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, color: Colors.grey),
+          style: TextStyle(fontSize: 13, color: colors.fg.grey),
         ),
       ),
     ),
@@ -951,7 +954,7 @@ FlTitlesData _axisTitles({
         getTitlesWidget: (v, _) => Text(
           v.toStringAsFixed(0),
           maxLines: 1,
-          style: const TextStyle(fontSize: 13, color: Colors.grey),
+          style: TextStyle(fontSize: 13, color: colors.fg.grey),
         ),
       ),
     ),
@@ -1112,8 +1115,8 @@ class _Metric extends StatelessWidget {
         // «с момента подключения»: она длиннее и вылезает при рестарте
         // посреди зарядки, то есть реже и оттого незаметнее.
         _FitLine(label,
-            style: const TextStyle(
-                fontSize: 13, letterSpacing: 1.5, color: Colors.grey)),
+            style: TextStyle(
+                fontSize: 13, letterSpacing: 1.5, color: context.colors.fg.grey)),
         const SizedBox(height: 4),
         _FitLine(value,
             style: const TextStyle(
@@ -1122,7 +1125,7 @@ class _Metric extends StatelessWidget {
                 fontFeatures: [FontFeature.tabularFigures()])),
         const SizedBox(height: 2),
         _FitLine(hint,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+            style: TextStyle(fontSize: 13, color: context.colors.fg.grey600)),
       ],
     );
   }
