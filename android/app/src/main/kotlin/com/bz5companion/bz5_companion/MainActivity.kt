@@ -1,8 +1,10 @@
 package com.bz5companion.bz5_companion
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Bundle
 import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -29,9 +31,50 @@ class MainActivity : FlutterActivity() {
      *  cleanUpFlutterEngine. */
     private var themeProbe: ThemeProbe? = null
 
+    /** v0.2.50+249: местоположение и события времени для темы (ThemeGeo).
+     *  Живёт вместе с движком, как зонд. */
+    private var themeGeo: ThemeGeo? = null
+
+    /**
+     * v0.2.50+249 — ПЕРВЫЙ КАДР В ЦВЕТЕ ПОСЛЕДНЕЙ ПРИМЕНЁННОЙ ТЕМЫ.
+     *
+     * До первого кадра Flutter виден фон окна. FlutterActivity внутри
+     * super.onCreate ставит тему из meta-data NormalTheme манифеста
+     * (тёмную, res/values/styles.xml) — поэтому setTheme ДО super здесь
+     * ничего бы не дал: его перекрыли бы. Окно создаётся в super, после
+     * него фон меняется напрямую. Значение — строка theme_last_applied,
+     * которую пишет ThemeService при каждой смене (SharedPreferences
+     * Flutter хранит её с префиксом flutter.). Нет строки или не light —
+     * тёмный фон, как в манифесте. Дальше, при каждой смене темы, фон
+     * окна красит ThemeService через канал bz5/theme (ThemeGeo).
+     *
+     * Ограничение: системное окно запуска (до процесса приложения)
+     * рисуется по теме манифеста — оно всегда тёмное.
+     */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val last = try {
+            getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getString("flutter.theme_last_applied", null)
+        } catch (_: Throwable) {
+            null
+        }
+        if (last == "light") ThemeGeo.paintWindow(this, true)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(BydNativePlugin())
+        val geoChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ThemeGeo.CHANNEL
+        )
+        val geo = ThemeGeo(this, geoChannel)
+        geoChannel.setMethodCallHandler { call, result ->
+            geo.handle(call.method, call.arguments, result)
+        }
+        geo.start()
+        themeGeo = geo
         val probeChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             ThemeProbe.CHANNEL
@@ -395,6 +438,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         themeProbe?.stop()
         themeProbe = null
+        themeGeo?.stop()
+        themeGeo = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -412,6 +457,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         themeProbe?.onPermissionResult(requestCode, grantResults)
+        themeGeo?.onPermissionResult(requestCode)
     }
 
     /**

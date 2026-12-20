@@ -23,6 +23,14 @@
 // (.github/workflows/golden.yml). Этот файл копируется в рабочую копию
 // родителя, поэтому обязан компилироваться и на его коде: только
 // buildDarkTheme() и виджеты, без AppColors.
+//
+// v0.2.50+249 — ДВЕ ТЕМЫ. Каждая цель снимается в тёмной теме (имя файла
+// прежнее — сравнение с родителем, 0 различий) и, если задан
+// --dart-define=GOLDEN_LIGHT=true и у кода есть светлая тема, в светлой
+// (<цель>_<устройство>_light.png). Светлые снимки не сравниваются ни с
+// чем — CI выкладывает их артефактом, владелец смотрит до установки.
+// Светлая тема и провайдер темы — из support/theme_compat.dart (на
+// родителе до +249 CI заменяет его заглушкой).
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -33,6 +41,8 @@ import 'package:provider/single_child_widget.dart';
 
 import 'package:bz5_companion/l10n/strings.dart';
 import 'package:bz5_companion/theme/app_theme.dart';
+
+import 'theme_compat.dart';
 
 class GoldenDevice {
   final String name;
@@ -46,6 +56,16 @@ const kBz5 = GoldenDevice('bz5', Size(1280, 656), 1.5);
 const kBz3 = GoldenDevice('bz3', Size(720, 1106), 1.0);
 const kDevices = <GoldenDevice>[kPhone, kBz5, kBz3];
 
+/// Темы прогона: тёмная всегда; светлая — по флагу и если она есть.
+final List<bool> goldenThemes = <bool>[
+  false,
+  if (const bool.fromEnvironment('GOLDEN_LIGHT') && goldenLightTheme() != null)
+    true,
+];
+
+/// Суффикс имени теста и файла для темы.
+String themeTag(bool light) => light ? ' light' : '';
+
 /// Строит [body] на экране [device] в теме приложения и даёт кадрам
 /// анимаций дойти до конца. pumpAndSettle не используется: бесконечная
 /// анимация (индикатор) подвесила бы тест, а не провалила.
@@ -55,6 +75,7 @@ Future<void> pumpGolden(
   required Widget body,
   List<SingleChildWidget> providers = const [],
   bool scaffold = true,
+  bool light = false,
 }) async {
   tester.view.physicalSize = device.dp * device.dpr;
   tester.view.devicePixelRatio = device.dpr;
@@ -64,7 +85,7 @@ Future<void> pumpGolden(
   addTearDown(() => S.locale = previous);
   Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: buildDarkTheme(),
+    theme: light ? goldenLightTheme()! : buildDarkTheme(),
     home: scaffold
         ? Scaffold(
             body: SafeArea(
@@ -82,8 +103,8 @@ Future<void> pumpGolden(
 }
 
 /// Имя файла эталона: `goldens/<цель>_<устройство>.png` рядом с тестом.
-String goldenPath(String target, GoldenDevice device) =>
-    'goldens/${target}_${device.name}.png';
+String goldenPath(String target, GoldenDevice device, {bool light = false}) =>
+    'goldens/${target}_${device.name}${light ? '_light' : ''}.png';
 
 
 /// Каталог шрифтов Material в кэше SDK. Ищется от FLUTTER_ROOT (если

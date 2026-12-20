@@ -30,7 +30,7 @@ import 'app_colors.dart';
 // значения прежние бит в бит — они в AtlasColors.dark. Экраны берут
 // цвет из темы: `context.colors.atlas.<имя>`. Литералы, которые
 // экраны атласа держали у себя (+247 вынесены сюда), — в разделе
-// «вынесено из экранов». Светлые значения появятся в +248.
+// «вынесено из экранов». Светлые значения — AtlasColors.light (+249).
 @immutable
 class AtlasColors {
   // ── surfaces ──
@@ -242,6 +242,67 @@ class AtlasColors {
     t70: Color(0xB3FFFFFF),
     t75: Color(0xBFFFFFFF),
     t80: Color(0xCCFFFFFF),
+  );
+
+  /// Светлая тема (+249). Фон и карточки атласа светлые, бирюза прогресса
+  /// — teal 700 с белым текстом, лестница текста t* — чёрный с альфой (t40
+  /// и выше — контраст 4,5, t35 — 3,0, t22 — призрак). Экспортная шкала
+  /// exp* и exportPanel равны тёмным: картинка экспорта всегда рисуется в
+  /// тёмной теме (lib/widgets/atlas_export.dart).
+  static const light = AtlasColors(
+    bg: Color(0xFFF4F6F9),
+    card: Color(0xFFFFFFFF),
+    cardMuted: Color(0xFFEEF1F5),
+    cardActive: Color(0xFFE4ECF3),
+    exportPanel: Color(0xFF0B0E13),
+    revealBg: Color(0xFFE3F2E5),
+    revealBorder: Color(0x662E7D32),
+    progress: Color(0xFF00796B),
+    progressTrack: Color(0x1F000000),
+    progressGhost: Color(0x8000796B),
+    onProgress: Color(0xFFFFFFFF),
+    info: Color(0xFF066F9F),
+    success: Color(0xFF117911),
+    gearP: Color(0xFF076F9E),
+    rec: Color(0xFFD40000),
+    markOne: Color(0xFFB47646),
+    markFive: Color(0xFF71879C),
+    markFifteen: Color(0xFFA77D19),
+    rareWindow: Color(0xFF066F9F),
+    rareTint: Color(0x140277BD),
+    rareOutline: Color(0x4D0277BD),
+    hotWindow: Color(0xFFCF1B00),
+    hotTint: Color(0x12C62828),
+    ghostFrontier: Color(0x29000000),
+    newCellOutline: Color(0x9900796B),
+    chartBarIdle: Color(0x1A000000),
+    chartBarEarned: Color(0x5900796B),
+    t100: Color(0xDE000000),
+    t85: Color(0xCC000000),
+    t60: Color(0xB2000000),
+    t55: Color(0xAB000000),
+    t50: Color(0xA3000000),
+    t45: Color(0x9C000000),
+    t40: Color(0x94000000),
+    t35: Color(0x78000000),
+    t22: Color(0x57000000),
+    line: Color(0x1F000000),
+    expAhead: Color(0x0AFFFFFF),
+    expOpen: Color(0x331DE9B6),
+    expMulti: Color(0x751DE9B6),
+    expBest: Color(0xA81DE9B6),
+    expBestBorder: Color(0xFFE9C46A),
+    expRareTint: Color(0x2481D4FA),
+    expHotTint: Color(0x1FFFB4A9),
+    expSwatchBorder: Color(0x1FFFFFFF),
+    detailFill: Color(0x4D00796B),
+    ghostTrack: Color(0x1A000000),
+    histBar: Color(0x33000000),
+    outline18: Color(0x33000000),
+    rowDivider: Color(0x14000000),
+    t70: Color(0xBA000000),
+    t75: Color(0xC2000000),
+    t80: Color(0xC7000000),
   );
 
   /// Coverage-mark tint for a cell with [sessions] independent logical

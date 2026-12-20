@@ -19,31 +19,40 @@ import 'package:bz5_companion/services/locale_service.dart';
 
 import 'support/fakes.dart';
 import 'support/golden_harness.dart';
+import 'support/theme_compat.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  for (final d in kDevices) {
-    testWidgets('settings_screen ${d.name}', (tester) async {
-      final svc = FakeConnection(status: ConnectionStatus.disconnected);
-      await pumpGolden(tester,
-          device: d,
-          scaffold: false,
-          providers: [
-            ChangeNotifierProvider<ConnectionService>.value(value: svc),
-            ChangeNotifierProvider<HalTelemetryService>.value(
-                value:
-                    d.name == 'bz5' ? HeadUnitHal() : HalTelemetryService()),
-            ChangeNotifierProvider<CostSettings>.value(value: CostSettings()),
-            ChangeNotifierProvider<LocaleService>.value(
-                value: LocaleService()),
-            ChangeNotifierProvider<CloudSyncService>.value(
-                value: FakeCloudSync()),
-          ],
-          body: const SettingsScreen());
-      await expectLater(find.byType(MaterialApp),
-          matchesGoldenFile(goldenPath('settings_screen', d)));
-    });
+  // v0.2.50+249: каждая цель — в тёмной теме и (по флагу GOLDEN_LIGHT)
+  // в светлой; тёмная — прежние имена файлов, сравнение с родителем.
+  for (final light in goldenThemes) {
+    for (final d in kDevices) {
+      testWidgets('settings_screen ${d.name}${themeTag(light)}', (tester) async {
+        final svc = FakeConnection(status: ConnectionStatus.disconnected);
+        await pumpGolden(tester,
+            device: d,
+            light: light,
+            scaffold: false,
+            providers: [
+              ChangeNotifierProvider<ConnectionService>.value(value: svc),
+              ChangeNotifierProvider<HalTelemetryService>.value(
+                  value:
+                      d.name == 'bz5' ? HeadUnitHal() : HalTelemetryService()),
+              ChangeNotifierProvider<CostSettings>.value(value: CostSettings()),
+              ChangeNotifierProvider<LocaleService>.value(
+                  value: LocaleService()),
+              ChangeNotifierProvider<CloudSyncService>.value(
+                  value: FakeCloudSync()),
+              // v0.2.50+249: строка «Внешний вид» читает ThemeService (на
+              // родителе до +249 список пуст — support/theme_compat).
+              ...themeProviders(),
+            ],
+            body: const SettingsScreen());
+        await expectLater(find.byType(MaterialApp),
+            matchesGoldenFile(goldenPath('settings_screen', d, light: light)));
+      });
+    }
   }
 }

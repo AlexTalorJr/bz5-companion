@@ -1,0 +1,21 @@
+{
+  "_comment": "v0.2.50+249. ColorScheme.fromSeed(0xFF1976D2), Flutter 3.27.4 (material_color_utilities 0.11.1, SchemeTonalSpot, contrastLevel 0). tools/contrast_check.py takes the screen surfaces from here; test/theme_surfaces_test.dart checks that buildDarkTheme()/buildLightTheme() give exactly these values, so a Flutter upgrade that moves them is caught. windowBackground of android/app/src/main/res/values/colors.xml is the 'surface' of each theme.",
+  "dark": {
+    "surface": "0xFF111318",
+    "surfaceContainerLowest": "0xFF0C0E13",
+    "surfaceContainerLow": "0xFF191C20",
+    "surfaceContainer": "0xFF1D2024",
+    "surfaceContainerHigh": "0xFF282A2F",
+    "surfaceContainerHighest": "0xFF32353A",
+    "onSurface": "0xFFE1E2E9"
+  },
+  "light": {
+    "surface": "0xFFF9F9FF",
+    "surfaceContainerLowest": "0xFFFFFFFF",
+    "surfaceContainerLow": "0xFFF3F3FA",
+    "surfaceContainer": "0xFFEDEDF4",
+    "surfaceContainerHigh": "0xFFE7E8EE",
+    "surfaceContainerHighest": "0xFFE1E2E9",
+    "onSurface": "0xFF191C20"
+  }
+}

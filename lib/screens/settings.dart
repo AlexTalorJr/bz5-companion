@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
 import '../services/native_detector.dart';
+import '../widgets/appearance_settings.dart';
 import '../widgets/responsive.dart';
 import '../services/cost_settings.dart';
 import '../services/account_auth_service.dart';
@@ -655,6 +656,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
         onTap: () => _showLanguageDialog(context, locale),
       ),
+      // v0.2.50+249: «Внешний вид» — режим темы. Строка и экран выбора
+      // в lib/widgets/appearance_settings.dart; на голове — тот же экран
+      // настроек (settings_wide.dart).
+      const AppearanceTile(),
       // v0.1.29+110 (О1): Cloud services › — the whole cloud block now
       // lives on its own sub-screen; this row shows a live 4-state
       // summary (see _cloudMenuLabel). Watching CloudSyncService here

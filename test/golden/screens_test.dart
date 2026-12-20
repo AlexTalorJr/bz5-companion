@@ -156,140 +156,148 @@ void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // ── экран водителя: BZ3 (высокий) и голова BZ5 (широкий) ──
-  for (final d in [kBz3, kBz5]) {
-    for (final regen in [false, true]) {
-      final target = regen ? 'driver_regen' : 'driver_drive';
-      // v0.2.49+248: поездка только на голове (BZ3 — см. шапку файла).
-      final trip = d == kBz5;
-      testWidgets('$target ${d.name}', (tester) async {
-        final hist = _history();
-        await pumpGolden(tester,
-            device: d,
-            scaffold: false,
-            providers: [
-              ChangeNotifierProvider<ConnectionService>.value(
-                  value: _driving(regen: regen, trip: trip)),
-              ChangeNotifierProvider<HalTelemetryService>.value(
-                  value: HalTelemetryService()),
-              ChangeNotifierProvider<LocaleService>.value(
-                  value: LocaleService()),
-              ChangeNotifierProvider<CostSettings>.value(
-                  value: CostSettings()),
-              ChangeNotifierProvider<PowerHistoryService>.value(value: hist),
-              Provider<EnergySplitService>.value(
-                  value: FakeEnergySplit(const LiveEnergySplit(
-                      10527, (motion: 0.72, climate: 0.18, other: 0.10)))),
-            ],
-            body: Scaffold(
-              body: d == kBz5
-                  ? const DriverViewWideScreen()
-                  : const DriverViewTallScreen(),
-            ));
-        // Таймер истории — раз в секунду: минута поддельного времени
-        // наполняет полосу столбиков.
-        await tester.pump(const Duration(seconds: 60));
-        await tester.pump();
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath(target, d)));
-        hist.dispose();
-      });
-    }
-  }
-
-  for (final d in kDevices) {
-    group(d.name, () {
-      // ── ячейки: поячеечный вид и тепловая карта (донгл) ──
-      // v0.2.49+248: не на телефоне — сетка там не помещается (шапка).
-      for (final thermal in [if (d != kPhone) ...[false, true]]) {
-        final target = thermal ? 'cells_thermal' : 'cells_obd';
-        testWidgets(target, (tester) async {
+  // v0.2.50+249: каждая цель — в тёмной теме и (по флагу GOLDEN_LIGHT)
+  // в светлой; тёмная — прежние имена файлов, сравнение с родителем.
+  for (final light in goldenThemes) {
+    // ── экран водителя: BZ3 (высокий) и голова BZ5 (широкий) ──
+    for (final d in [kBz3, kBz5]) {
+      for (final regen in [false, true]) {
+        final target = regen ? 'driver_regen' : 'driver_drive';
+        // v0.2.49+248: поездка только на голове (BZ3 — см. шапку файла).
+        final trip = d == kBz5;
+        testWidgets('$target ${d.name}${themeTag(light)}', (tester) async {
+          final hist = _history();
           await pumpGolden(tester,
               device: d,
+              light: light,
               scaffold: false,
               providers: [
                 ChangeNotifierProvider<ConnectionService>.value(
-                    value: FakeConnection(
-                  status: ConnectionStatus.connected,
-                  liveCells: _cells,
-                  moduleSnapshots: _modules,
-                  globalMinCellMv: 3301,
-                  globalMaxCellMv: 3312,
-                  packCellCount: 136,
-                  packModuleCount: 10,
-                )),
+                    value: _driving(regen: regen, trip: trip)),
                 ChangeNotifierProvider<HalTelemetryService>.value(
                     value: HalTelemetryService()),
                 ChangeNotifierProvider<LocaleService>.value(
                     value: LocaleService()),
+                ChangeNotifierProvider<CostSettings>.value(
+                    value: CostSettings()),
+                ChangeNotifierProvider<PowerHistoryService>.value(value: hist),
+                Provider<EnergySplitService>.value(
+                    value: FakeEnergySplit(const LiveEnergySplit(
+                        10527, (motion: 0.72, climate: 0.18, other: 0.10)))),
               ],
-              body: const CellsScreen());
-          if (thermal) {
-            // Переключатель режима в заголовке: «Термо».
-            // Секунда — дольше ряби нажатия (InkSparkle, около 0,6 с):
-            // снимок без следа нажатия, одинаковый на обеих сторонах.
-            await tester.tap(find.text('Термо'));
-            await tester.pump(const Duration(seconds: 1));
-            await tester.pump();
-          }
+              body: Scaffold(
+                body: d == kBz5
+                    ? const DriverViewWideScreen()
+                    : const DriverViewTallScreen(),
+              ));
+          // Таймер истории — раз в секунду: минута поддельного времени
+          // наполняет полосу столбиков.
+          await tester.pump(const Duration(seconds: 60));
+          await tester.pump();
           await expectLater(find.byType(MaterialApp),
-              matchesGoldenFile(goldenPath(target, d)));
+              matchesGoldenFile(goldenPath(target, d, light: light)));
+          hist.dispose();
         });
       }
+    }
 
-      // ── ячейки: сводка HAL без донгла ──
-      testWidgets('cells_hal', (tester) async {
-        await pumpGolden(tester,
-            device: d,
-            scaffold: false,
-            providers: [
-              ChangeNotifierProvider<ConnectionService>.value(
-                  value: FakeConnection(
-                status: ConnectionStatus.disconnected,
-                packCellCount: 136,
-                packModuleCount: 10,
-                socPrecisePct: 64.8,
-              )),
-              ChangeNotifierProvider<HalTelemetryService>.value(
-                  value: CellsHal()),
-              ChangeNotifierProvider<LocaleService>.value(
-                  value: LocaleService()),
-            ],
-            body: const CellsScreen());
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('cells_hal', d)));
-      });
-
-      // ── карточки поездки ──
-      testWidgets('trip_cards', (tester) async {
-        final trip = _trip();
-        await pumpGolden(tester,
-            device: d,
-            providers: [
-              ChangeNotifierProvider<CostSettings>.value(
-                  value: CostSettings()),
-            ],
-            body: SizedBox(
-              width: d.dp.width,
-              height: d.dp.height,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TripSummaryCard(
-                      trip: trip,
-                      svc: FakeConnection(status: ConnectionStatus.connected)),
-                  const SizedBox(height: 12),
-                  DerivedMetricsCard(trip: trip),
-                  const SizedBox(height: 12),
-                  OdometerRangeCard(trip: trip),
-                  const SizedBox(height: 12),
-                  MovingIdleDonutCard(trip: trip),
+    for (final d in kDevices) {
+      group('${d.name}${themeTag(light)}', () {
+        // ── ячейки: поячеечный вид и тепловая карта (донгл) ──
+        // v0.2.49+248: не на телефоне — сетка там не помещается (шапка).
+        for (final thermal in [if (d != kPhone) ...[false, true]]) {
+          final target = thermal ? 'cells_thermal' : 'cells_obd';
+          testWidgets(target, (tester) async {
+            await pumpGolden(tester,
+                device: d,
+                light: light,
+                scaffold: false,
+                providers: [
+                  ChangeNotifierProvider<ConnectionService>.value(
+                      value: FakeConnection(
+                    status: ConnectionStatus.connected,
+                    liveCells: _cells,
+                    moduleSnapshots: _modules,
+                    globalMinCellMv: 3301,
+                    globalMaxCellMv: 3312,
+                    packCellCount: 136,
+                    packModuleCount: 10,
+                  )),
+                  ChangeNotifierProvider<HalTelemetryService>.value(
+                      value: HalTelemetryService()),
+                  ChangeNotifierProvider<LocaleService>.value(
+                      value: LocaleService()),
                 ],
-              ),
-            ));
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('trip_cards', d)));
+                body: const CellsScreen());
+            if (thermal) {
+              // Переключатель режима в заголовке: «Термо».
+              // Секунда — дольше ряби нажатия (InkSparkle, около 0,6 с):
+              // снимок без следа нажатия, одинаковый на обеих сторонах.
+              await tester.tap(find.text('Термо'));
+              await tester.pump(const Duration(seconds: 1));
+              await tester.pump();
+            }
+            await expectLater(find.byType(MaterialApp),
+                matchesGoldenFile(goldenPath(target, d, light: light)));
+          });
+        }
+
+        // ── ячейки: сводка HAL без донгла ──
+        testWidgets('cells_hal', (tester) async {
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              scaffold: false,
+              providers: [
+                ChangeNotifierProvider<ConnectionService>.value(
+                    value: FakeConnection(
+                  status: ConnectionStatus.disconnected,
+                  packCellCount: 136,
+                  packModuleCount: 10,
+                  socPrecisePct: 64.8,
+                )),
+                ChangeNotifierProvider<HalTelemetryService>.value(
+                    value: CellsHal()),
+                ChangeNotifierProvider<LocaleService>.value(
+                    value: LocaleService()),
+              ],
+              body: const CellsScreen());
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('cells_hal', d, light: light)));
+        });
+
+        // ── карточки поездки ──
+        testWidgets('trip_cards', (tester) async {
+          final trip = _trip();
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              providers: [
+                ChangeNotifierProvider<CostSettings>.value(
+                    value: CostSettings()),
+              ],
+              body: SizedBox(
+                width: d.dp.width,
+                height: d.dp.height,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    TripSummaryCard(
+                        trip: trip,
+                        svc: FakeConnection(status: ConnectionStatus.connected)),
+                    const SizedBox(height: 12),
+                    DerivedMetricsCard(trip: trip),
+                    const SizedBox(height: 12),
+                    OdometerRangeCard(trip: trip),
+                    const SizedBox(height: 12),
+                    MovingIdleDonutCard(trip: trip),
+                  ],
+                ),
+              ));
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('trip_cards', d, light: light)));
+        });
       });
-    });
+    }
   }
 }

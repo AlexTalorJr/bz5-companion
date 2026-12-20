@@ -36,6 +36,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/atlas_projection.dart';
 import '../l10n/strings.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'atlas_grid.dart' show atlasDaysWord, atlasMonthNamesFull;
 
 /// Install page the QR points at (§6.12 п.6).
@@ -125,7 +126,16 @@ class _AtlasExportScreenState extends State<AtlasExportScreen> {
                   fit: BoxFit.contain,
                   child: RepaintBoundary(
                     key: _boundaryKey,
-                    child: AtlasExportArtwork(data: widget.data),
+                    // v0.2.50+249: картинка экспорта — всегда в тёмной
+                    // теме, как до +249: это изображение для чужой ленты,
+                    // тема приложения у отправителя тут ни при чём.
+                    // Экспортная шкала (exp*) рассчитана на тёмную панель;
+                    // её светлые значения равны тёмным только для
+                    // полноты таблицы.
+                    child: Theme(
+                      data: buildDarkTheme(),
+                      child: AtlasExportArtwork(data: widget.data),
+                    ),
                   ),
                 ),
               ),

@@ -20,6 +20,7 @@ import 'services/bridge_diag_service.dart';
 import 'services/autostart_arm.dart';
 import 'services/locale_service.dart';
 import 'services/theme_probe.dart';
+import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
 import 'services/speed_profile_service.dart';
 import 'services/energy_split_service.dart';
@@ -96,6 +97,11 @@ void main() async {
             '${importApplied.prefsRestored}'
         : 'Import: FAILED — ${importApplied.error}');
   }
+  // v0.2.50+249: тема — после применения архива (theme_mode едет в нём) и
+  // до первого кадра: первый кадр уже в своей теме, без перехода.
+  final themeService = ThemeService();
+  await themeService.load();
+  themeService.start();
   final db = AppDatabase();
   // Бухгалтерию синхронизации пересобираем ПОСЛЕ открытия базы: до него
   // максимальных id не существует. Внутри стоит собственный флаг, так
@@ -127,7 +133,11 @@ void main() async {
     debugPrint('Sweep: orphan close skipped — $e');
   }
   final svc = ConnectionService(db);
-  runApp(BZ5App(db: db, svc: svc, localeService: localeService));
+  runApp(BZ5App(
+      db: db,
+      svc: svc,
+      localeService: localeService,
+      themeService: themeService));
 }
 
 /// v0.2.47+246: местоположение — только на Android 11 и ниже (SDK ≤ 30),
@@ -148,18 +158,24 @@ class BZ5App extends StatefulWidget {
   final AppDatabase db;
   final ConnectionService svc;
   final LocaleService localeService;
+  final ThemeService themeService;
 
   const BZ5App(
       {super.key,
       required this.db,
       required this.svc,
-      required this.localeService});
+      required this.localeService,
+      required this.themeService});
 
   @override
   State<BZ5App> createState() => _BZ5AppState();
 }
 
 class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
+  // v0.2.50+249: темы строятся один раз — ColorScheme.fromSeed не дешёвый,
+  // а MaterialApp перестраивается на каждую смену темы.
+  final ThemeData _darkTheme = buildDarkTheme();
+  final ThemeData _lightTheme = buildLightTheme();
   @override
   void initState() {
     super.initState();
@@ -227,6 +243,10 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
         ChangeNotifierProvider<ConnectionService>.value(value: widget.svc),
         ChangeNotifierProvider<LocaleService>.value(
             value: widget.localeService),
+        // v0.2.50+249: тема (режим и применяемая яркость). Создана и
+        // загружена в main() — первый кадр уже в своей теме.
+        ChangeNotifierProvider<ThemeService>.value(
+            value: widget.themeService),
         ChangeNotifierProvider<CostSettings>(
           // load() fires async; UI uses CostSettings.isLoaded to avoid
           // briefly displaying a 0 value as "not configured" before
@@ -359,6 +379,12 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
               unawaited(hal.reloadSohAfterCloud());
               unawaited(widget.svc.reloadSohAfterCloud());
             };
+            // v0.2.50+249: тема узнаёт «это голова» и проверяет часы
+            // (план Б) на событиях потока HAL. Колбэки, не класс: сервис
+            // темы HAL не знает.
+            final theme = widget.themeService;
+            theme.headUnitCheck = () => hal.canUseHal;
+            hal.addListener(theme.checkClockJump);
             hal.init();
             // v0.1.56+155: arm the autostart net once the head-unit
             // verdict settles (no-op on phones).
@@ -409,12 +435,22 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
           },
         ),
       ],
-      child: MaterialApp(
-        title: 'BZ5 Companion',
-        debugShowCheckedModeBanner: false,
-        // v0.2.47+246: та же тема, вынесена в lib/theme/app_theme.dart.
-        theme: buildDarkTheme(),
-        home: const HomeScreen(),
+      // v0.2.50+249: обе темы и themeMode из ThemeService. MaterialApp не
+      // пересоздаётся — меняется только themeMode, экран и открытый
+      // диалог остаются на месте; цвета переходят за 250 мс (ноль при
+      // отключённых анимациях).
+      child: ListenableBuilder(
+        listenable: widget.themeService,
+        builder: (context, _) => MaterialApp(
+          title: 'BZ5 Companion',
+          debugShowCheckedModeBanner: false,
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
+          themeMode: widget.themeService.themeMode,
+          themeAnimationDuration: widget.themeService.animationDuration,
+          themeAnimationCurve: Curves.easeInOut,
+          home: const HomeScreen(),
+        ),
       ),
     );
   }

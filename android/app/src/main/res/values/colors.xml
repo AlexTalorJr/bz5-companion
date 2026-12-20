@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.2.50+249: фон окна до первого кадра Flutter. Значения — surface
+     ColorScheme.fromSeed(0xFF1976D2) каждой темы, те же, что фон экранов
+     (tools/data/theme_surfaces.json; test/theme_surfaces_test.dart сверяет
+     их с buildDarkTheme()/buildLightTheme(), гейт DV — с этим файлом). -->
+<resources>
+    <color name="theme_window_dark">#FF111318</color>
+    <color name="theme_window_light">#FFF9F9FF</color>
+</resources>

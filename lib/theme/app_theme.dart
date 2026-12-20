@@ -9,7 +9,12 @@
 //
 // v0.2.48+247: тема несёт расширение AppColors (lib/theme/app_colors.dart)
 // — все цвета экранов. Тёмные значения равны прежним литералам бит в
-// бит, ColorScheme не менялся. В +248 сюда добавится светлая тема.
+// бит, ColorScheme не менялся.
+//
+// v0.2.50+249: светлая тема — тот же seed и шрифт, Brightness.light,
+// расширение AppColors.light. Какая из двух применяется, решает только
+// ThemeService (lib/services/theme_service.dart); MaterialApp получает
+// обе и themeMode.
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -22,4 +27,14 @@ ThemeData buildDarkTheme() => ThemeData(
       useMaterial3: true,
       fontFamily: 'Roboto',
       extensions: const <ThemeExtension<dynamic>>[AppColors.dark],
+    );
+
+ThemeData buildLightTheme() => ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF1976D2),
+        brightness: Brightness.light,
+      ),
+      useMaterial3: true,
+      fontFamily: 'Roboto',
+      extensions: const <ThemeExtension<dynamic>>[AppColors.light],
     );

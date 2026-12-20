@@ -165,6 +165,11 @@ class ImportService {
     'speed_profile_active',
     'speed_profile_archive',
     'speed_profile_session',
+    // v0.2.50+249: режим темы — выбор владельца, едет в архиве (решение
+    // 18.12). theme_last_applied и theme_geo_cache описывают устройство
+    // и не едут: первая — цвет окна этого устройства, вторая —
+    // координаты этого устройства.
+    'theme_mode',
   ];
 
   /// КЛЮЧИ, ОПИСЫВАЮЩИЕ БАЗУ, а не устройство и не владельца.

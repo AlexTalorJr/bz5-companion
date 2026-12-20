@@ -75,154 +75,163 @@ AtlasGridScale _scaleOf(GoldenDevice d) => switch (d.name) {
 void main() {
   setUpAll(loadGoldenFonts);
 
-  for (final d in kDevices) {
-    group(d.name, () {
-      testWidgets('energy_split_bar', (tester) async {
-        await pumpGolden(tester,
-            device: d,
-            body: const Padding(
-              padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 360,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EnergySplitBar(
-                        shares: (motion: 0.72, climate: 0.18, other: 0.10)),
-                    SizedBox(height: 12),
-                    // v2: «движение» может быть отрицательным — не рисуется.
-                    EnergySplitBar(
-                        shares: (motion: -0.05, climate: 0.80, other: 0.25),
-                        height: 8),
-                  ],
+  // v0.2.50+249: каждая цель — в тёмной теме и (по флагу GOLDEN_LIGHT)
+  // в светлой; тёмная — прежние имена файлов, сравнение с родителем.
+  for (final light in goldenThemes) {
+    for (final d in kDevices) {
+      group('${d.name}${themeTag(light)}', () {
+        testWidgets('energy_split_bar', (tester) async {
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              body: const Padding(
+                padding: EdgeInsets.all(16),
+                child: SizedBox(
+                  width: 360,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      EnergySplitBar(
+                          shares: (motion: 0.72, climate: 0.18, other: 0.10)),
+                      SizedBox(height: 12),
+                      // v2: «движение» может быть отрицательным — не рисуется.
+                      EnergySplitBar(
+                          shares: (motion: -0.05, climate: 0.80, other: 0.25),
+                          height: 8),
+                    ],
+                  ),
                 ),
-              ),
-            ));
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('energy_split_bar', d)));
-      });
+              ));
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('energy_split_bar', d, light: light)));
+        });
 
-      testWidgets('band_card', (tester) async {
-        final bz3 = d.name == 'bz3';
-        final w = bz3 ? 680.0 : 380.0;
-        // v0.2.48+247: Wrap вместо колонки. Три карточки одна под другой
-        // не помещались по высоте на голове (656 dp минус отступы) — в
-        // +246 тест падал на переполнении колонки на 108 px, ошибка
-        // раскладки теста, не приложения. На голове карточки встают в
-        // строку, на телефоне и BZ3 — одна под другой, как раньше.
-        await pumpGolden(tester,
-            device: d,
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: w,
-                    child: BandCard(
-                        bz3: bz3,
-                        model: const BandCardModel(
-                            band: 60,
-                            timeS: 96,
-                            tempWindow: 0,
-                            kwh100: 15.3,
-                            atlasMean: 15.1,
-                            atlasDrives: 6)),
-                  ),
-                  SizedBox(
-                    width: w,
-                    child: BandCard(
-                        bz3: bz3,
-                        model: const BandCardModel(
-                            band: 90,
-                            timeS: 240,
-                            tempWindow: 5,
-                            kwh100: 17.6,
-                            atlasMean: 17.9,
-                            atlasDrives: 2)),
-                  ),
-                  SizedBox(width: w, child: BandEmptyState(bz3: bz3)),
-                ],
-              ),
-            ));
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('band_card', d)));
-      });
-
-      testWidgets('atlas_grid', (tester) async {
-        final data = _atlasData();
-        await pumpGolden(tester,
-            device: d,
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: d.dp.width - 32,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        testWidgets('band_card', (tester) async {
+          final bz3 = d.name == 'bz3';
+          final w = bz3 ? 680.0 : 380.0;
+          // v0.2.48+247: Wrap вместо колонки. Три карточки одна под другой
+          // не помещались по высоте на голове (656 dp минус отступы) — в
+          // +246 тест падал на переполнении колонки на 108 px, ошибка
+          // раскладки теста, не приложения. На голове карточки встают в
+          // строку, на телефоне и BZ3 — одна под другой, как раньше.
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
-                    AtlasGrid(
-                      data: data,
-                      scale: _scaleOf(d),
-                      pending: const [
-                        AtlasPending(band: 90, window: 0, kwh100: 18.2),
-                      ],
-                      intentKey: atlasCellKey(50, 5),
+                    SizedBox(
+                      width: w,
+                      child: BandCard(
+                          bz3: bz3,
+                          model: const BandCardModel(
+                              band: 60,
+                              timeS: 96,
+                              tempWindow: 0,
+                              kwh100: 15.3,
+                              atlasMean: 15.1,
+                              atlasDrives: 6)),
                     ),
-                    const SizedBox(height: 12),
-                    const AtlasMarkLegend(),
-                    const SizedBox(height: 12),
-                    AtlasYearRow(data: data),
-                    const SizedBox(height: 12),
-                    const AtlasGhostCell(size: 48, radius: 8),
+                    SizedBox(
+                      width: w,
+                      child: BandCard(
+                          bz3: bz3,
+                          model: const BandCardModel(
+                              band: 90,
+                              timeS: 240,
+                              tempWindow: 5,
+                              kwh100: 17.6,
+                              atlasMean: 17.9,
+                              atlasDrives: 2)),
+                    ),
+                    SizedBox(width: w, child: BandEmptyState(bz3: bz3)),
                   ],
                 ),
-              ),
-            ));
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('atlas_grid', d)));
-      });
+              ));
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('band_card', d, light: light)));
+        });
 
-      testWidgets('trip_cell', (tester) async {
-        await pumpGolden(tester,
-            device: d,
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: 380,
-                height: 90,
-                child: Row(
-                  children: [
-                    const Expanded(
-                        child: TripCell(
-                            value: '23.4', unit: 'km', label: 'расстояние')),
-                    Expanded(
-                        child: TripCell(
-                            value: '16.5',
-                            unit: 'kWh/100km',
-                            label: 'расход',
-                            // v0.2.48+247: было consumptionColor(16.5).
-                            // С +247 шкала берёт цвета из темы и ждёт
-                            // AppColors первым аргументом, а этот файл
-                            // CI запускает и на коде родителя (+246), где
-                            // такой подписи нет. 16.5 kWh/100km по шкале
-                            // — белый; сама шкала снимается в
-                            // trip_metrics_panel.
-                            valueColor: Colors.white)),
-                    const Expanded(
-                        child: TripCell(
-                            value: '—',
-                            unit: 'считается…',
-                            label: 'расход',
-                            isCalculating: true)),
-                  ],
+        testWidgets('atlas_grid', (tester) async {
+          final data = _atlasData();
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: d.dp.width - 32,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AtlasGrid(
+                        data: data,
+                        scale: _scaleOf(d),
+                        pending: const [
+                          AtlasPending(band: 90, window: 0, kwh100: 18.2),
+                        ],
+                        intentKey: atlasCellKey(50, 5),
+                      ),
+                      const SizedBox(height: 12),
+                      const AtlasMarkLegend(),
+                      const SizedBox(height: 12),
+                      AtlasYearRow(data: data),
+                      const SizedBox(height: 12),
+                      const AtlasGhostCell(size: 48, radius: 8),
+                    ],
+                  ),
                 ),
-              ),
-            ));
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile(goldenPath('trip_cell', d)));
+              ));
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('atlas_grid', d, light: light)));
+        });
+
+        testWidgets('trip_cell', (tester) async {
+          await pumpGolden(tester,
+              device: d,
+              light: light,
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: 380,
+                  height: 90,
+                  child: Row(
+                    children: [
+                      const Expanded(
+                          child: TripCell(
+                              value: '23.4', unit: 'km', label: 'расстояние')),
+                      // v0.2.48+247: было consumptionColor(16.5) —
+                      // шкала ждёт AppColors, а стенд их не трогает
+                      // (компилируется на родителе). 16.5 kWh/100km
+                      // по шкале — fg.white; сама шкала снимается
+                      // в trip_metrics_panel.
+                      // v0.2.50+249: без valueColor — TripCell сам
+                      // берёт fg.white из темы (в тёмной это
+                      // прежний Colors.white бит в бит), и светлый
+                      // снимок не получает белое на белом.
+                      const Expanded(
+                          child: TripCell(
+                              value: '16.5',
+                              unit: 'kWh/100km',
+                              label: 'расход')),
+                      const Expanded(
+                          child: TripCell(
+                              value: '—',
+                              unit: 'считается…',
+                              label: 'расход',
+                              isCalculating: true)),
+                    ],
+                  ),
+                ),
+              ));
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile(goldenPath('trip_cell', d, light: light)));
+        });
       });
-    });
+    }
   }
 }

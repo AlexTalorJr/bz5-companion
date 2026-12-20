@@ -9,7 +9,7 @@
 // Группы по роли цвета: fg — текст, иконки и значения состояния;
 // bg — фоны и заливки; line — рамки и разделители; chart — графики и
 // CustomPainter; atlas — токены атласа (lib/theme/atlas_tokens.dart).
-// Роль нужна светлой теме (+248): серый текст и серая рамка на белом
+// Роль нужна светлой теме: серый текст и серая рамка на белом
 // получают разные значения, на чёрном они были одним Colors.grey.
 //
 // Имя токена в группах fg/bg/line/chart — имя цвета Material, который
@@ -17,8 +17,15 @@
 // бывших шестнадцатеричных литералов. Так видно, что AppColors.dark
 // равна прежним цветам бит в бит; это же сверяет гейт по диффу
 // (tools/argb_diff_check.py). Одинаковые оттенки с разной ролью — разные
-// токены; сводить их в общие смысловые имена — в +248, с согласия
+// токены; сводить их в общие смысловые имена — только с согласия
 // владельца.
+//
+// v0.2.50+249 — СВЕТЛАЯ ТЕМА. У каждой группы, кроме dark, есть light:
+// значение подобрано по роли токена, не инверсией. Имя осталось тёмным
+// (fg.white в светлой теме — почти чёрный текст): имя говорит, какой
+// цвет стоял в коде до +247, роль — какая группа. Два токена одного
+// смысла в светлой теме могут совпасть. Контраст светлых пар — гейт
+// tools/contrast_check.py; тёмные пары ниже порога только в отчёт.
 //
 // Цепочки .withValues(alpha:) / .withOpacity() остались на месте
 // вызова: токен — только основа цвета.
@@ -159,6 +166,55 @@ class FgColors {
     onBrightFill: Color(0xFF1A0A00),
   );
 
+  /// Светлая тема (+249). Роль токена, а не инверсия: текст и значки —
+  /// тот же оттенок, затемнённый до контраста 4,5 на самой тёмной светлой
+  /// поверхности (tools/contrast_check.py); белый с альфой — чёрный с
+  /// альфой той же лестницы; black87 — подложка подсказки графика под
+  /// текстом fg.white (заметно темнее поверхности: у подсказки нет рамки);
+  /// lightBlue300 — верх шкалы, где низ — blue700 (dashboard.dart), поэтому
+  /// другой тон (бирюза), а не второй тёмно-синий; black54 и onBrightFill
+  /// стоят на светлых заливках в обеих темах и не меняются.
+  static const light = FgColors(
+    white: Color(0xFF191C20),
+    white70: Color(0xAE000000),
+    white60: Color(0x9A000000),
+    white54: Color(0x8E000000),
+    black87: Color(0xFFD5D8E0),
+    black54: Color(0x8A000000),
+    grey: Color(0xFF55595F),
+    grey400: Color(0xFF46484E),
+    grey600: Color(0xFF5E6168),
+    grey700: Color(0xFF60636A),
+    red: Color(0xFFC4170B),
+    red300: Color(0xFFBF2424),
+    redAccent: Color(0xFFCA0000),
+    deepOrange: Color(0xFFBB2D00),
+    deepOrangeAccent: Color(0xFFBA2D00),
+    orange: Color(0xFF8F5500),
+    orange300: Color(0xFF8F5500),
+    orangeAccent: Color(0xFF945300),
+    amber: Color(0xFF7C5D00),
+    amber900: Color(0xFFA34700),
+    amberAccent: Color(0xFF785F00),
+    yellowAccent: Color(0xFF666600),
+    yellowAccent700: Color(0xFF756200),
+    lightGreen: Color(0xFF4B6C24),
+    lightGreenAccent: Color(0xFF3C7000),
+    green: Color(0xFF306F33),
+    green300: Color(0xFF327035),
+    greenAccent: Color(0xFF0B7240),
+    greenAccent400: Color(0xFF00733B),
+    tealAccent: Color(0xFF007156),
+    cyanAccent: Color(0xFF006F6F),
+    lightBlue300: Color(0xFF00695C),
+    lightBlueAccent: Color(0xFF006A99),
+    blue: Color(0xFF0966AF),
+    blue700: Color(0xFF1564B2),
+    blue900: Color(0xFF0D47A1),
+    purpleAccent: Color(0xFFA804C4),
+    onBrightFill: Color(0xFF1A0A00),
+  );
+
   static FgColors lerp(FgColors a, FgColors b, double t) => FgColors(
         white: Color.lerp(a.white, b.white, t)!,
         white70: Color.lerp(a.white70, b.white70, t)!,
@@ -289,6 +345,41 @@ class BgColors {
     brakeGlow: Color(0x80FF3B30),
   );
 
+  /// Светлая тема (+249). Подложки и карточки — светлые оттенки того же
+  /// смысла (grey900 — карточка, заметно темнее фона экрана, иначе она
+  /// сливается с ним; grey800 — приподнятая плашка, black —
+  /// утопленная панель, *900 — тонированная карточка); white и white24 —
+  /// наложение «светлее фона», в светлой теме это чёрный с той же альфой;
+  /// цветные заливки — тот же оттенок с контрастом 3,0 к фону; полоса
+  /// торможения и бледные amber50/green50 — без изменений.
+  static const light = BgColors(
+    white: Color(0xFF000000),
+    white24: Color(0x3D000000),
+    black: Color(0xFFE1E2E9),
+    grey: Color(0xFF8E9099),
+    grey800: Color(0xFFDFE1E8),
+    grey900: Color(0xFFEBEDF3),
+    blueGrey900: Color(0xFFE6EBEF),
+    red: Color(0xFFF44336),
+    redAccent: Color(0xFFFF5252),
+    orange: Color(0xFFD17D00),
+    orange900: Color(0xFFFBE6D4),
+    orangeAccent: Color(0xFFD67800),
+    amber: Color(0xFFB78900),
+    amber50: Color(0xFFFFF8E1),
+    amber900: Color(0xFFFBEBC8),
+    amberAccent: Color(0xFFB08B00),
+    green: Color(0xFF47A34A),
+    green50: Color(0xFFE8F5E9),
+    green900: Color(0xFFDDEFDF),
+    greenAccent: Color(0xFF11A55D),
+    lightBlueAccent: Color(0xFF0099DE),
+    blue: Color(0xFF1F95F3),
+    indigo900: Color(0xFFE6E8F5),
+    brakeBar: Color(0xFFFF3B30),
+    brakeGlow: Color(0x80FF3B30),
+  );
+
   static BgColors lerp(BgColors a, BgColors b, double t) => BgColors(
         white: Color.lerp(a.white, b.white, t)!,
         white24: Color.lerp(a.white24, b.white24, t)!,
@@ -348,6 +439,19 @@ class LineColors {
     grey800: Color(0xFF424242),
     amberAccent: Color(0xFFFFD740),
     greenAccent: Color(0xFF69F0AE),
+  );
+
+  /// Светлая тема (+249). Белые линии с альфой — чёрные с той же альфой;
+  /// grey700 — заметная рамка (контур Material), grey800 — тихая
+  /// (outlineVariant); цветные — контраст 3,0 к фону.
+  static const light = LineColors(
+    white: Color(0xFF000000),
+    white24: Color(0x3D000000),
+    white12: Color(0x1F000000),
+    grey700: Color(0xFF74777F),
+    grey800: Color(0xFFC3C6CF),
+    amberAccent: Color(0xFFAB8700),
+    greenAccent: Color(0xFF10A15A),
   );
 
   static LineColors lerp(LineColors a, LineColors b, double t) => LineColors(
@@ -420,6 +524,26 @@ class ChartColors {
     splitOther: Color(0xFF9E9E9E),
   );
 
+  /// Светлая тема (+249). Серии — тот же оттенок с контрастом 3,2 к фону
+  /// графика; white с альфой — чёрный с той же альфой; сетка — светло-серая;
+  /// шкала температуры модулей — средние тона, читаются на обоих фонах.
+  static const light = ChartColors(
+    white: Color(0xFF000000),
+    grey600: Color(0xFFA3A6AE),
+    grey800: Color(0xFFDCDEE5),
+    redAccent: Color(0xFFFF3333),
+    orangeAccent: Color(0xFFC77000),
+    amberAccent: Color(0xFFA38100),
+    greenAccent: Color(0xFF0F9A56),
+    lightBlueAccent: Color(0xFF008DCC),
+    moduleTempCool: Color(0xFF7AB9D4),
+    moduleTempEven: Color(0xFFA8A496),
+    moduleTempHot: Color(0xFFD4944A),
+    splitClimate: Color(0xFFC77000),
+    splitMotion: Color(0xFF008DCC),
+    splitOther: Color(0xFF868686),
+  );
+
   static ChartColors lerp(ChartColors a, ChartColors b, double t) => ChartColors(
         white: Color.lerp(a.white, b.white, t)!,
         grey600: Color.lerp(a.grey600, b.grey600, t)!,
@@ -439,8 +563,8 @@ class ChartColors {
 }
 
 /// Расширение темы: все цвета приложения. Регистрируется в
-/// buildDarkTheme() (lib/theme/app_theme.dart). lerp нужен анимации смены
-/// темы в +248 (MaterialApp.themeAnimationDuration).
+/// buildDarkTheme() и buildLightTheme() (lib/theme/app_theme.dart). lerp
+/// нужен анимации смены темы (MaterialApp.themeAnimationDuration, 250 мс).
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   final FgColors fg;
@@ -464,6 +588,16 @@ class AppColors extends ThemeExtension<AppColors> {
     line: LineColors.dark,
     chart: ChartColors.dark,
     atlas: AtlasColors.dark,
+  );
+
+  /// Светлая тема (+249): значения по роли токена, контраст проверяет
+  /// tools/contrast_check.py.
+  static const light = AppColors(
+    fg: FgColors.light,
+    bg: BgColors.light,
+    line: LineColors.light,
+    chart: ChartColors.light,
+    atlas: AtlasColors.light,
   );
 
   /// Цвета темы ближайшего Theme. Если в теме нет расширения (дерево

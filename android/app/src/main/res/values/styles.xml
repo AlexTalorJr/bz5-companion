@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.2.50+249: свои стили окна вместо сгенерированных `flutter create`
+     (он не перезаписывает существующие файлы). До +249 CI генерировал
+     светлую LaunchTheme с белым фоном — на тёмном приложении белая
+     вспышка при запуске. Обе темы окна тёмные: тёмная тема — умолчание
+     (телефон и голова). Если последняя применённая тема светлая,
+     MainActivity.onCreate после super меняет фон окна на
+     theme_window_light — до первого кадра Flutter. -->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/theme_window_dark</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/theme_window_dark</item>
+    </style>
+</resources>

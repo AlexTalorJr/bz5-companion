@@ -29,6 +29,21 @@
 # компилироваться и на коде выбранного родителя. Checkout берёт всю
 # историю (fetch-depth: 0), чтобы любой родитель был доступен.
 #
+# v0.2.50+249 — ДВЕ ТЕМЫ. Тёмные снимки сравниваются с родителем, как
+# раньше (имена файлов прежние). Светлые (<цель>_<устройство>_light.png)
+# снимаются после сравнения с --dart-define=GOLDEN_LIGHT=true и
+# выкладываются в golden-out/light — сравнивать их не с чем, владелец
+# смотрит их до установки. Родитель без светлой темы (до +249) получает
+# заглушку test/golden/support/theme_compat_pre249.dart вместо
+# theme_compat.dart — стенд компилируется и там.
+#
+# ОЖИДАЕМЫЕ ИЗМЕНЕНИЯ ТЁМНЫХ СНИМКОВ. Патч, который намеренно меняет
+# экран (в +249 у настроек появилась строка «Внешний вид»), перечисляет
+# цели в test/golden/expected_changes.txt строкой «<версия pubspec> <цель>».
+# Строка действует только в своей версии: эталон этой цели берётся с
+# текущего кода (родительский остаётся в golden-out/parent для глаз), а
+# следующий патч с другой версией эту строку уже не читает.
+#
 # Шрифты в снимках настоящие (Roboto и MaterialIcons из кэша SDK,
 # test/golden/support/golden_harness.dart); шаг ниже печатает каталог,
 # откуда они берутся.
@@ -109,6 +124,12 @@ jobs:
           rm -rf "$PARENT_DIR/test/golden"
           cp -r test/golden "$PARENT_DIR/test/golden"
           rm -rf "$PARENT_DIR/test/golden/goldens" "$PARENT_DIR/test/golden/failures"
+          # +249: у родителя без светлой темы — заглушка вместо theme_compat.
+          if ! grep -q 'buildLightTheme' "$PARENT_DIR/lib/theme/app_theme.dart"; then
+            echo "parent has no light theme: theme_compat_pre249.dart"
+            cp test/golden/support/theme_compat_pre249.dart \
+              "$PARENT_DIR/test/golden/support/theme_compat.dart"
+          fi
 
       - name: Parent — create, dependencies, Drift code
         working-directory: ${{ env.PARENT_DIR }}
@@ -139,21 +160,58 @@ jobs:
           mkdir -p test/golden/goldens
           cp "$PARENT_DIR"/test/golden/goldens/*.png test/golden/goldens/
           ls test/golden/goldens | wc -l
+          mkdir -p golden-out/parent
+          cp test/golden/goldens/*.png golden-out/parent/
+
+      # Цели, которые этот патч меняет намеренно (expected_changes.txt,
+      # только строки текущей версии pubspec): их эталон — снимок текущего
+      # кода. Остальные цели сравниваются с родителем без исключений.
+      - name: Expected changes of this version
+        run: |
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          echo "version: $VERSION"
+          touch test/golden/expected_changes.txt
+          # «|| true»: файл из одних комментариев — grep без строк, код 1.
+          { grep -v '^#' test/golden/expected_changes.txt || true; } | while read -r v target; do
+            if [ "$v" = "$VERSION" ] && [ -n "$target" ]; then
+              echo "expected change: $target"
+              flutter test --tags golden --update-goldens \
+                --plain-name "$target" --reporter compact --timeout 120s test/golden
+            fi
+          done
 
       - name: Current — compare with the parent (no update)
         run: >
           flutter test --tags golden
           --reporter expanded --timeout 120s test/golden
 
+      # Светлая тема строится без исключений (переполнение, нет
+      # провайдера) — шаг красный. С чем сравнивать светлые снимки нет:
+      # --update-goldens падает только на исключении, не на пикселях.
+      - name: Current — light theme snapshots
+        run: >
+          flutter test --tags golden --update-goldens
+          --dart-define=GOLDEN_LIGHT=true --plain-name " light"
+          --reporter expanded --timeout 120s test/golden
+
+      # Снимки текущего кода в обеих темах: тёмные — в current, светлые —
+      # в light (их и смотрит владелец до установки). Шаг идёт и после
+      # красного сравнения — картинки нужны именно тогда.
       - name: Current snapshots for the artifact
         if: always()
         run: |
-          mkdir -p golden-out/parent golden-out/current
-          cp test/golden/goldens/*.png golden-out/parent/ 2>/dev/null || true
+          mkdir -p golden-out/current golden-out/light
           cp -r test/golden/failures golden-out/failures 2>/dev/null || true
           flutter test --tags golden --update-goldens \
+            --dart-define=GOLDEN_LIGHT=true \
             --reporter compact --timeout 120s test/golden || true
-          cp test/golden/goldens/*.png golden-out/current/ 2>/dev/null || true
+          for f in test/golden/goldens/*.png; do
+            case "$f" in
+              *_light.png) cp "$f" golden-out/light/ ;;
+              *) cp "$f" golden-out/current/ ;;
+            esac
+          done
+          echo "dark: $(ls golden-out/current | wc -l), light: $(ls golden-out/light | wc -l)"
 
       - name: Upload golden PNGs
         if: always()

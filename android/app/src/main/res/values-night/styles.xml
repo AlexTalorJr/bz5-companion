@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.2.50+249: то же, что values/styles.xml. Без этого файла `flutter
+     create` положил бы сюда свои стили с фоном ?android:colorBackground, и
+     в ночном режиме Android (на голове — всегда) окно брало бы их. -->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/theme_window_dark</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/theme_window_dark</item>
+    </style>
+</resources>

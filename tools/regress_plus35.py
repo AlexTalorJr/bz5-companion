@@ -15477,7 +15477,11 @@ if int(pv) >= 246:
         all(('f.addAction(Intent.' + a + ')') in _dt2_st for a in ('ACTION_TIME_CHANGED', 'ACTION_TIMEZONE_CHANGED', 'ACTION_DATE_CHANGED')) and 'activity.registerReceiver(timeReceiver, f)' in _dt2_st and 'activity.unregisterReceiver(timeReceiver)' in _dt2_sp,
         'ThemeProbe(this, probeChannel)' in _dt2_cfg and 'probe.handle(call.method, result)' in _dt2_cfg and 'probe.start()' in _dt2_cfg and 'themeProbe?.stop()' in _dk_fn(_dt_ma, 'override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {') and 'themeProbe?.onConfigurationChanged(newConfig)' in _dt_ma and 'themeProbe?.onPermissionResult(requestCode, grantResults)' in _dt_ma,
         'if (night == lastNight) return' in _dt2_cf and '"kind" to "uimode"' in _dt2_cf,
-        _dt_pk.count('requestPermissions(') == 1 and 'ActivityCompat.requestPermissions(activity, arrayOf(perm), REQ_COARSE)' in _dt2_cl and 'Manifest.permission.ACCESS_COARSE_LOCATION' in _dt2_cl and 'ACCESS_FINE_LOCATION' not in _dt2_cl,
+        # +249: кнопка просит COARSE и FINE одним запросом (вариант B
+        # владельца, как у темы) — по-прежнему в одном месте.
+        (_dt_pk.count('requestPermissions(') == 1 and 'ActivityCompat.requestPermissions(activity, arrayOf(perm), REQ_COARSE)' in _dt2_cl and 'Manifest.permission.ACCESS_COARSE_LOCATION' in _dt2_cl and 'ACCESS_FINE_LOCATION' not in _dt2_cl) if int(pv) < 249 else
+        (_dt_pk.count('requestPermissions(') == 1 and 'ActivityCompat.requestPermissions(\nactivity,\narrayOf(\nManifest.permission.ACCESS_COARSE_LOCATION,\nManifest.permission.ACCESS_FINE_LOCATION\n),\nREQ_COARSE\n)' in _dt2_cl and
+         'if (granted(Manifest.permission.ACCESS_COARSE_LOCATION) ||\ngranted(Manifest.permission.ACCESS_FINE_LOCATION)\n) {\nrequestFixes(result, false)' in _dt2_cl),
         all(w not in _dt_pk_raw for w in ('latitude', 'longitude', '.altitude', 'getLatitude', 'getLongitude')),
         'private const val FIX_TIMEOUT_MS = 30_000L' in _dt_pk and 'private const val PENDING_STALE_MS = 60_000L' in _dt_pk and 'if (answered) return\nanswered = true' in _dt2_rf and 'handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)' in _dt2_rf and _dt2_rf.count('result.success(') == 1,
         'if (SystemClock.elapsedRealtime() - pendingAt < PENDING_STALE_MS) {' in _dt2_cl and 'busy.success(mapOf<String, Any?>("ok" to false, "error" to "no-result"))' in _dt2_cl,
@@ -15512,7 +15516,9 @@ if int(pv) >= 246:
     _dt4_rp = _dk_fn(_dt_main, 'Future<void> _requestPermissions(int? sdk) async {')
     _dt4 = [
         '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />' in _dt_mf and 'ACCESS_COARSE_LOCATION" android:maxSdkVersion' not in _dt_mf,
-        '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />' in _dt_mf,
+        # +249: FINE для всех версий (вариант B владельца 20.12).
+        ('<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />' in _dt_mf) if int(pv) < 249 else
+        ('<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' in _dt_mf and 'ACCESS_FINE_LOCATION" android:maxSdkVersion' not in _dt_mf),
         'if (sdk != null && sdk <= 30) Permission.location,' in _dt4_rp and _dt_main.count('Permission.location') == 1,
     ]
     if all(_dt4): ok('DT4 location permission: COARSE declared for every SDK (theme on Android 12+), FINE still capped at 30, the start-up request asks for location only on SDK 30 and below')
@@ -15525,8 +15531,11 @@ if int(pv) >= 246:
         # +247: тема несёт расширение AppColors (гейт DU), остальное прежнее.
         ('ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\n);' if int(pv) < 247 else
          'ThemeData buildDarkTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.dark,\n),\nuseMaterial3: true,\nfontFamily: \'Roboto\',\nextensions: const <ThemeExtension<dynamic>>[AppColors.dark],\n);') in _dt_th,
-        'theme: buildDarkTheme(),' in _dt_main and 'ThemeData(' not in _dt_main and 'ColorScheme' not in _dt_main,
-        'theme: buildDarkTheme(),' in _dt_raw('test/golden/support/golden_harness.dart'),
+        # +249: MaterialApp получает обе темы (собраны один раз) и themeMode.
+        ('theme: buildDarkTheme(),' in _dt_main if int(pv) < 249 else
+         ('final ThemeData _darkTheme = buildDarkTheme();' in _dt_main and 'final ThemeData _lightTheme = buildLightTheme();' in _dt_main and
+          'theme: _lightTheme,\ndarkTheme: _darkTheme,\nthemeMode: widget.themeService.themeMode,' in _dt_main)) and 'ThemeData(' not in _dt_main and 'ColorScheme' not in _dt_main,
+        ('theme: buildDarkTheme(),' if int(pv) < 249 else 'theme: light ? goldenLightTheme()! : buildDarkTheme(),') in _dt_raw('test/golden/support/golden_harness.dart'),
     ]
     if all(_dt5): ok('DT5 app theme in one function: buildDarkTheme() holds the former MaterialApp values bit for bit, main.dart calls it and keeps no ThemeData, the golden harness builds on it')
     else: fail(f'DT5 app theme drifted: {_dt5}')
@@ -15539,21 +15548,23 @@ if int(pv) >= 246:
     _dt6_files = sorted((root / 'test/golden').glob('*_test.dart'))
     _dt6_all = ''.join(p.read_text() for p in _dt6_files)
     _dt6_gy = _dt_raw('.github/workflows/golden.yml')
+    # +249: каждая цель снимается в двух темах — путь с флагом темы.
+    _dt6_sfx = '' if int(pv) < 249 else ', light: light'
     _dt6 = [
         'tags:\n  golden:' in _dt_raw('dart_test.yaml') and 'flutter test --exclude-tags golden' in _dt_raw('.github/workflows/test.yml'),
         'flutter test --tags golden --update-goldens' in _dt6_gy and ('path: test/golden/goldens/' if int(pv) < 247 else 'path: golden-out/') in _dt6_gy and 'uses: actions/upload-artifact@v4' in _dt6_gy and '\ntest/golden/goldens/\n' in _dt_raw('.gitignore'),
         # +247: четвёртый файл — экраны целиком (screens_test.dart).
         len(_dt6_files) == (3 if int(pv) < 247 else 4) and all(p.read_text().startswith('//') and "@Tags(['golden'])\nlibrary;" in p.read_text() for p in _dt6_files),
         "const kPhone = GoldenDevice('phone', Size(411, 891), 1.0);" in _dt6_h and "const kBz5 = GoldenDevice('bz5', Size(1280, 656), 1.5);" in _dt6_h and "const kBz3 = GoldenDevice('bz3', Size(720, 1106), 1.0);" in _dt6_h and 'tester.view.physicalSize = device.dp * device.dpr;' in _dt6_h and 'addTearDown(tester.view.reset);' in _dt6_h,
-        all(("matchesGoldenFile(goldenPath('" + t + "', d))") in _dt6_all for t in ('energy_split_bar', 'band_card', 'atlas_grid', 'trip_cell', 'trip_metrics_panel', 'charging_banner', 'settings_screen')) and _dt6_all.count('for (final d in kDevices)') == (3 if int(pv) < 247 else 4),
+        all(("matchesGoldenFile(goldenPath('" + t + "', d" + _dt6_sfx + "))") in _dt6_all for t in ('energy_split_bar', 'band_card', 'atlas_grid', 'trip_cell', 'trip_metrics_panel', 'charging_banner', 'settings_screen')) and _dt6_all.count('for (final d in kDevices)') == (3 if int(pv) < 247 else 4),
         # +247: экраны целиком — водитель (BZ3, голова), ячейки ×3, поездка.
         int(pv) < 247 or (
             "final target = regen ? 'driver_regen' : 'driver_drive';" in _dt6_all and
             'for (final d in [kBz3, kBz5])' in _dt6_all and
             "final target = thermal ? 'cells_thermal' : 'cells_obd';" in _dt6_all and
-            _dt6_all.count('matchesGoldenFile(goldenPath(target, d))') == 2 and
-            "matchesGoldenFile(goldenPath('cells_hal', d))" in _dt6_all and
-            "matchesGoldenFile(goldenPath('trip_cards', d))" in _dt6_all and
+            _dt6_all.count('matchesGoldenFile(goldenPath(target, d' + _dt6_sfx + '))') == 2 and
+            "matchesGoldenFile(goldenPath('cells_hal', d" + _dt6_sfx + "))" in _dt6_all and
+            "matchesGoldenFile(goldenPath('trip_cards', d" + _dt6_sfx + "))" in _dt6_all and
             'hist.dispose();' in _dt6_all),
         # +248: сцены, которые на коде падают в отладке (шапка screens_test):
         # поездка только на голове, ячейки донгла и термо — не на телефоне.
@@ -15632,7 +15643,8 @@ if int(pv) >= 247:
 
     # DU3: ВИДЖЕТ ЧИТАЕТ ТОКЕН, А НЕ РЕЖИМ. Проверки яркости темы вне
     # lib/theme/ — только по списку (в +247 список пуст).
-    _du3_allowed = set()
+    # +249: единственное место решения темы — ThemeService (гейт DV).
+    _du3_allowed = set() if int(pv) < 249 else {'lib/services/theme_service.dart'}
     _du3_rx = re.compile(r'\.brightness\b|Brightness\.(dark|light)|platformBrightness|\bisDark\w*')
     _du3_hits = sorted({k for k, v in _du_screens.items()
                         if _du3_rx.search(_du_ac.mask(v))} - _du3_allowed)
@@ -15801,6 +15813,262 @@ if int(pv) >= 247:
         fail(f'DU6 dark values drifted: {_du6_bad[:6]} missing={_du6_missing[:6]}')
 else:
     ok(f"Part DU skipped (build +{pv}, colour tokens land in +247)")
+
+# ═══════ Part DV — 0.2.50+249: светлая тема и режимы ═══════
+if int(pv) >= 249:
+    _dv_kt = 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/'
+    _dv_ts = _dt_rd('lib/services/theme_service.dart')
+    _dv_ts_raw = _dt_raw('lib/services/theme_service.dart')
+    _dv_main = _dt_rd('lib/main.dart')
+    _dv_imp = _dt_rd('lib/services/import_service.dart')
+    _dv_geo = _dt_rd(_dv_kt + 'ThemeGeo.kt')
+    _dv_geo_raw = _dt_raw(_dv_kt + 'ThemeGeo.kt')
+    _dv_ma = _dt_rd(_dv_kt + 'MainActivity.kt')
+    _dv_th = _dt_rd('lib/theme/app_theme.dart')
+    _dv_mf = _dt_raw('android/app/src/main/AndroidManifest.xml')
+    _dv_ap = _dt_rd('lib/widgets/appearance_settings.dart')
+    _dv_st = _dt_rd('lib/screens/settings.dart')
+    _dv_l10 = _dt_raw('lib/l10n/strings.dart')
+    _dv_gy = _dt_raw('.github/workflows/golden.yml')
+    _dv_h = _dt_raw('test/golden/support/golden_harness.dart')
+    import importlib.util as _dv_ilu
+    def _dv_mod(name, rel):
+        sp = _dv_ilu.spec_from_file_location(name, root / rel)
+        m = _dv_ilu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+    _dv_cc = _dv_mod('contrast_check', 'tools/contrast_check.py')
+    _dv_ms = _dv_mod('mirror_sun', 'tools/mirror_sun.py')
+
+    # DV1: СВЕТЛАЯ ПАЛИТРА. У каждой группы light с теми же именами в том
+    # же порядке, что dark; AppColors.light собран из них и стоит в
+    # buildLightTheme() — тот же seed и шрифт, Brightness.light; контраст
+    # светлых пар не ниже порога и у каждого токена есть пара или причина
+    # (tools/contrast_check.py); поверхности таблицы равны фону окна.
+    _dv1_bits = []
+    _dv1_t = _dv_cc.tables(root)
+    for _g in ('fg', 'bg', 'line', 'chart', 'atlas'):
+        _dv1_bits.append(bool(_dv1_t['light'][_g]) and
+                         list(_dv1_t['light'][_g]) == list(_dv1_t['dark'][_g]))
+    _dv1_light, _dv1_dark, _dv1_n, _dv1_und = _dv_cc.check(root)
+    _dv1_sf = _dv_cc.surfaces(root)
+    _dv1_col = _dt_raw('android/app/src/main/res/values/colors.xml')
+    _dv1_bits += [
+        'static const light = AppColors(\nfg: FgColors.light,\nbg: BgColors.light,\nline: LineColors.light,\nchart: ChartColors.light,\natlas: AtlasColors.light,\n);' in _dt_rd('lib/theme/app_colors.dart'),
+        "ThemeData buildLightTheme() => ThemeData(\ncolorScheme: ColorScheme.fromSeed(\nseedColor: const Color(0xFF1976D2),\nbrightness: Brightness.light,\n),\nuseMaterial3: true,\nfontFamily: 'Roboto',\nextensions: const <ThemeExtension<dynamic>>[AppColors.light],\n);" in _dv_th,
+        not _dv1_light and not _dv1_und and _dv1_n > 400,
+        f'<color name="theme_window_dark">#{_dv1_sf["dark"]["surface"]:08X}</color>' in _dv1_col and
+        f'<color name="theme_window_light">#{_dv1_sf["light"]["surface"]:08X}</color>' in _dv1_col,
+    ]
+    if all(_dv1_bits):
+        ok(f'DV1 light palette: every token group has light values under the dark names, AppColors.light sits in buildLightTheme() (same seed and font), {_dv1_n} contrast pairs pass in the light theme and every token has a pair or a stated reason ({len(_dv1_dark)} dark pairs below threshold — report only), window colours equal the Material surfaces')
+    else:
+        fail(f'DV1 light palette drifted: {_dv1_bits} light_fail={_dv1_light[:3]} undecided={_dv1_und[:5]}')
+
+    # DV2: ОДНО МЕСТО РЕШЕНИЯ. ThemeService не знает HAL, подключение и
+    # облако (импортов и имён нет); MaterialApp получает обе темы и
+    # themeMode из сервиса и не пересоздаётся; анимация 250 мс easeInOut,
+    # ноль при отключённых анимациях; голова и часы — колбэками из main.
+    _dv2_imports = re.findall(r"^import '([^']+)';", _dv_ts_raw, re.M)
+    _dv2 = [
+        all(not any(x in i for x in ('connection', 'hal_', 'cloud', 'bridge', 'native', 'speed_profile', 'energy_split')) for i in _dv2_imports) and
+        all(w not in _dv_ts for w in ('HalTelemetryService', 'ConnectionService', 'CloudSyncService', 'BridgeDiagService')),
+        'Brightness get effectiveBrightness => _applied;' in _dv_ts and
+        'ThemeMode get themeMode =>\n_applied == Brightness.light ? ThemeMode.light : ThemeMode.dark;' in _dv_ts and
+        sum(v.count('effectiveBrightness') for k, v in _du_lib.items() if k != 'lib/services/theme_service.dart') == 0,
+        'child: ListenableBuilder(\nlistenable: widget.themeService,\nbuilder: (context, _) => MaterialApp(' in _dv_main and
+        'themeAnimationDuration: widget.themeService.animationDuration,\nthemeAnimationCurve: Curves.easeInOut,' in _dv_main and
+        _dv_main.count('MaterialApp(') == 1 and 'key: ' not in _dk_fn(_dv_main, 'builder: (context, _) => MaterialApp(') ,
+        'static const Duration animation = Duration(milliseconds: 250);' in _dv_ts and
+        'Duration get animationDuration =>\n_disableAnimations() ? Duration.zero : animation;' in _dv_ts,
+        'theme.headUnitCheck = () => hal.canUseHal;\nhal.addListener(theme.checkClockJump);' in _dv_main,
+    ]
+    if all(_dv2):
+        ok('DV2 one place decides the theme: ThemeService knows no HAL, connection or cloud; MaterialApp takes both themes and themeMode from it without being rebuilt from scratch; 250 ms easeInOut, zero with animations off; head unit and clock checks come in as callbacks')
+    else:
+        fail(f'DV2 theme decision drifted: {_dv2}')
+
+    # DV3: КЛЮЧИ. theme_mode — литерал в сервисе и в ownerKeys архива;
+    # theme_last_applied и theme_geo_cache в архив не едут; нет ключа —
+    # dark; MainActivity читает theme_last_applied с префиксом flutter.;
+    # тема загружается после применения архива и до runApp.
+    _dv3_owner = _dv_imp.split('static const List<String> ownerKeys')[-1].split('];')[0]
+    _dv3 = [
+        "static const String prefsKey = 'theme_mode';" in _dv_ts and "'theme_mode'," in _dv3_owner,
+        "static const String lastAppliedKey = 'theme_last_applied';" in _dv_ts and "static const String geoCacheKey = 'theme_geo_cache';" in _dv_ts and
+        'theme_last_applied' not in _dv_imp and 'theme_geo_cache' not in _dv_imp,
+        "_mode = (stored != null && modes.contains(stored)) ? stored : 'dark';" in _dv_ts and "String _mode = 'dark';" in _dv_ts,
+        '.getString("flutter.theme_last_applied", null)' in _dv_ma,
+        -1 < _dv_main.find('final importApplied = await ImportService.applyPending();') < _dv_main.find('await themeService.load();') < _dv_main.find('themeService.start();') < _dv_main.find('runApp('),
+    ]
+    if all(_dv3):
+        ok('DV3 keys: theme_mode travels in the archive (owner key), theme_last_applied and theme_geo_cache stay on the device, no key means dark, the window reads the last applied theme, the theme loads after the archive is applied and before the first frame')
+    else:
+        fail(f'DV3 theme keys drifted: {_dv3}')
+
+    # DV4: ВОСХОД И ЗАКАТ. Зеркало сходится с эталоном astral (допуск 2/5
+    # мин, пограничные полярные — сутки); те же константы в Dart и
+    # зеркале; переключение — только событие, меняющее состояние; Dart-
+    # тест читает ту же таблицу и идёт в Tests.
+    _dv4_bad, _dv4_nd, _dv4_ns = _dv_ms.check(root)
+    _dv4_sd = _dt_rd('lib/services/sun_times.dart')
+    _dv4_t = _dt_raw('test/sun_times_test.dart') if (root / 'test/sun_times_test.dart').exists() else ''
+    _dv4 = [
+        not _dv4_bad and _dv4_nd >= 180 and _dv4_ns >= 1000,
+        'static const double zenith = 90.833;' in _dv4_sd and 'static const int searchDays = 400;' in _dv4_sd and
+        'ZENITH = 90.833' in _dt_raw('tools/mirror_sun.py') and 'SEARCH_DAYS = 400' in _dt_raw('tools/mirror_sun.py'),
+        # Модель — пересечения зенита: шаг, который не перескакивает
+        # пересечение (Солнце не быстрее 0,25°/мин), бисекция до 0,5 с;
+        # состояние — знак запаса высоты в момент. То же в зеркале.
+        'final minutes = (4.0 * m.abs()).clamp(1.0, 360.0);' in _dv4_sd and
+        'while (hi.difference(lo) > const Duration(milliseconds: 500)) {' in _dv4_sd and
+        'final day = _elevationMargin(now, lat, lon) > 0;' in _dv4_sd and
+        'minutes = min(360.0, max(1.0, 4.0 * abs(m)))' in _dt_raw('tools/mirror_sun.py') and
+        'while hi - lo > timedelta(milliseconds=500):' in _dt_raw('tools/mirror_sun.py'),
+        "test/data/sun_reference.json" in _dv4_t and '@Tags' not in _dv4_t and "import 'package:bz5_companion/services/sun_times.dart';" in _dv4_t and
+        "test('свойство: состояние меняется только в момент следующего переключения'," in _dv4_t and
+        "for (final lat in [66.6, 69.65, 72.0, 78.0, -68.0, -80.0]) {" in _dv4_t,
+    ]
+    if all(_dv4):
+        ok(f'DV4 sunrise/sunset: the Python mirror matches the astral reference ({_dv4_nd} days, {_dv4_ns} states, polar boundaries included), same zenith, 400-day search and crossing search in Dart and mirror, the Dart test reads the same table and checks that the state changes only at the next switch over a year beyond the polar circles')
+    else:
+        fail(f'DV4 sun times drifted: {_dv4} mismatches={_dv4_bad[:3]}')
+
+    # DV5: МЕСТОПОЛОЖЕНИЕ. Одна точка без слежения и без фона; координаты
+    # округлены до 0,1° в Kotlin; разрешение — COARSE и FINE одним
+    # запросом, только по ask; ask=true — только из setMode при смене на
+    # auto; поздний ответ отбрасывается по поколению; в журнал — источник
+    # и возраст, без координат.
+    _dv5_sm = _dk_fn(_dv_ts, 'Future<void> setMode(String m) async {')
+    _dv5_rg = _dk_fn(_dv_ts, 'Future<void> _refreshGeo({required bool ask}) async {')
+    _dv5_loc = _dk_fn(_dv_geo, 'private fun location(ask: Boolean, result: MethodChannel.Result) {')
+    _dv5 = [
+        'if (fine) providers.add(LocationManager.GPS_PROVIDER)' in _dv_geo and
+        'requestLocationUpdates' not in _dv_geo and 'ACCESS_BACKGROUND_LOCATION' not in _dv_mf and 'ACCESS_BACKGROUND_LOCATION' not in _dv_geo and
+        _dv_geo.count('requestSingleUpdate(p, l, Looper.getMainLooper())') == 1,
+        'private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0' in _dv_geo and
+        '"lat" to round1(l.latitude),\n"lon" to round1(l.longitude),' in _dv_geo and _dv_geo_raw.count('.latitude') == 1 and _dv_geo_raw.count('.longitude') == 1,
+        _dv_geo.count('requestPermissions(') == 1 and 'if (!ask) {\nresult.success(mapOf<String, Any?>("status" to "no_perm"))\nreturn\n}' in _dv5_loc and
+        'Manifest.permission.ACCESS_COARSE_LOCATION,\nManifest.permission.ACCESS_FINE_LOCATION\n),\nREQ_LOCATION' in _dv5_loc,
+        # Вопрос — только по действию владельца: выбор auto (при смене
+        # режима) и кнопка «Разрешить» в настройках (её единственный вызов).
+        _dv_ts.count('_refreshGeo(ask: true)') == 2 and "if (m == 'auto' && changed) unawaited(_refreshGeo(ask: true));" in _dv5_sm and
+        "if (activeMode != 'auto' || _disposed || _geoInFlight != 0) return;\nawait _refreshGeo(ask: true);" in _dk_fn(_dv_ts, 'Future<void> askLocation() async {') and
+        sum(v.count('askLocation') for k, v in _du_lib.items() if k != 'lib/services/theme_service.dart') == 1 and
+        'onPressed: t.askLocation,' in _dv_ap and
+        _dv_ts.count('_refreshGeo(ask: false)') == 1,
+        # Поздний ответ — по поколению; поколение сдвигает только смена
+        # режима; Kotlin отвечает всем ждущим одним ответом, «занято» нет.
+        _dv5_rg.count("if (gen != _geoGen || activeMode != 'auto' || _disposed) return;") == 2 and
+        'if (changed) {\n_geoGen++;\n_geoInFlight = 0;' in _dv5_sm and
+        'busy' not in _dv_geo and 'waiters.add(result)' in _dv_geo and 'private fun replyAll(out: Map<String, Any?>) {' in _dv_geo,
+        'if (_geoInFlight != 0) return;' in _dk_fn(_dv_ts, 'void _refreshGeoIfStale() {') and
+        'if (_geoInFlight == gen) _geoInFlight = 0;' in _dv5_rg and
+        "debugPrint('Theme: geo src=${r['src']} age=$age');" in _dv5_rg and
+        not re.search(r"debugPrint\([^;]*\b(lat|lon)\b", _dv_ts.replace("'lat'", '').replace("'lon'", '')),
+    ]
+    if all(_dv5):
+        ok('DV5 location: one fix, no tracking and no background access, coordinates rounded to 0.1° in Kotlin, COARSE+FINE in one request only when asked, asked only when the user switches to Automatic, a late answer is dropped by generation, the return after the permission dialog does not start a second request, the log has source and age but no coordinates')
+    else:
+        fail(f'DV5 theme location drifted: {_dv5}')
+
+    # DV6: ПЕРВЫЙ КАДР. Свои стили окна в values и values-night (иначе
+    # flutter create положил бы белый/системный фон); фон — тёмная
+    # поверхность; MainActivity после super меняет фон на светлый, если
+    # последняя применённая тема светлая.
+    _dv6_oc = _dk_fn(_dv_ma, 'override fun onCreate(savedInstanceState: Bundle?) {')
+    _dv6_v = _dt_raw('android/app/src/main/res/values/styles.xml')
+    _dv6_n = _dt_raw('android/app/src/main/res/values-night/styles.xml')
+    _dv6 = [
+        all(x.count('<item name="android:windowBackground">@color/theme_window_dark</item>') == 2 and
+            '<style name="LaunchTheme"' in x and '<style name="NormalTheme"' in x for x in (_dv6_v, _dv6_n)),
+        _dv6_oc.find('super.onCreate(savedInstanceState)') > -1 and
+        _dv6_oc.find('super.onCreate(savedInstanceState)') < _dv6_oc.find('if (last == "light") ThemeGeo.paintWindow(this, true)') and
+        'val name = if (light) "theme_window_light" else "theme_window_dark"' in _dv_geo and
+        'activity.window.setBackgroundDrawable(ColorDrawable(activity.getColor(id)))' in _dv_geo and
+        # и при каждой смене темы на ходу — фон окна той же темы.
+        'if (_started && windowChanged) {\n_platform.window(light: b == Brightness.light);' in _dv_ts and
+        '"window" -> {\npaintWindow(activity, (args as? Map<*, *>)?.get("light") == true)' in _dv_geo,
+        'android:theme="@style/LaunchTheme"' in _dv_mf and 'android:resource="@style/NormalTheme"' in _dv_mf,
+    ]
+    if all(_dv6):
+        ok('DV6 first frame: own window styles in values and values-night with the dark surface, MainActivity switches the window to the light surface after super when the last applied theme was light')
+    else:
+        fail(f'DV6 first frame drifted: {_dv6}')
+
+    # DV7: ТАЙМЕР И ВРЕМЯ. Один таймер на ближайшее переключение, снят в
+    # фоне; событие времени Kotlin (три действия) и план Б (2 мин) —
+    # строка журнала и пересчёт; строка режима — при каждой смене.
+    _dv7_lc = _dk_fn(_dv_ts, 'void didChangeAppLifecycleState(AppLifecycleState state) {')
+    _dv7_rc = _dk_fn(_dv_ts, "void _recompute(String why, {bool log = true}) {")
+    _dv7_cj = _dk_fn(_dv_ts, 'void checkClockJump() {')
+    _dv7 = [
+        _dv_ts.count('Timer(') == 1 and '_timer?.cancel();\n_timer = null;' in _dv7_rc and "_timer = Timer(wait, () => _recompute('timer'));" in _dv7_rc and
+        'if (_started && _foreground && next != null) {' in _dv7_rc,
+        'case AppLifecycleState.paused:\ncase AppLifecycleState.hidden:\ncase AppLifecycleState.detached:\n_foreground = false;\n_timer?.cancel();\n_timer = null;' in _dv7_lc and
+        "_recompute('resume');" in _dv7_lc,
+        all(('f.addAction(Intent.' + a + ')') in _dv_geo for a in ('ACTION_TIME_CHANGED', 'ACTION_TIMEZONE_CHANGED', 'ACTION_DATE_CHANGED')) and
+        'channel.invokeMethod(\n"time",' in _dv_geo and '_platform.listen(_onTimeChanged);' in _dv_ts and
+        'themeGeo?.stop()' in _dv_ma and 'cancelFix?.invoke()' in _dv_geo,
+        'static const Duration clockJump = Duration(minutes: 2);' in _dv_ts and 'if (drift.abs() > clockJump) {' in _dv7_cj and
+        "debugPrint('Theme: time changed, rescheduled src=${action.split('.').last}');" in _dv_ts and
+        "debugPrint('Theme: time changed, rescheduled src=clock');" in _dv7_cj,
+        "final key = 'mode=$m applied=$appliedName src=$src next=$hhmm';" in _dv7_rc and "debugPrint('Theme: $key');" in _dv7_rc,
+    ]
+    if all(_dv7):
+        ok('DV7 timer and clock: one timer for the next switch, cancelled in the background, Kotlin time/zone/date events and plan B (2 min drift) reschedule with a log line, the mode line is printed on every change')
+    else:
+        fail(f'DV7 theme timer drifted: {_dv7}')
+
+    # DV8: GOLDEN В ДВУХ ТЕМАХ. Тёмные — прежние имена, сравнение с
+    # родителем; светлые — по флагу, артефактом; родитель без светлой темы
+    # получает заглушку; ожидаемые изменения — только своей версии.
+    _dv8_cmp = _dv_gy[_dv_gy.find('Current — compare with the parent (no update)'):]
+    _dv8 = [
+        "if (const bool.fromEnvironment('GOLDEN_LIGHT') && goldenLightTheme() != null)" in _dv_h and
+        "'goldens/${target}_${device.name}${light ? '_light' : ''}.png';" in _dv_h and "import 'theme_compat.dart';" in _dv_h,
+        "ThemeData? goldenLightTheme() => null;" in _dt_raw('test/golden/support/theme_compat_pre249.dart') and
+        'theme_service' not in _dt_raw('test/golden/support/theme_compat_pre249.dart') and
+        "if ! grep -q 'buildLightTheme' \"$PARENT_DIR/lib/theme/app_theme.dart\"; then" in _dv_gy and
+        'cp test/golden/support/theme_compat_pre249.dart \\\n              "$PARENT_DIR/test/golden/support/theme_compat.dart"' in _dv_gy,
+        'if [ "$v" = "$VERSION" ] && [ -n "$target" ]; then' in _dv_gy and
+        -1 < _dv_gy.find('- name: Expected changes of this version') < _dv_gy.find('- name: Current — compare with the parent (no update)') and
+        'GOLDEN_LIGHT' not in _dv8_cmp.split('- name: Current — light theme snapshots')[0] and
+        -1 < _dv_gy.find('- name: Current — compare with the parent (no update)') < _dv_gy.find('- name: Current — light theme snapshots') < _dv_gy.find('- name: Current snapshots for the artifact'),
+        '--dart-define=GOLDEN_LIGHT=true' in _dv_gy and '*_light.png) cp "$f" golden-out/light/ ;;' in _dv_gy,
+        # светлые снимки — отдельным шагом без «|| true»: исключение красит CI.
+        '- name: Current — light theme snapshots\n        run: >\n          flutter test --tags golden --update-goldens\n          --dart-define=GOLDEN_LIGHT=true --plain-name " light"\n' in _dv_gy and
+        '|| true' not in _dv_gy.split('- name: Current — light theme snapshots')[-1].split('- name: Current snapshots for the artifact')[0] and
+        "{ grep -v '^#' test/golden/expected_changes.txt || true; } | while read -r v target; do" in _dv_gy,
+        all('for (final light in goldenThemes) {' in p.read_text() for p in sorted((root / 'test/golden').glob('*_test.dart'))),
+    ]
+    if all(_dv8):
+        ok('DV8 golden in two themes: dark snapshots keep their names and are compared with the parent, light ones are taken by flag and uploaded, a parent without the light theme gets the stub, expected changes apply only to their own version')
+    else:
+        fail(f'DV8 golden two themes drifted: {_dv8}')
+
+    # DV9: НАСТРОЙКИ. Строка «Внешний вид» в настройках (телефон и голова
+    # — один экран); «Как в системе» только где доступно; время по часам
+    # Android; строки в обеих картах.
+    _dv9_keys = ('title', 'light', 'dark', 'auto', 'auto_sub', 'system', 'system_sub', 'now_light', 'now_dark',
+                 'sunrise', 'sunset', 'now', 'next', 'polar_day', 'polar_night', 'no_location', 'locating', 'preview_unit',
+                 'allow_location')
+    _dv9 = [
+        'const AppearanceTile(),' in _dv_st and "import '../widgets/appearance_settings.dart';" in _dt_raw('lib/screens/settings.dart') and
+        'return const SettingsScreen();' in _dt_raw('lib/screens/wide/settings_wide.dart'),
+        "if (t.systemModeAvailable) ('system', S.of('settings.appearance.system_sub'))," in _dv_ap and
+        "bool get systemModeAvailable => !_headUnit;" in _dv_ts and
+        "String get activeMode => (_mode == 'system' && _headUnit) ? 'dark' : _mode;" in _dv_ts,
+        'alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));' in _dv_ap and 'formatTimeOfDay(' in _dv_ap,
+        all(_dv_l10.count("'settings.appearance." + k + "':") == 2 for k in _dv9_keys),
+        'onChanged: (v) {\nif (v != null) t.setMode(v);\n},' in _dv_ap and 'groupValue: mode,' in _dv_ap,
+    ]
+    if all(_dv9):
+        ok('DV9 Appearance settings: one row in the shared settings screen, «As in the system» only where available (hidden on the head unit, a stored system reads as dark there), times in the Android clock format, every string in en and ru')
+    else:
+        fail(f'DV9 appearance settings drifted: {_dv9}')
+else:
+    ok(f"Part DV skipped (build +{pv}, light theme and modes land in +249)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

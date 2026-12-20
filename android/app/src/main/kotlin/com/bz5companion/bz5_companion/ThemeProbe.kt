@@ -241,7 +241,7 @@ class ThemeProbe(
 
     /**
      * Кнопка «Проверить местоположение». Без разрешения — один запрос
-     * COARSE; ответ системы приходит в [onPermissionResult]. С разрешением
+     * COARSE и FINE (+249); ответ системы приходит в [onPermissionResult]. С разрешением
      * — снимок и по одной точке от `gps` и `network` (что включено), до
      * [FIX_TIMEOUT_MS]. Ответ Dart-стороне ровно один в любом исходе.
      */
@@ -255,15 +255,26 @@ class ThemeProbe(
             pendingCheck = null
             busy.success(mapOf<String, Any?>("ok" to false, "error" to "no-result"))
         }
-        val perm = Manifest.permission.ACCESS_COARSE_LOCATION
-        if (granted(perm)) {
+        // v0.2.50+249: COARSE и FINE одним запросом, как у темы (ThemeGeo,
+        // вариант B владельца): кнопка зонда не должна закрепить одно
+        // приблизительное разрешение раньше выбора «Автоматически».
+        if (granted(Manifest.permission.ACCESS_COARSE_LOCATION) ||
+            granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) {
             requestFixes(result, false)
             return
         }
         pendingCheck = result
         pendingAt = SystemClock.elapsedRealtime()
         try {
-            ActivityCompat.requestPermissions(activity, arrayOf(perm), REQ_COARSE)
+            ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ),
+                REQ_COARSE
+            )
         } catch (t: Throwable) {
             pendingCheck = null
             result.success(mapOf<String, Any?>(
@@ -278,8 +289,7 @@ class ThemeProbe(
         if (requestCode != REQ_COARSE) return false
         val pending = pendingCheck ?: return true
         pendingCheck = null
-        val ok = grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val ok = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
         if (!ok) {
             pending.success(mapOf<String, Any?>(
                 "ok" to true,
