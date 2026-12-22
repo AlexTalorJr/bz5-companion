@@ -60,6 +60,7 @@ class _Server {
   http.Response Function()? second;
   http.Response Function()? probe;
   Future<void> Function()? beforeProbe;
+  int? maxCtid; // v0.2.52+251: vehicle.max_client_trip_id
   final List<String> since = [];
   final Map<String, List<Object?>> pushed = {};
 
@@ -72,6 +73,11 @@ class _Server {
     if (r.method == 'GET' && path == '/v1/data/trips') {
       await beforeProbe?.call();
       return probe?.call() ?? json({'items': <Object?>[]});
+    }
+    if (path == '/v2/device/me' && maxCtid != null) {
+      return json({
+        'vehicle': {'id': 'v1', 'max_client_trip_id': maxCtid}
+      });
     }
     if (path == '/v2/pair/start') {
       return json({
@@ -168,6 +174,38 @@ void main() {
     services.clear();
     debugPrint = saved;
     await db.close();
+  });
+
+  // v0.2.52+251: наибольший номер машины на сервере.
+  Future<int> nextTrip() => db.into(db.trips).insert(TripsCompanion.insert(
+      startedAt: DateTime(2026, 12, 23), clientUuid: Value(_uuid(9))));
+
+  test('номер из device/me: без восстановления действует сразу', () async {
+    server.maxCtid = 900;
+    final c = make();
+    await c.fetchDeviceMe(tokenOverride: _token);
+    expect(await nextTrip(), 901);
+  });
+
+  test('номер из device/me во время восстановления не сдвигает поездки',
+      () async {
+    server.maxCtid = 900;
+    final c = make();
+    await c.init();
+    server.beforeProbe = () => c.fetchDeviceMe(tokenOverride: _token);
+    await c.startRestore(oldClientToken: _token);
+    expect([for (final t in await db.getAllTrips()) t.id], [1, 2]);
+    expect(await nextTrip(), 901);
+  });
+
+  test('номер из device/me: восстановление отказано — действует', () async {
+    server.maxCtid = 900;
+    server.probe = () => _denied;
+    final c = make();
+    await c.init();
+    server.beforeProbe = () => c.fetchDeviceMe(tokenOverride: _token);
+    await c.startRestore(oldClientToken: _token);
+    expect(await nextTrip(), 901);
   });
 
   test('сеть пропала посреди страниц: ждёт, продолжает с места остановки',

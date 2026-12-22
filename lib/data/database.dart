@@ -5,6 +5,8 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
+import '../services/range_estimate.dart' show DriveSpend;
+
 import 'trip_extra.dart';
 import 'uuid_v7.dart';
 
@@ -1292,6 +1294,21 @@ class AppDatabase extends _$AppDatabase {
         ..orderBy([(t) => OrderingTerm(expression: t.id)]))
       .get();
 
+  /// v0.2.52+251: закрытые поездки с путём и энергией, от новой к старой —
+  /// история для запаса хода ([RangeEstimate]). Поток: закрытие, удаление
+  /// и восстановление из облака обновляют его сами. 80 строк хватает на
+  /// 100 км и при поездках по полтора километра.
+  Stream<List<DriveSpend>> watchRecentDrives() => (select(trips)
+        ..where((t) =>
+            t.endedAt.isNotNull() &
+            t.distanceKm.isBiggerThanValue(0) &
+            t.energyUsedKwh.isBiggerThanValue(0))
+        ..orderBy([(t) => OrderingTerm.desc(t.startedAt)])
+        ..limit(80))
+      .watch()
+      .map((rows) =>
+          [for (final t in rows) (km: t.distanceKm!, kwh: t.energyUsedKwh!)]);
+
   Future<DateTime?> earliestHalSampleAt() async {
     final expr = halSamples.timestamp.min();
     final row =
@@ -2299,6 +2316,35 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  /// v0.2.52+251: снимки для отправки в облако — выше курсора [cursor]
+  /// или из списка [late]. Раньше минутный цикл читал всю таблицу
+  /// (экспорт 22.12: 16 466 строк) ради одной-двух новых. Списком в SQL
+  /// идёт только порция: у SQLite предел на число переменных.
+  Future<List<Snapshot>> snapshotsToSend(int cursor, Set<int> late) async {
+    final out = await (select(snapshots)
+          ..where((s) => s.id.isBiggerThanValue(cursor))
+          ..orderBy([(s) => OrderingTerm(expression: s.id)]))
+        .get();
+    out.insertAll(0, [
+      for (final s in await _snapshotsByIds(late))
+        if (s.id <= cursor) s
+    ]);
+    return out;
+  }
+
+  Future<List<Snapshot>> _snapshotsByIds(Set<int> ids) async {
+    final sorted = ids.toList()..sort();
+    final out = <Snapshot>[];
+    for (var i = 0; i < sorted.length; i += 500) {
+      final part = sorted.skip(i).take(500).toList();
+      out.addAll(await (select(snapshots)
+            ..where((s) => s.id.isIn(part))
+            ..orderBy([(s) => OrderingTerm(expression: s.id)]))
+          .get());
+    }
+    return out;
+  }
+
   Future<List<Snapshot>> getAllSnapshots() {
     return (select(snapshots)
           ..orderBy([(s) => OrderingTerm(expression: s.capturedAt)]))
@@ -2578,29 +2624,85 @@ class AppDatabase extends _$AppDatabase {
   /// старейших подходящих строк, затем удаляем `timestamp < cutoff AND
   /// id <= граница`. Два запроса на порцию — без гигантских IN-списков,
   /// без лимита переменных sqlite, без долгой пишущей транзакции.
-  Future<int> rotateHalSamples(DateTime cutoff, {int batch = 20000}) async {
+  ///
+  /// v0.2.52+251: зовёт только [DbMaintenance]. Между порциями пауза:
+  /// первая чистка после +251 удаляет больше миллиона строк, а запись
+  /// живых кадров ждёт в той же очереди.
+  /// Изоляция хранится 30 суток при любом сроке: её обычное значение —
+  /// медиана за месяц (HalTelemetryService.refreshInsulationBaseline),
+  /// а строк мало — экспорт 22.12: 16 тысяч из 2,1 млн.
+  /// [now] — точка отсчёта вызывающего, а не часы: см. DbMaintenance.
+  Future<int> rotateHalSamples(DateTime cutoff,
+      {required DateTime now, int batch = 20000}) async {
+    final month = now.subtract(const Duration(days: 30));
+    final keepFrom = month.isBefore(cutoff) ? month : cutoff;
+    Expression<bool> old($HalSamplesTable t) =>
+        t.timestamp.isSmallerThanValue(cutoff) &
+        (t.name.isNull() |
+            t.name.equals(_kMonthSignal).not() |
+            t.timestamp.isSmallerThanValue(keepFrom));
     var total = 0;
     while (true) {
       final boundary = await (selectOnly(halSamples)
             ..addColumns([halSamples.id])
-            ..where(halSamples.timestamp.isSmallerThanValue(cutoff))
+            ..where(old(halSamples))
             ..orderBy([OrderingTerm.asc(halSamples.id)])
             ..limit(1, offset: batch - 1))
           .map((r) => r.read(halSamples.id))
           .getSingleOrNull();
       if (boundary == null) {
         total += await (delete(halSamples)
-              ..where((t) => t.timestamp.isSmallerThanValue(cutoff)))
+              ..where(old))
             .go();
         return total;
       }
       total += await (delete(halSamples)
-            ..where((t) =>
-                t.timestamp.isSmallerThanValue(cutoff) &
-                t.id.isSmallerOrEqualValue(boundary)))
+            ..where((t) => old(t) & t.id.isSmallerOrEqualValue(boundary)))
           .go();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }
+
+  static const String _kMonthSignal = 'insulation_resistance';
+
+  /// v0.2.52+251: самый старый замер, на который действует срок хранения.
+  Future<DateTime?> oldestRotatedHalSampleAt() async {
+    final expr = halSamples.timestamp.min();
+    final row = await (selectOnly(halSamples)
+          ..addColumns([expr])
+          ..where(halSamples.name.isNull() |
+              halSamples.name.equals(_kMonthSignal).not()))
+        .getSingleOrNull();
+    return row?.read(expr);
+  }
+
+  /// v0.2.52+251: время последней записанной строки hal_samples (по id).
+  Future<DateTime?> newestHalSampleAt() async {
+    final row = await (select(halSamples)
+          ..orderBy([(s) => OrderingTerm.desc(s.id)])
+          ..limit(1))
+        .getSingleOrNull();
+    return row?.timestamp;
+  }
+
+  /// v0.2.52+251: размер файла базы и место, занятое пустыми страницами,
+  /// в байтах. После удаления строк SQLite держит страницы у себя —
+  /// файл уменьшает только [compactFile].
+  Future<({int bytes, int freeBytes})> fileUsage() async {
+    Future<int> pragma(String name) async =>
+        (await customSelect('PRAGMA $name').getSingle()).read<int>(name);
+    final page = await pragma('page_size');
+    return (
+      bytes: await pragma('page_count') * page,
+      freeBytes: await pragma('freelist_count') * page,
+    );
+  }
+
+  /// v0.2.52+251: сжать файл базы. Прервать безопасно: до конца копии
+  /// SQLite держит прежнее содержимое (журнал отката). Временный файл
+  /// идёт в каталог кэша, его назначает drift_flutter. Остальные запросы
+  /// на это время ждут — звать только на стоянке.
+  Future<void> compactFile() => customStatement('VACUUM');
 
   Future<int> clearAllSamples() => delete(samples).go();
 

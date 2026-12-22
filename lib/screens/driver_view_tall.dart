@@ -219,6 +219,7 @@ class _GearSocCardTall extends StatelessWidget {
     // v0.2.42+241: запас ждёт первый кадр остатка — прочерк (решение — в
     // HalTelemetryService.halRangeKm).
     final rangeWait = hal.useHalForRange && rangeKm == null;
+    final remaining = remainingEnergyLabel(hal);
 
     final pct = displaySoc ?? 0;
     final color = pct < 20
@@ -310,11 +311,24 @@ class _GearSocCardTall extends StatelessWidget {
                 children: [
                   Icon(Icons.route, size: 15, color: context.colors.fg.grey),
                   const SizedBox(width: 6),
-                  Text(rangeKm == null ? '~ — km' : '~ ${rangeKm.toInt()} km',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
-                          color: context.colors.fg.white70)),
+                  // v0.2.52+251: см. driver_view_wide — тот же приём.
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                          [
+                            rangeKm == null
+                                ? '~ — km'
+                                : '~ ${rangeKm.toInt()} km',
+                            if (remaining != null) remaining,
+                          ].join(' · '),
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w400,
+                              color: context.colors.fg.white70)),
+                    ),
+                  ),
                 ],
               ),
           ],

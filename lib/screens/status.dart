@@ -1,7 +1,7 @@
 /// v0.1.29+100: Status screen — vehicle service health.
 ///
 /// Reads the byd `car_status` ContentProvider (via [CarStatusService]):
-/// health/issue flag, maintenance threshold, fluid/tyre reminder flags.
+/// health/issue flag, maintenance threshold, fluid reminder flags.
 /// NO HAL, NO UDS, NO dongle for the provider data itself — but the
 /// "remaining km to service" line needs a live odometer, which we resolve
 /// from HAL (preferred) or OBD2, exactly like the wide dashboard.
@@ -16,7 +16,8 @@
 /// unit landscape) → the three summary blocks sit in a row.
 library;
 
-import 'dart:convert';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -48,6 +49,9 @@ class _StatusScreenState extends State<StatusScreen> {
     _service = CarStatusService();
     _service.refresh();
   }
+
+  void _setKnown(String id, bool known) =>
+      unawaited(_service.setIssueKnown(id, known));
 
   @override
   void dispose() {
@@ -102,9 +106,11 @@ class _StatusScreenState extends State<StatusScreen> {
                 if (!st.available)
                   _UnavailableCard(loading: _service.loading)
                 else if (wide)
-                  _WideBody(status: st, odometerKm: odo)
+                  _WideBody(
+                      status: st, odometerKm: odo, onKnown: _setKnown)
                 else
-                  _NarrowBody(status: st, odometerKm: odo),
+                  _NarrowBody(
+                      status: st, odometerKm: odo, onKnown: _setKnown),
                 const SizedBox(height: 12),
                 // v0.1.29+107: honesty row — which DiLink platform + HAL
                 // engine shape is active. Independent of the car_status
@@ -126,13 +132,17 @@ class _StatusScreenState extends State<StatusScreen> {
 class _NarrowBody extends StatelessWidget {
   final CarStatus status;
   final double? odometerKm;
-  const _NarrowBody({required this.status, required this.odometerKm});
+  final void Function(String id, bool known) onKnown;
+  const _NarrowBody(
+      {required this.status,
+      required this.odometerKm,
+      required this.onKnown});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _HealthCard(status: status),
+        _HealthCard(status: status, onKnown: onKnown),
         const SizedBox(height: 12),
         _MaintenanceCard(status: status, odometerKm: odometerKm),
         const SizedBox(height: 12),
@@ -145,7 +155,11 @@ class _NarrowBody extends StatelessWidget {
 class _WideBody extends StatelessWidget {
   final CarStatus status;
   final double? odometerKm;
-  const _WideBody({required this.status, required this.odometerKm});
+  final void Function(String id, bool known) onKnown;
+  const _WideBody(
+      {required this.status,
+      required this.odometerKm,
+      required this.onKnown});
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +167,7 @@ class _WideBody extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _HealthCard(status: status)),
+          Expanded(child: _HealthCard(status: status, onKnown: onKnown)),
           const SizedBox(width: 12),
           Expanded(
               child: _MaintenanceCard(status: status, odometerKm: odometerKm)),
@@ -169,7 +183,8 @@ class _WideBody extends StatelessWidget {
 
 class _HealthCard extends StatelessWidget {
   final CarStatus status;
-  const _HealthCard({required this.status});
+  final void Function(String id, bool known) onKnown;
+  const _HealthCard({required this.status, required this.onKnown});
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +210,12 @@ class _HealthCard extends StatelessWidget {
       icon = Icons.check_circle;
       title = S.of('status.health.ok');
       sub = S.of('status.health.ok_sub');
+    } else if (status.allIssuesKnown) {
+      bg = context.colors.bg.orange.withValues(alpha: 0.15);
+      fg = context.colors.fg.orangeAccent;
+      icon = Icons.warning_amber;
+      title = S.of('status.health.fault');
+      sub = S.of('status.health.known_sub').replaceFirst('{n}', '$n');
     } else {
       bg = context.colors.bg.red.withValues(alpha: 0.15);
       fg = context.colors.fg.redAccent;
@@ -227,18 +248,24 @@ class _HealthCard extends StatelessWidget {
                   Text(sub,
                       style: TextStyle(
                           fontSize: 13, color: fg.withValues(alpha: 0.85))),
-                  // v0.2.11+210: сырой JSON [{"mIssueId":8,...}] на
-                  // экране — фото владельца 18.08. Разбираем список и
-                  // показываем «Код N · дата время · уровень C»; таблицы
-                  // расшифровки mIssueId пока нет (вопрос Другу 3) —
-                  // честный код без выдуманных названий. Сырая строка —
-                  // только как фолбэк, если разбор не удался.
-                  if (!healthy && !unknown &&
-                      (status.issueRaw != null &&
-                          status.issueRaw!.trim().isNotEmpty &&
-                          status.issueRaw!.trim() != '[]')) ...[
+                  // v0.2.11+210: таблицы расшифровки mIssueId пока нет —
+                  // честный номер без выдуманных названий. Сырая строка —
+                  // только когда список не разобрался.
+                  if (!healthy && !unknown) ...[
                     const SizedBox(height: 8),
-                    ..._issueLines(status.issueRaw!, fg),
+                    if (status.issues?.isNotEmpty ?? false)
+                      for (final i in status.issues!)
+                        _IssueRow(
+                            issue: i,
+                            known: status.knownIds.contains(i.id),
+                            fg: fg,
+                            onKnown: (v) => onKnown(i.id, v))
+                    else if (status.issueRaw != null)
+                      Text(status.issueRaw!,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: fg,
+                              fontFamily: 'monospace')),
                   ],
                 ],
               ),
@@ -258,6 +285,7 @@ class _MaintenanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rem = status.remainingKmToService(odometerKm);
+    final overdue = rem != null && rem < 0;
     final threshold = status.maintenanceMileThresholdKm;
 
     return Card(
@@ -286,9 +314,13 @@ class _MaintenanceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(rem != null ? _grouped(rem) : '—',
-                    style: const TextStyle(
-                        fontSize: 32, fontWeight: FontWeight.w600)),
+                Text(rem != null ? _grouped(rem.abs()) : '—',
+                    style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w600,
+                        color: overdue
+                            ? context.colors.fg.orangeAccent
+                            : null)),
                 const SizedBox(width: 8),
                 Text(S.of('status.unit.km'),
                     style: TextStyle(
@@ -297,9 +329,13 @@ class _MaintenanceCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-                rem != null
-                    ? S.of('status.service.remaining')
-                    : S.of('status.service.remaining_unknown'),
+                rem == null
+                    ? S.of(threshold == null
+                        ? 'status.service.threshold_unknown'
+                        : 'status.service.remaining_unknown')
+                    : S.of(overdue
+                        ? 'status.service.overdue'
+                        : 'status.service.remaining'),
                 style: TextStyle(
                     fontSize: 13, color: Theme.of(context).disabledColor)),
             const SizedBox(height: 14),
@@ -370,7 +406,6 @@ class _FluidsCard extends StatelessWidget {
     'dicare_brake_fluid_no_prompt': 'status.fluid.brake_fluid',
     'dicare_battery_coolant_no_prompt': 'status.fluid.battery_coolant',
     'dicare_motor_coolant_no_prompt': 'status.fluid.motor_coolant',
-    'tyre_pressure_guidance_no_prompt': 'status.fluid.tyre_pressure',
   };
 
   @override
@@ -640,63 +675,46 @@ class _PlatformCardState extends State<_PlatformCard> {
   }
 }
 
+/// Строка неисправности: номер, время, уровень и отметка «известная».
+/// Номер виден всегда — отметка меняет только тревогу, не показ.
+class _IssueRow extends StatelessWidget {
+  final CarIssue issue;
+  final bool known;
+  final Color fg;
+  final ValueChanged<bool> onKnown;
+  const _IssueRow(
+      {required this.issue,
+      required this.known,
+      required this.fg,
+      required this.onKnown});
 
-/// v0.2.11+210: разбор списка неисправностей машины в человеческие строки.
-/// Формат поля: JSON-список объектов {mIssueId, mIssueColor, mIssueTime(мс)}.
-/// Уровень (mIssueColor) — сырое число: семантику цветов машина не
-/// документирует, не выдумываем. Неудачный разбор -> сырая строка.
-List<Widget> _issueLines(String raw, Color fg) {
-  List<dynamic> parsed;
-  try {
-    final decoded = json.decode(raw);
-    if (decoded is! List || decoded.isEmpty) throw const FormatException();
-    parsed = decoded;
-  } catch (_) {
-    // Не список / не JSON — показываем сырую строку целиком.
-    return [
-      Text(raw,
-          style: TextStyle(fontSize: 12, color: fg, fontFamily: 'monospace')),
-    ];
-  }
-  // v0.2.12+211: разбираем КАЖДЫЙ элемент отдельно. Раньше общий catch
-  // ронял ВЕСЬ список в сырой JSON от одной битой метки времени. Теперь
-  // кривой элемент пропускаем. Пустые поля показываем прочерком, а не
-  // словом «null». Метку принимаем только в окне 2000..2100 — иначе
-  // секунды вместо мс или переполнение молча дали бы 1970-й / далёкий год.
-  final out = <Widget>[];
-  for (final it in parsed) {
-    if (it is! Map) continue;
-    final id = it['mIssueId'];
-    final color = it['mIssueColor'];
-    final ms = it['mIssueTime'];
-    final idStr = id == null ? '—' : '$id';
-    final colorStr = color == null ? '—' : '$color';
-    String when = '—';
-    if (ms is num) {
-      final v = ms.toInt();
-      if (v >= 946684800000 && v <= 4102444800000) {
-        final dt =
-            DateTime.fromMillisecondsSinceEpoch(v, isUtc: true).toLocal();
-        String two(int x) => x.toString().padLeft(2, '0');
-        when = '${two(dt.day)}.${two(dt.month)} ${two(dt.hour)}:${two(dt.minute)}';
-      }
-    }
-    out.add(Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text(
-        '${S.of('status.issue.line').replaceFirst('{id}', idStr).replaceFirst('{time}', when)}'
-        ' · ${S.of('status.issue.color').replaceFirst('{c}', colorStr)}',
-        style: TextStyle(fontSize: 13, color: fg),
+  @override
+  Widget build(BuildContext context) {
+    String two(int x) => x.toString().padLeft(2, '0');
+    final t = issue.since;
+    final when = t == null
+        ? '—'
+        : '${two(t.day)}.${two(t.month)}.${t.year} '
+            '${two(t.hour)}:${two(t.minute)}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${S.of('status.issue.line').replaceFirst('{id}', issue.id).replaceFirst('{time}', when)}'
+              ' · ${S.of('status.issue.color').replaceFirst('{c}', issue.color ?? '—')}',
+              style: TextStyle(fontSize: 13, color: fg),
+            ),
+          ),
+          TextButton(
+            onPressed: () => onKnown(!known),
+            child: Text(S.of(known
+                ? 'status.issue.unmark'
+                : 'status.issue.mark')),
+          ),
+        ],
       ),
-    ));
+    );
   }
-  // Ни один элемент не разобрался в человеческий вид — сырая строка,
-  // чтобы владелец хоть что-то увидел.
-  if (out.isEmpty) {
-    return [
-      Text(raw,
-          style: TextStyle(fontSize: 12, color: fg, fontFamily: 'monospace')),
-    ];
-  }
-  return out;
 }

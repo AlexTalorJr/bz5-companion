@@ -118,7 +118,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   final snapshots = snapSnap.data!;
                   final agg = TrendAggregator.build(
                     trips,
-                    costPerKwh: cost.costPerKwh,
+                    priceAt: cost.priceAt,
                     bucket: bucket,
                     snapshots: snapshots,
                   );

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
+import '../services/db_maintenance.dart';
 import '../services/locale_service.dart';
 import '../services/apk_install_channel.dart';
 import '../services/autostart_arm.dart';
@@ -52,6 +53,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
 
   // Counts shown in UI — fetched on init & after any clear.
   Map<String, int>? _counts;
+  DbStorageInfo? _storage; // v0.2.52+251
   bool _loadingCounts = true;
 
   // v0.1.81+180 — восстановление из архива.
@@ -219,6 +221,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
   Future<void> _refreshCounts() async {
     setState(() => _loadingCounts = true);
     final db = context.read<ConnectionService>().db;
+    final maint = context.read<DbMaintenance>();
     final counts = {
       'trips': (await db.getAllTrips()).length,
       'snapshots': await db.countAllSnapshots(),
@@ -234,11 +237,13 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
     };
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
-    final retention = prefs.getInt('hal_retention_days') ?? 0;
+    final retention = prefs.getInt(DbMaintenance.retentionKey) ?? 0;
+    final storage = await maint.storageInfo();
     if (!mounted) return;
     setState(() {
       _counts = counts;
       _retentionDays = retention;
+      _storage = storage;
       _loadingCounts = false;
     });
   }
@@ -252,6 +257,19 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
         _includeSweeps,
         _includeLiveLogs,
       ].where((e) => e).length;
+
+  String _storageLine(DbStorageInfo s) {
+    String two(int x) => x.toString().padLeft(2, '0');
+    String day(DateTime? t) => t == null
+        ? '—'
+        : '${two(t.day)}.${two(t.month)}.${t.year}';
+    final c = s.lastCleanAt;
+    return S
+        .of('dataexp.db_sub')
+        .replaceFirst('{oldest}', day(s.oldest))
+        .replaceFirst('{clean}',
+            c == null ? '—' : '${day(c)} ${two(c.hour)}:${two(c.minute)}');
+  }
 
   String _retentionLabel(int days) {
     switch (days) {
@@ -290,16 +308,12 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
       ),
     );
     if (picked == null || picked == _retentionDays) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('hal_retention_days', picked);
     if (!mounted) return;
     setState(() => _retentionDays = picked);
+    // Срок действует сразу (v0.2.52+251: одно место — DbMaintenance).
+    final n = await context.read<DbMaintenance>().setRetentionDays(picked);
+    if (!mounted) return;
     if (picked > 0) {
-      // Применяем окно сразу, не дожидаясь конца следующей поездки.
-      final svc = context.read<ConnectionService>();
-      final n = await svc.db.rotateHalSamples(
-          DateTime.now().subtract(Duration(days: picked)));
-      if (!mounted) return;
       if (n > 0) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(S
@@ -396,6 +410,17 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                   style: const TextStyle(
                       fontFeatures: [FontFeature.tabularFigures()])),
             ),
+            if (_storage != null)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.storage, size: 20),
+                title: Text(S.of('dataexp.db_size')),
+                subtitle: Text(_storageLine(_storage!)),
+                trailing: Text(
+                    '${(_storage!.bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+                    style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()])),
+              ),
             ListTile(
               dense: true,
               leading: const Icon(Icons.schedule, size: 20),
@@ -1327,6 +1352,11 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
     });
 
     try {
+      // v0.2.52+251: чистка по сроку и сжатие до сборки архива — он несёт
+      // файл базы целиком.
+      setState(() => _stage = 'cleanup');
+      await context.read<DbMaintenance>().beforeExport();
+      if (!mounted) return;
       final exporter = ExportService(svc.db);
       final result = toDownloads
           ? await exporter.exportToDownloads(

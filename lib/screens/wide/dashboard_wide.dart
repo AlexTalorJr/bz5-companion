@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -228,7 +230,8 @@ class _LeftColumn extends StatelessWidget {
                 socPrecise: resolveUiSocPct(hal, svc),
                 rangeKm: rangeKm,
                 // v0.2.42+241: ждём первый кадр остатка — прочерк.
-                rangeWait: hal.useHalForRange && rangeKm == null)),
+                rangeWait: hal.useHalForRange && rangeKm == null,
+                remaining: remainingEnergyLabel(hal))),
         const SizedBox(height: 12),
         Expanded(
           flex: 3,
@@ -281,8 +284,13 @@ class _SocHero extends StatelessWidget {
   // v0.2.42+241: запас ждёт первый кадр остатка (решение — в
   // HalTelemetryService.halRangeKm); строка с прочерком.
   final bool rangeWait;
+  final String? remaining; // v0.2.52+251: remainingEnergyLabel
   const _SocHero(
-      {this.soc, this.socPrecise, this.rangeKm, this.rangeWait = false});
+      {this.soc,
+      this.socPrecise,
+      this.rangeKm,
+      this.rangeWait = false,
+      this.remaining});
 
   @override
   Widget build(BuildContext context) {
@@ -352,6 +360,12 @@ class _SocHero extends StatelessWidget {
                         Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
                             style: const TextStyle(
                                 fontSize: 32, fontWeight: FontWeight.w300)),
+                        if (remaining != null)
+                          Text(remaining!,
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w400,
+                                  color: context.colors.fg.white70)),
                       ],
                     ),
                   ),
@@ -1334,8 +1348,8 @@ class _RightColumn extends StatelessWidget {
 }
 
 /// v0.1.29+100: compact head-unit health glance + tap-through to the
-/// Status screen. Owns a short-lived [CarStatusService] (one fetch on
-/// build) because the card lives permanently on the dashboard while the
+/// Status screen. Owns a [CarStatusService] (fetch on build and once a
+/// minute) because the card lives permanently on the dashboard while the
 /// full Status screen owns its own service instance. Head-unit only —
 /// dashboard_wide is only rendered on the HU; if the provider is absent
 /// the card renders nothing (shrinks to zero height).
@@ -1348,15 +1362,21 @@ class _StatusEntryCard extends StatefulWidget {
 
 class _StatusEntryCardState extends State<_StatusEntryCard> {
   final CarStatusService _service = CarStatusService();
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
     _service.refresh();
+    // v0.2.52+251: раньше — один запрос на жизнь карточки, и неисправность,
+    // появившаяся в дороге, ждала следующего открытия экрана.
+    _poll = Timer.periodic(
+        const Duration(minutes: 1), (_) => _service.refresh());
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _service.dispose();
     super.dispose();
   }
@@ -1398,6 +1418,12 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
           sub = remTxt == null
               ? S.of('status.health.ok')
               : '${S.of('status.health.ok')} · $remTxt';
+        } else if (st.allIssuesKnown) {
+          bg = context.colors.bg.orange.withValues(alpha: 0.15);
+          fg = context.colors.fg.orangeAccent;
+          icon = Icons.warning_amber;
+          title = S.of('status.entry.title');
+          sub = S.of('status.health.known_sub').replaceFirst('{n}', '$n');
         } else {
           bg = context.colors.bg.red.withValues(alpha: 0.15);
           fg = context.colors.fg.redAccent;
@@ -1418,7 +1444,10 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
             borderRadius: BorderRadius.circular(10),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const StatusScreen()),
-            ),
+            ).then((_) {
+              // Отметка «известная» ставится там — перечитать.
+              if (mounted) _service.refresh();
+            }),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(
@@ -1463,8 +1492,8 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
     final rem = st.remainingKmToService(odo);
     if (rem == null) return null;
     return S
-        .of('status.entry.to_service')
-        .replaceFirst('{km}', _grouped(rem));
+        .of(rem < 0 ? 'status.entry.overdue' : 'status.entry.to_service')
+        .replaceFirst('{km}', _grouped(rem.abs()));
   }
 
   static String _grouped(int n) {

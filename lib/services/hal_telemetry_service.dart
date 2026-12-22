@@ -43,6 +43,7 @@ import 'hal_bg_journal.dart';
 import 'hal_telemetry_channel.dart';
 import 'native_car_channel.dart';
 import 'parked_climate.dart';
+import 'range_estimate.dart';
 
 enum HalSourceMode { auto, halOnly, obd2Only }
 
@@ -1055,6 +1056,13 @@ class HalTelemetryService extends ChangeNotifier
   double? _totalDriveEnergyKwh;
   double? get totalDriveEnergyKwh => _totalDriveEnergyKwh;
 
+  /// v0.2.52+251: P, машина стоит и не заряжается — базу можно сжимать.
+  bool get halParkedQuiet =>
+      _running &&
+      halGear == 1 &&
+      (halValue('speed') ?? 0) == 0 &&
+      !halChargingActive;
+
   /// Refresh the cached cumulative drive energy from the DB (best-effort).
   /// Cheap single-row SUM; notifies listeners on change so the cell repaints.
   Future<void> refreshTotalDriveEnergy() async {
@@ -1403,13 +1411,12 @@ class HalTelemetryService extends ChangeNotifier
   // ── EV range estimate (v0.1.29+102). The OBD2 path (connection.dart
   //    rangeEstimateKm) needs readNumeric('790','0005') for SOC plus the
   //    OBD2 trip-consumption history, so in halOnly without a dongle it
-  //    returns null and the SOC card shows "—". This HAL path mirrors the
-  //    SAME hybrid logic OBD2 uses, but sourced entirely from HAL so range
-  //    works dongle-free:
-  //      remaining kWh = halSocPct × capacity / 100
-  //      consumption   = live HAL-trip avg IF the trip is ≥5 min and the
-  //                      value is sane (5..50 kWh/100km), else the nominal
-  //                      constant (matches Bz5Model.avgConsumptionWhKm=144).
+  //    returns null and the SOC card shows "—". This HAL path is the same
+  //    calculation sourced entirely from HAL, so range works dongle-free:
+  //      remaining kWh = BMS frame 0x2EE, else halSocPct × capacity / 100
+  //      consumption   = last 100 km incl. the live trip (RangeEstimate,
+  //                      v0.2.52+251), else the nominal constant while there
+  //                      is no history (Bz5Model.avgConsumptionWhKm=144).
   //    AA2: HAL never imports connection.dart, so the nominal is duplicated
   //    here as a const (same as _halPackCapacityKwh above).
   static const double _halNominalConsumptionWhKm = 144.0;
@@ -1422,6 +1429,20 @@ class HalTelemetryService extends ChangeNotifier
   /// SOC × ёмкость: экспорты 19–25.11 — около 0.69 кВт·ч на 1 % между 49
   /// и 99 %, 65.2 кВт·ч при 98.9 %.
   double? get halRemainingKwh => _fhFresh('gb_remaining_energy_kwh');
+
+  /// v0.2.52+251: остаток для показа рядом с запасом хода. expected — в
+  /// этом запуске кадр 0x2EE уже приходил или его ещё ждём: вместо
+  /// пропавшего значения прочерк. Из процентов остаток не считается:
+  /// экспорт 22.12 — 0.65 кВт·ч на 1 % выше 80 % и 0.48 ниже 20 %.
+  ({double? kwh, bool expected}) get halRemainingShown {
+    final kwh = halRemainingKwh;
+    return (
+      kwh: kwh,
+      expected: kwh != null ||
+          (_running && halValue('gb_remaining_energy_kwh') != null) ||
+          (useHalForRange && _rangeRemainingKwh == null),
+    );
+  }
 
   /// v0.2.42+241 — ЗАПАС ХОДА ЖДЁТ ПЕРВЫЙ КАДР ОСТАТКА. Кадр 0x2EE
   /// приходит раз в 30 с (экспорты BZ5 26.11 и BZ3 25.11). Пока его нет,
@@ -1452,24 +1473,28 @@ class HalTelemetryService extends ChangeNotifier
     return _halPackCapacityKwh * soc / 100.0;
   }
 
+  /// v0.2.52+251: закрытые поездки для расхода ([RangeEstimate]).
+  List<DriveSpend> _recentDrives = const [];
+  StreamSubscription<List<DriveSpend>>? _recentDrivesSub;
+
+  void _watchRecentDrives() {
+    _recentDrivesSub ??= _diagDb?.watchRecentDrives().listen((d) {
+      _recentDrives = d;
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('HAL: drives for range failed — $e'));
+  }
+
   double? get halRangeKm {
     // v0.2.41+240: остаток BMS первым, SOC × ёмкость — запасной.
     // v0.2.42+241: решение о запасном пути — в [_rangeRemainingKwh].
     final remainingKwh = _rangeRemainingKwh;
     if (remainingKwh == null) return null;
 
-    // Live HAL-trip consumption: only trust it once the trip is old enough
-    // for the ΔSOC/distance ratio to settle (≥5 min, same gate as the OBD2
-    // getter's tripAgeSec>300), and only inside the sane band.
-    final dur = halTripDuration;
-    final smoothed = halTripAvgConsumptionKwh100km;
-    if (dur != null &&
-        dur.inSeconds > 300 &&
-        smoothed != null &&
-        smoothed > 5 &&
-        smoothed < 50) {
-      return remainingKwh / smoothed * 100.0;
-    }
+    // v0.2.52+251: расход за последние 100 км, текущая поездка входит по
+    // мере пути. Истории меньше 20 км — постоянная.
+    final cons = RangeEstimate.consumption(_recentDrives,
+        km: halTripDistanceKm, kwh: halTripEnergyUsedKwh);
+    if (cons != null) return remainingKwh / cons * 100.0;
 
     // Fallback: nominal constant (Wh/km → km).
     return remainingKwh * 1000 / _halNominalConsumptionWhKm;
@@ -3414,13 +3439,6 @@ class HalTelemetryService extends ChangeNotifier
         .catchError((Object err) {
       _noteDbFailure('closeHalTrip', err);
     });
-
-    // v0.2.9+208: ротация замеров HAL — второй финализатор. Крюк +205
-    // стоял только в ConnectionService (OBD-путь) и на ГУ без донгла не
-    // выполнялся никогда: поле 17.08 показало ровно ОДНУ чистку — в
-    // момент выбора окна 14.08, и ни одной после поездок 15–17.08.
-    // Поездки ГУ закрывает эта машина — крюк обязан стоять здесь же.
-    unawaited(_rotateHalRetention());
   }
 
   /// v0.2.35+234: суммы на момент закрытия — одно место для итоговой
@@ -3572,26 +3590,6 @@ class HalTelemetryService extends ChangeNotifier
     }).catchError((Object e) {
       debugPrint('EnergySplit: raw events dump failed — $e');
     });
-  }
-
-  /// v0.2.9+208: зеркало одноимённого метода в ConnectionService —
-  /// огонь-и-забыл, свой try, падение ротации не касается закрытия
-  /// поездки. Дублирование сознательное: AA2 запрещает общий импорт.
-  Future<void> _rotateHalRetention() async {
-    final db = _diagDb;
-    if (db == null) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final days = prefs.getInt('hal_retention_days') ?? 0;
-      if (days <= 0) return;
-      final n = await db.rotateHalSamples(
-          DateTime.now().subtract(Duration(days: days)));
-      if (n > 0) {
-        debugPrint('HAL retention (hal trip end): deleted $n rows (>$days d)');
-      }
-    } catch (e) {
-      debugPrint('HAL retention failed: $e');
-    }
   }
 
   void _resetHalTripAggregates() {
@@ -4670,6 +4668,7 @@ class HalTelemetryService extends ChangeNotifier
     }
     // v0.1.29+91: prime the cumulative drive-energy cell from existing trips.
     await refreshTotalDriveEnergy();
+    if (_isHeadUnit) _watchRecentDrives();
     // v0.1.29+105: hydrate the cached HAL SOH (id=2) so the dashboard shows
     // the last computed value before any new charge session this run.
     notifyListeners();
@@ -5314,6 +5313,7 @@ class HalTelemetryService extends ChangeNotifier
   void dispose() {
     _notifyTimer?.cancel();
     _halTripTick?.cancel();
+    _recentDrivesSub?.cancel();
     _stopStream();
     super.dispose();
   }

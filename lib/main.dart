@@ -14,6 +14,7 @@ import 'services/hal_telemetry_service.dart';
 import 'services/import_service.dart';
 import 'services/connection.dart';
 import 'services/cost_settings.dart';
+import 'services/db_maintenance.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/vehicle_catalog_service.dart';
 import 'services/bridge_diag_service.dart';
@@ -132,10 +133,20 @@ void main() async {
   } catch (e) {
     debugPrint('Sweep: orphan close skipped — $e');
   }
+  // v0.2.52+251: до старта потока HAL — после него последняя строка уже
+  // помечена часами этого запуска (см. DbMaintenance).
+  DateTime? lastHalSample;
+  try {
+    lastHalSample =
+        await db.newestHalSampleAt().timeout(const Duration(seconds: 5));
+  } catch (e) {
+    debugPrint('DbMaint: last sample time unknown — $e');
+  }
   final svc = ConnectionService(db);
   runApp(BZ5App(
       db: db,
       svc: svc,
+      lastHalSample: lastHalSample,
       localeService: localeService,
       themeService: themeService));
 }
@@ -157,6 +168,7 @@ Future<void> _requestPermissions(int? sdk) async {
 class BZ5App extends StatefulWidget {
   final AppDatabase db;
   final ConnectionService svc;
+  final DateTime? lastHalSample;
   final LocaleService localeService;
   final ThemeService themeService;
 
@@ -164,6 +176,7 @@ class BZ5App extends StatefulWidget {
       {super.key,
       required this.db,
       required this.svc,
+      required this.lastHalSample,
       required this.localeService,
       required this.themeService});
 
@@ -391,6 +404,23 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
             AutostartArm.attach(hal);
             return hal;
           },
+        ),
+        // v0.2.52+251: срок хранения и размер базы. Не ChangeNotifier —
+        // экран «Данные» спрашивает сам. Сжимать базу можно на голове
+        // только на стоянке (P, не заряжается), на телефоне — пока донгл
+        // не подключён. Колбэк, а не классы служб.
+        Provider<DbMaintenance>(
+          lazy: false,
+          create: (ctx) {
+            final hal = ctx.read<HalTelemetryService>();
+            return DbMaintenance(widget.db,
+                lastSampleBefore: widget.lastHalSample,
+                canCompact: () => hal.canUseHal
+                    ? hal.halParkedQuiet
+                    : hal.platformProbed && !widget.svc.isBleConnected)
+              ..start();
+          },
+          dispose: (_, m) => m.dispose(),
         ),
         // v0.1.52+151: speed-profile sessions («Замеры»). A passive
         // observer of the HAL stream — created AFTER the HAL provider

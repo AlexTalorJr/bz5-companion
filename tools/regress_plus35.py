@@ -11802,9 +11802,20 @@ if int(pv) >= 205:
         'unawaited(_rotateHalRetention' in _ci_halsvc
         and 'rotateHalSamples(' in _ci_halsvc
         and "'hal_retention_days'" in _ci_halsvc,
+    ] if int(pv) < 251 else [
+        # +251: закрытие поездки — не то место (99 поездок из 105 закрыты
+        # следующим запуском). Одно место — DbMaintenance; прежние три
+        # зова не возвращаются.
+        'rotateHalSamples' in _ci_db
+        and 'limit(1, offset: batch - 1)' in _ci_db,
+        "'hal_retention_days'" in _ci_imp,
+        all('rotateHalSamples(' not in s for s in (_ci_conn, _ci_halsvc, _ci_dm)),
+        '_db.rotateHalSamples(' in _strip_comments_safe(
+            (root / 'lib/services/db_maintenance.dart').read_text()),
+        '.setRetentionDays(picked)' in _ci_dm,
     ]
     if all(_ci1_bits):
-        ok('CI1 HAL retention: batched delete in db, trip-end hook, '
+        ok('CI1 HAL retention: batched delete in db, one caller, '
            'pref key travels with the device')
     else:
         fail(f'CI1 HAL retention chain broken: {_ci1_bits}')
@@ -12019,6 +12030,10 @@ if int(pv) >= 210:
         'json.decode' in _cm_status,
         "'status.issue.line'" in _cm_status,
         '..._issueLines(status.issueRaw!, fg),' in _cm_status,
+    ] if int(pv) < 251 else [
+        "'status.issue.line'" in _cm_status,
+        re.search(r'for \(final i in status\.issues!\)\s+_IssueRow\(', _cm_status) is not None,
+        re.search(r'else if \(status\.issueRaw != null\)\s+Text\(status\.issueRaw!,', _cm_status) is not None,
     ]
     if all(_cm2_bits):
         ok('CM2 car issues rendered human, raw JSON only as parse fallback')
@@ -12071,6 +12086,11 @@ if int(pv) >= 211:
     _cn2_bits = [
         'if (it is! Map) continue;' in _cn_status,
         '946684800000' in _cn_status and '4102444800000' in _cn_status,
+    ] if int(pv) < 251 else [
+        "if (it is Map && it['mIssueId'] != null)" in _strip_comments_safe(
+            (root / 'lib/services/car_status_service.dart').read_text()),
+        'if (v < 946684800000 || v > 4102444800000) return null;' in _strip_comments_safe(
+            (root / 'lib/services/car_status_service.dart').read_text()),
     ]
     if all(_cn2_bits):
         ok('CN2 issues parsed per-element, one bad row cannot drop the list')
@@ -15150,7 +15170,7 @@ if int(pv) >= 241:
     _dp5 = [
         'static const int _kRemainingWaitMs = 75000;' in _dp_ht and 'if (r != null) {\n_remWaitFromMs = null;\nreturn r;\n}' in _dp5_g and 'if (_running && _firehoseCheck.state != FirehoseCheck.mismatch) {' in _dp5_g and 'if (now - from < _kRemainingWaitMs) return null;' in _dp5_g,
         '_running = true;\n_remWaitFromMs = null;' in _dp_ht,
-        all('final rangeWait = hal.useHalForRange && rangeKm == null;' in s and 'if (rangeKm != null || rangeWait)' in s for s in (_dp_dv, _dp_dt)) and 'rangeWait: hal.useHalForRange && rangeKm == null)),' in _dp_dw and _dp_da.count('rangeWait: hal.useHalForRange && rangeKm == null') == 2 and _dp_da.count('if (rangeKm != null || rangeWait)') == 2,
+        all('final rangeWait = hal.useHalForRange && rangeKm == null;' in s and 'if (rangeKm != null || rangeWait)' in s for s in (_dp_dv, _dp_dt)) and ('rangeWait: hal.useHalForRange && rangeKm == null)),' if int(pv) < 251 else 'rangeWait: hal.useHalForRange && rangeKm == null,\nremaining: remainingEnergyLabel(hal))),') in _dp_dw and _dp_da.count('rangeWait: hal.useHalForRange && rangeKm == null') == 2 and _dp_da.count('if (rangeKm != null || rangeWait)') == 2,
         'кадр около 1 Гц. Пока голова спит' not in _dp_chg and 'кадр раз в 30 с' in _dp_chg,
     ]
     if all(_dp5): ok('DP5 range waits for the first remaining-energy frame: one decision in _rangeRemainingKwh (live stream without a fresh frame - null up to 75 s, untrusted firehose - SOC at once, reset at stream start), four screens show a dash, 0x2EE comment says every 30 s')
@@ -16222,7 +16242,7 @@ if int(pv) >= 250:
         'if (!_restorePending) _restoreSnapMark = _cursorSnapshot;\n_restorePending = true;' in _dw4_mk,
         'await _raiseFloorSafely();' in _dk_fn(_dw_cs, 'Future<void> _noteRestoreFailure(Object e, String token) async {') and 'await _raiseFloorSafely();' in _dw4_ld,
         -1 < _dw5_ap.find('await _noteLateSnapshots(prefs);') < _dw5_ap.find('final maxSnapId = await _db.maxSnapshotId();'),
-        'final late = _uuidMapInitialDone ? {..._snapLate} : const <int>{};' in _dw5_ss and 's.id > _cursorSnapshot || late.contains(s.id)' in _dw5_ss and
+        'final late = _uuidMapInitialDone ? {..._snapLate} : const <int>{};' in _dw5_ss and ('s.id > _cursorSnapshot || late.contains(s.id)' if int(pv) < 251 else 'await _db.snapshotsToSend(_cursorSnapshot, late);') in _dw5_ss and
         'if (batch.last.id > _cursorSnapshot) _cursorSnapshot = batch.last.id;' in _dw5_ss and '_snapLate.removeAll([for (final s in batch) s.id]);' in _dw5_ss,
     ]
     if all(_dw5):
@@ -16248,6 +16268,105 @@ if int(pv) >= 250:
         fail(f'DW6 restore wording drifted: {_dw6}')
 else:
     ok(f"Part DW skipped (build +{pv}, location without the provider flag and unfinished restore land in +250)")
+
+# ─────────────── Part DX — +251: запас хода, остаток кВт·ч, хранение, цена с датой, неисправности ───────────────
+if int(pv) >= 251:
+    _dx_rd = lambda pth: re.sub(r'\n\s*\n', '\n', re.sub(r'\n[ \t]+', '\n', _strip_comments_safe((root / pth).read_text())))
+    _dx_ht = _dx_rd('lib/services/hal_telemetry_service.dart')
+    _dx_cn = _dx_rd('lib/services/connection.dart')
+    _dx_db = _dx_rd('lib/data/database.dart')
+    _dx_re = _dx_rd('lib/services/range_estimate.dart')
+    _dx_dm = _dx_rd('lib/services/db_maintenance.dart')
+    _dx_mn = _dx_rd('lib/main.dart')
+    _dx_sc = _dx_rd('lib/screens/data_management.dart')
+    _dx_cs = _dx_rd('lib/services/cost_settings.dart')
+    _dx_ta = _dx_rd('lib/services/trend_aggregator.dart')
+    _dx_st = _dx_rd('lib/services/car_status_service.dart')
+    _dx_ss = _dx_rd('lib/screens/status.dart')
+    _dx_dw = _dx_rd('lib/screens/wide/dashboard_wide.dart')
+    _dx_sr = _dx_rd('lib/services/soc_resolver.dart')
+    _dx_cl = _dx_rd('lib/services/cloud_sync_service.dart')
+    _dx_l10 = (root / 'lib/l10n/strings.dart').read_text()
+
+    # DX1: РАСХОД ДЛЯ ЗАПАСА. Одна формула на HAL и OBD2, окно 100 км,
+    # история сама следит за таблицей поездок; прежние две формулы ушли.
+    _dx1 = [
+        'static const double windowKm = 100;' in _dx_re and 'static const double minKm = 20;' in _dx_re and 'final part = k <= left ? 1.0 : left / k;' in _dx_re,
+        'RangeEstimate.consumption(_recentDrives,\nkm: halTripDistanceKm, kwh: halTripEnergyUsedKwh);' in _dx_ht,
+        'RangeEstimate.consumption(_recentDrives,\nkm: tripDistanceKm, kwh: tripEnergyUsedPreciseKwh);' in _dx_cn and 'smoothedConsumption' not in _dx_cn,
+        'dur.inSeconds > 300 &&\nsmoothed' not in _dx_ht,
+        't.endedAt.isNotNull() &\nt.distanceKm.isBiggerThanValue(0) &' in _dx_db and 'OrderingTerm.desc(t.startedAt)' in _dx_db and 'if (_isHeadUnit) _watchRecentDrives();' in _dx_ht and '_recentDrivesSub?.cancel();' in _dx_ht and 'db.watchRecentDrives().listen(' in _dx_cn,
+    ]
+    if all(_dx1): ok('DX1 range: average of the last 100 km including the live trip, one formula for HAL and OBD2, history follows the trips table, the constant only without history')
+    else: fail(f'DX1 range drifted: {_dx1}')
+
+    # DX2: ОСТАТОК кВт·ч. Только от машины; решение о прочерке — в службе;
+    # четыре экрана берут одну подпись.
+    _dx2 = [
+        "expected: kwh != null ||\n(_running && halValue('gb_remaining_energy_kwh') != null) ||\n(useHalForRange && _rangeRemainingKwh == null)," in _dx_ht,
+        "if (kwh != null) return '${kwh.toStringAsFixed(1)} kWh';\nreturn r.expected ? '— kWh' : null;" in _dx_sr,
+        all('remainingEnergyLabel(hal)' in _dx_rd(f) for f in ('lib/screens/wide/dashboard_wide.dart', 'lib/screens/wide/driver_view_wide.dart', 'lib/screens/driver_view_tall.dart', 'lib/screens/dashboard.dart')),
+        all('if (remaining != null) remaining' in _dx_rd(f) for f in ('lib/screens/wide/driver_view_wide.dart', 'lib/screens/driver_view_tall.dart', 'lib/screens/dashboard.dart')) and 'if (remaining != null)\nText(remaining!,' in _dx_dw,
+    ]
+    if all(_dx2): ok('DX2 remaining kWh: from the car frame only, a dash when it is awaited or lost, one label on four screens')
+    else: fail(f'DX2 remaining kWh drifted: {_dx2}')
+
+    # DX3: ХРАНЕНИЕ. Запуск, сутки, экспорт, смена срока; часы вперёд не
+    # стирают свежее; сжатие только на стоянке.
+    _dx3 = [
+        '_timer ??= Timer(firstDelay, () {' in _dx_dm and 'if (!_sinceClean.isRunning || _sinceClean.elapsed >= cleanEvery) {' in _dx_dm,
+        'final known = before.add(_alive.elapsed);\nfinal from = known.isBefore(now) ? known : now;' in _dx_dm and 'await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs),\nnow: from);' in _dx_dm,
+        -1 < _dx_mn.find('await db.newestHalSampleAt()') < _dx_mn.find('runApp(BZ5App(') and 'lastSampleBefore: widget.lastHalSample,' in _dx_mn,
+        "seriesWatermarkKey = 'cloud_tsgen_watermark';" in _dx_dm and "_kTsGenWatermark = 'cloud_tsgen_watermark';" in _dx_cl and 't.name.equals(_kMonthSignal).not() |' in _dx_db,
+        "if (why == 'timer' && _compactFailed) return;" in _dx_dm,
+        'if (!worthCompacting(before.bytes, before.freeBytes)) return;\nif (!_canCompact()) return;' in _dx_dm and "customStatement('VACUUM')" in _dx_db,
+        'Provider<DbMaintenance>(\nlazy: false,' in _dx_mn and '? hal.halParkedQuiet\n: hal.platformProbed && !widget.svc.isBleConnected)\n..start();' in _dx_mn and 'dispose: (_, m) => m.dispose(),' in _dx_mn,
+        '_running &&\nhalGear == 1 &&' in _dx_ht and '!halChargingActive;' in _dx_ht,
+        -1 < _dx_sc.find('await context.read<DbMaintenance>().beforeExport();') < _dx_sc.find('final exporter = ExportService(svc.db);'),
+        "S.of('dataexp.db_size')" in _dx_sc and '_storageLine(_storage!)' in _dx_sc and 'final storage = await maint.storageInfo();' in _dx_sc,
+        "debugPrint('DbMaint: cleaned ($why)" in _dx_dm and "debugPrint('DbMaint: compacted ($why)" in _dx_dm,
+    ]
+    if all(_dx3): ok('DX3 storage: cleanup after launch, daily, on a new window and before export, clock ahead cannot wipe fresh rows, compaction only while parked, size and dates on the Data screen')
+    else: fail(f'DX3 storage drifted: {_dx3}')
+
+    # DX4: ЦЕНА С ДАТОЙ. Поездка и месяц — по цене своего дня; список едет
+    # в архиве; чужой список не применяется.
+    _dx4 = [
+        '.lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)' in _dx_cs,
+        'if (list.isNotEmpty && list.last.price == current) return list;' in _dx_cs,
+        "'cost_history'," in _dx_rd('lib/services/import_service.dart').split('ownerKeys = <String>[')[-1].split('];')[0],
+        'energy * priceAt(t.startedAt);' in _dx_ta and 'e * priceAt(s.capturedAt);' in _dx_ta and 'costPerKwh' not in _dx_ta,
+        'trip.energyUsedKwh! * cost.priceAt(trip.startedAt)' in _dx_rd('lib/screens/trip_detail.dart'),
+        'from: _forAll ? null : _from' in _dx_rd('lib/screens/settings.dart'),
+    ]
+    if all(_dx4): ok('DX4 dated price: trips and months keep the price of their day, the list travels in the archive, a list that does not match the current price is ignored')
+    else: fail(f'DX4 dated price drifted: {_dx4}')
+
+    # DX5: НЕИСПРАВНОСТИ И ТО. Известная — жёлтая, не зелёная; новая или не
+    # попавшая в список — красная; просроченное ТО — число.
+    _dx5 = [
+        'if (n == null || n <= 0 || list == null || list.length < n) return false;\nreturn list.every((i) => knownIds.contains(i.id));' in _dx_st,
+        all('else if (status.allIssuesKnown) {\nbg = context.colors.bg.orange' in s or 'else if (st.allIssuesKnown) {\nbg = context.colors.bg.orange' in s for s in (_dx_ss, _dx_dw)),
+        "'car_known_issues'," in _dx_rd('lib/services/import_service.dart') and "knownIssuesKey = 'car_known_issues';" in _dx_st,
+        'if (w.elapsed >= goneAfter) gone.add(id);' in _dx_st and "debugPrint('CarStatus: issues $line');" in _dx_st and '_logIssues(_status);' in _dx_st,
+        'const Duration(minutes: 1), (_) => _service.refresh());' in _dx_dw and '_poll?.cancel();' in _dx_dw,
+        'tyre_pressure' not in _dx_st and 'tyre_pressure' not in _dx_ss and "'status.fluid.tyre_pressure'" not in _dx_l10,
+        'return t - odometerKm.round();' in _dx_st and "'status.service.overdue'" in _dx_ss and "rem < 0 ? 'status.entry.overdue' : 'status.entry.to_service'" in _dx_dw,
+        all(_dx_l10.count("'" + k + "':") == 2 for k in ('status.health.known_sub', 'status.issue.mark', 'status.issue.unmark', 'status.service.overdue', 'status.service.threshold_unknown', 'status.entry.overdue')),
+    ]
+    if all(_dx5): ok('DX5 faults and service: known faults amber with their numbers visible, any new one red, codes in app_log, checked every minute, overdue service in km, no tyre row')
+    else: fail(f'DX5 faults and service drifted: {_dx5}')
+
+    # DX6: ОБЛАКО. Номер с сервера; снимки — только новые.
+    _dx6 = [
+        "await _takeFloorFromMe(veh['max_client_trip_id']);" in _dx_cl and 'if (_restoreInProgress || _restoreRetries) return;\ntry {\nawait _raiseTripIdFloor(raw);' in _dx_cl and '_restoreCancelRequested = false;\nawait _raiseFloorSafely();' in _dx_cl and 'final floor = maxCtid > _floorFromMe ? maxCtid : _floorFromMe;' in _dx_cl,
+        'getAllSnapshots' not in _dk_fn(_dx_cl, 'Future<void> _syncSnapshots() async {') and "_uuidMapWm['snapshots'] ?? 0, const {}))" in _dx_cl,
+        "test('" in _dt_raw('test/storage_range_cost_test.dart') and '@Tags' not in _dt_raw('test/storage_range_cost_test.dart'),
+    ]
+    if all(_dx6): ok('DX6 cloud: the trip counter is raised to the max number known to the server, the minute cycle reads only new snapshots')
+    else: fail(f'DX6 cloud drifted: {_dx6}')
+else:
+    ok(f"Part DX skipped (build +{pv}, range, storage, dated price and faults land in +251)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

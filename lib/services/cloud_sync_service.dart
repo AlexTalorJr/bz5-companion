@@ -1402,6 +1402,7 @@ class CloudSyncService extends ChangeNotifier {
           _vehicleName = vname;
           await prefs.setString(_kVehicleName, vname);
         }
+        await _takeFloorFromMe(veh['max_client_trip_id']);
         // v0.2.31+230: `vehicle.headunit {present, last_seen_at}`. Нет
         // поля — признак снимается (поведение как до +230).
         final hu = veh['headunit'];
@@ -2991,26 +2992,22 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   Future<void> _syncSnapshots() async {
-    // Snapshots can be large (thousands per day). We pull all once
-    // and walk in id order. Drift in-memory list is fine up to ~10k
-    // rows; beyond that we'd need a custom query. For the home-user
-    // single-vehicle scenario, this is plenty.
-    final all = await _db.getAllSnapshots();
     // v0.2.51+250: снимки, сделанные за время восстановления, стоят ниже
     // курсора ([_snapLate]). До начального прохода uuid-mapping они ждут:
     // без uuid строка на сервере осталась бы без него навсегда — водяной
     // знак восстановление уже поставило за ними.
     final late = _uuidMapInitialDone ? {..._snapLate} : const <int>{};
-    final pending = all
-        .where((s) => s.id > _cursorSnapshot || late.contains(s.id))
-        .toList()
-      ..sort((a, b) => a.id.compareTo(b.id));
+    // v0.2.52+251: только новые строки, а не вся таблица раз в минуту.
+    final pending = await _db.snapshotsToSend(_cursorSnapshot, late);
     // Удалённый снимок не уйдёт и из списка сам не снимется — счётчик
     // неотправленного показывал бы его всегда.
-    final known = {for (final s in all) s.id};
-    if (_snapLate.any((id) => !known.contains(id))) {
-      _snapLate.retainAll(known);
-      await _saveSnapLate(await SharedPreferences.getInstance());
+    if (late.isNotEmpty) {
+      final sent = {for (final s in pending) s.id};
+      final gone = late.difference(sent);
+      if (gone.isNotEmpty) {
+        _snapLate.removeAll(gone);
+        await _saveSnapLate(await SharedPreferences.getInstance());
+      }
     }
     if (pending.isEmpty) return;
     // v0.2.44+243: uuid поездки снимка — по локальной поездке. Поездка
@@ -3223,7 +3220,10 @@ class CloudSyncService extends ChangeNotifier {
               .map((r) => (r.id, r.clientUuid, r.startedAt))
               .toList();
         case 'snapshots':
-          raw = (await _db.getAllSnapshots())
+          // v0.2.52+251: строки не выше водяного знака ниже всё равно
+          // отбрасываются — не читать их вовсе.
+          raw = (await _db.snapshotsToSend(
+                  _uuidMapWm['snapshots'] ?? 0, const {}))
               .map((r) => (r.id, r.clientUuid, r.capturedAt))
               .toList();
         case 'sweeps':
@@ -4381,6 +4381,28 @@ class CloudSyncService extends ChangeNotifier {
     _snapWaitDirty = false;
   }
 
+  /// v0.2.52+251: наибольший номер поездки машины по ответу сервера
+  /// (`vehicle.max_client_trip_id` в device/me, поле Друга 2 от 22.12).
+  int _floorFromMe = 0;
+
+  /// Прежняя голова могла отправить больше, чем есть в принесённом архиве,
+  /// — счётчик поднимается и без восстановления. Пока попытка идёт или
+  /// начнётся сама, номер только запоминается: поднятый до вставки, он
+  /// сдвинул бы номера восстановленных поездок. Учтёт его
+  /// [_raiseTripIdFloor] в конце попытки, чем бы она ни кончилась.
+  Future<void> _takeFloorFromMe(Object? raw) async {
+    if (raw is! int || raw <= _floorFromMe) return;
+    final was = _floorFromMe;
+    _floorFromMe = raw;
+    if (_restoreInProgress || _restoreRetries) return;
+    try {
+      await _raiseTripIdFloor(raw);
+    } catch (e) {
+      _floorFromMe = was;
+      debugPrint('CloudSync: trip id floor from device/me not raised ($e)');
+    }
+  }
+
   /// v0.2.42+241: счётчик номеров поездок не ниже наибольшего
   /// client_trip_id машины, увиденного восстановлением (поездки и снимки
   /// всех устройств) — [AppDatabase.raiseTripIdFloor].
@@ -4390,9 +4412,10 @@ class CloudSyncService extends ChangeNotifier {
   /// сбой сети посреди страниц сюда не доходил, и новая поездка могла
   /// получить занятый номер (дефект 29.11, номер 525).
   Future<void> _raiseTripIdFloor(int maxCtid) async {
-    if (maxCtid <= 0) return;
-    await _db.raiseTripIdFloor(maxCtid);
-    debugPrint('CloudSync: trip id floor raised to $maxCtid '
+    final floor = maxCtid > _floorFromMe ? maxCtid : _floorFromMe;
+    if (floor <= 0) return;
+    await _db.raiseTripIdFloor(floor);
+    debugPrint('CloudSync: trip id floor raised to $floor '
         '(max client_trip_id of the vehicle)');
   }
 
@@ -5065,6 +5088,8 @@ class CloudSyncService extends ChangeNotifier {
       // watermarks are already advanced.
       _restoreInProgress = false;
       _restoreCancelRequested = false;
+      // v0.2.52+251: номер из device/me, пришедший во время попытки.
+      await _raiseFloorSafely();
       // v0.1.29+18: was `wasEnabled && isRegistered` — after the
       // success-path `_enabled = true` flip above, this is now the
       // same condition used everywhere else (`isRegistered && _enabled`).
@@ -5894,7 +5919,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.51+250';
+  Future<String> _readAppVersion() async => '0.2.52+251';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────

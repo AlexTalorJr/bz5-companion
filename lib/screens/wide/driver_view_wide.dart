@@ -540,6 +540,7 @@ class _SocCard extends StatelessWidget {
     // v0.2.42+241: запас ждёт первый кадр остатка — прочерк (решение — в
     // HalTelemetryService.halRangeKm).
     final rangeWait = hal.useHalForRange && rangeKm == null;
+    final remaining = remainingEnergyLabel(hal);
 
     // Same threshold band used elsewhere in the app for consistency.
     final pct = displaySoc ?? 0;
@@ -613,11 +614,25 @@ class _SocCard extends StatelessWidget {
                 children: [
                   Icon(Icons.route, size: 16, color: context.colors.fg.grey),
                   const SizedBox(width: 6),
-                  Text(rangeKm == null ? '~ — km' : '~ ${rangeKm.toInt()} km',
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w400,
-                          color: context.colors.fg.white70)),
+                  // v0.2.52+251: запас хода и остаток энергии одной строкой;
+                  // тесно — строка сжимается, а не обрезается.
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                          [
+                            rangeKm == null
+                                ? '~ — km'
+                                : '~ ${rangeKm.toInt()} km',
+                            if (remaining != null) remaining,
+                          ].join(' · '),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w400,
+                              color: context.colors.fg.white70)),
+                    ),
+                  ),
                 ],
               ),
           ],

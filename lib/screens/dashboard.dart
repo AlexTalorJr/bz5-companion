@@ -733,6 +733,7 @@ class _Connected extends StatelessWidget {
                     rangeKm: rangeKm,
                     // v0.2.42+241: ждём первый кадр остатка — прочерк.
                     rangeWait: hal.useHalForRange && rangeKm == null,
+                    remaining: remainingEnergyLabel(hal),
                     gear: gear,
                     parkingEngaged: parkingEngaged,
                     isCharging: isCharging,
@@ -1176,6 +1177,7 @@ class _TallSocCard extends StatelessWidget {
   final double? socPrecise;
   final double? rangeKm;
   final bool rangeWait; // v0.2.42+241: см. _SocCard
+  final String? remaining; // v0.2.52+251: remainingEnergyLabel
   final double? gear;
   final bool? parkingEngaged;
   final bool isCharging;
@@ -1184,6 +1186,7 @@ class _TallSocCard extends StatelessWidget {
     required this.socPrecise,
     required this.rangeKm,
     this.rangeWait = false,
+    this.remaining,
     required this.gear,
     required this.parkingEngaged,
     required this.isCharging,
@@ -1249,13 +1252,18 @@ class _TallSocCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             if (rangeKm != null || rangeWait)
-              Text(
-                  S
-                      .of('dash.range_inline')
-                      .replaceFirst('{n}',
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                    [
+                      S.of('dash.range_inline').replaceFirst('{n}',
                           rangeKm == null ? '—' : '${rangeKm!.toInt()}'),
-                  style: TextStyle(
-                      fontSize: 11, color: context.colors.fg.white70)),
+                      if (remaining != null) remaining!,
+                    ].join(' · '),
+                    style: TextStyle(
+                        fontSize: 11, color: context.colors.fg.white70)),
+              ),
             const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
@@ -1517,7 +1525,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.51+250';
+const String _kDiagVersion = 'v0.2.52+251';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the

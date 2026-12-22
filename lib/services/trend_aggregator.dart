@@ -215,15 +215,17 @@ class TrendAggregator {
   /// (tripCoveragePct) as the honesty valve. Empty/unusable snapshots →
   /// legacy trips-only behaviour, marker absent.
   ///
-  /// [costPerKwh] is the user's tariff (0 ⇒ cost section reads as zero,
-  /// which the UI hides when CostSettings.isConfigured is false).
+  /// [priceAt] is the user's tariff at a moment (0 ⇒ cost section reads as
+  /// zero, which the UI hides when CostSettings.isConfigured is false).
+  /// v0.2.52+251: a function, not one number — a new price must not
+  /// re-price past months.
   ///
   /// [bucket] is the calendar granularity for the per-period bars,
   /// chosen by the caller from the selected window (30d → day,
   /// 1y/all → month). Cost bars ignore it — always monthly.
   static TrendAggregate build(
     List<Trip> trips, {
-    required double costPerKwh,
+    required double Function(DateTime) priceAt,
     required TrendBucket bucket,
     List<Snapshot> snapshots = const <Snapshot>[],
   }) {
@@ -234,7 +236,7 @@ class TrendAggregator {
     double totalRegen = 0;
 
     final cumulative = <TrendPoint>[];
-    final monthEnergy = <DateTime, double>{};
+    final monthMoney = <DateTime, double>{};
 
     // Per-bucket accumulators. Keys are bucket-start DateTimes; map
     // iteration order doesn't matter — each list is sorted at the end.
@@ -265,7 +267,8 @@ class TrendAggregator {
         // Per-month bucket keyed by first-of-month (cost is ALWAYS
         // monthly, independent of [bucket]).
         final m = DateTime(t.startedAt.year, t.startedAt.month);
-        monthEnergy[m] = (monthEnergy[m] ?? 0) + energy;
+        monthMoney[m] =
+            (monthMoney[m] ?? 0) + energy * priceAt(t.startedAt);
         bucketEnergy[b] = (bucketEnergy[b] ?? 0) + energy;
       }
 
@@ -285,8 +288,8 @@ class TrendAggregator {
       }
     }
 
-    final costMonths = monthEnergy.entries
-        .map((e) => PeriodBar(e.key, e.value * costPerKwh))
+    final costMonths = monthMoney.entries
+        .map((e) => PeriodBar(e.key, e.value))
         .toList()
       ..sort((a, b) => a.start.compareTo(b.start));
 
@@ -358,7 +361,7 @@ class TrendAggregator {
     double walkEnergy = 0;
     final walkDistBucket = <DateTime, double>{};
     final walkEnergyBucket = <DateTime, double>{};
-    final walkMonthEnergy = <DateTime, double>{};
+    final walkMonthMoney = <DateTime, double>{};
     final walkCumByBucket = <DateTime, double>{};
     Snapshot? odoAnchor;
     Snapshot? socAnchor;
@@ -405,9 +408,10 @@ class TrendAggregator {
             final e = drop * kUsableCapacityKwh / 100;
             walkEnergy += e;
             // Money is ALWAYS monthly and coarse — hole pairs stay in so
-            // Σ(month bars) keeps equalling totals × tariff.
+            // Σ(month bars) keeps equalling the total cost.
             final m = DateTime(s.capturedAt.year, s.capturedAt.month);
-            walkMonthEnergy[m] = (walkMonthEnergy[m] ?? 0) + e;
+            walkMonthMoney[m] =
+                (walkMonthMoney[m] ?? 0) + e * priceAt(s.capturedAt);
             if (gap <= kMaxWalkPairGap) {
               walkEnergyBucket[b] = (walkEnergyBucket[b] ?? 0) + e;
             }
@@ -457,8 +461,8 @@ class TrendAggregator {
         : cumulative;
 
     final honestCostMonths = useWalkEnergy
-        ? (walkMonthEnergy.entries
-            .map((e) => PeriodBar(e.key, e.value * costPerKwh))
+        ? (walkMonthMoney.entries
+            .map((e) => PeriodBar(e.key, e.value))
             .toList()
           ..sort((a, b) => a.start.compareTo(b.start)))
         : costMonths;
@@ -484,7 +488,7 @@ class TrendAggregator {
     return TrendAggregate(
       totalDistanceKm: honestDistance,
       totalEnergyKwh: honestEnergy,
-      totalCostMoney: honestEnergy * costPerKwh,
+      totalCostMoney: honestCostMonths.fold(0.0, (a, b) => a + b.value),
       totalRegenKwh: totalRegen,
       tripCount: trips.length,
       cumulativeOdometer: honestCumulative,

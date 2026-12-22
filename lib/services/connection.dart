@@ -9,6 +9,7 @@ import '../ble/elm327_ble.dart';
 import '../ble/elm327_client.dart';
 import '../data/ecu_registry.dart';
 import '../data/database.dart';
+import 'range_estimate.dart';
 import 'trip_aggregates.dart';
 
 enum ConnectionStatus { disconnected, scanning, connecting, connected, error }
@@ -427,22 +428,6 @@ class ConnectionService extends ChangeNotifier {
   DateTime? _lastSpeedSampleAt; // v0.1.29+55: retained, no longer used by accounting
   double? _tripStartSocPrecise; // first precise SOC captured at trip start
 
-  // v0.1.24: EMA window for trip-aware Range. Expanded from 2 min to
-  // 5 min based on real-world feedback that 2-min mean was too jittery
-  // — Range visibly jumped on minor accel/decel.
-  //
-  // Also switched from arithmetic mean to **rolling median**: median
-  // is robust to outliers, so brief hard accels (which spike sample
-  // to 30-40 kWh/100km for 2-3 cycles) don't yank the displayed Range.
-  // The median pulls toward the "typical" driving regime of the last
-  // 5 minutes.
-  //
-  // Minimum sample count bumped 5 → 20 so a few early samples can't
-  // dominate the median during the first ~30 s of a trip.
-  final List<(DateTime, double)> _consumptionWindow = [];
-  static const Duration _consumptionWindowDuration = Duration(minutes: 5);
-  static const int _consumptionWindowMinSamples = 20;
-
   // v0.1.26+10: HV-bus-sag power heuristic — fallback peak_power/regen
   // estimation while we haven't found a direct pack-current DID.
   //
@@ -838,7 +823,15 @@ class ConnectionService extends ChangeNotifier {
     // so the dashboard shows the last computed value immediately on launch
     // (before any new charge session). No-op / silent on a fresh install.
     unawaited(loadSohEstimate());
+    db.watchRecentDrives().listen((d) {
+      _recentDrives = d;
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('Drives for range failed — $e'));
   }
+
+  /// v0.2.52+251: закрытые поездки для расхода ([RangeEstimate]). Служба
+  /// живёт, пока живёт процесс, подписка вместе с ней.
+  List<DriveSpend> _recentDrives = const [];
 
   ConnectionStatus get status => _status;
   String? get statusMessage => _statusMessage;
@@ -1211,51 +1204,18 @@ class ConnectionService extends ChangeNotifier {
     return raw.toInt() == 1;
   }
 
-  /// v0.1.23 / v0.1.24: smoothed consumption (kWh/100km), **rolling
-  /// median** over 5-minute window for Range estimation. Updated by
-  /// _updateTripAggregates() each poll cycle.
-  ///
-  /// Returns null if fewer than 20 samples in the window — protects
-  /// against early-trip noise dominating the displayed Range.
-  ///
-  /// v0.1.24: switched from arithmetic mean to median because user
-  /// observed Range jumping visibly on minor accel/decel events. Median
-  /// is robust to outliers — a brief 35 kWh/100km accel spike doesn't
-  /// shift the central tendency. Mean was sensitive to any outlier.
-  double? get smoothedConsumptionKwh100km {
-    if (_consumptionWindow.length < _consumptionWindowMinSamples) return null;
-    final vals = _consumptionWindow.map((e) => e.$2).toList()..sort();
-    final n = vals.length;
-    if (n.isEven) return (vals[n ~/ 2 - 1] + vals[n ~/ 2]) / 2.0;
-    return vals[n ~/ 2];
-  }
-
   /// Range estimation in km.
   ///
-  /// v0.1.23: prefer trip-specific smoothed consumption when active trip
-  /// is older than 5 minutes (gives enough samples for stable EMA). For
-  /// short trips or no-trip idle, falls back to Bz5Model constant
-  /// (14.4 kWh/100km nominal). This means after a stretch of highway
-  /// efficient driving Range will read higher; after hill climbs lower.
+  /// v0.2.52+251: расход за последние 100 км ([RangeEstimate]), текущая
+  /// поездка входит по мере пути. Истории меньше 20 км — постоянная
+  /// Bz5Model (14.4 kWh/100km).
   double? get rangeEstimateKm {
     final soc = readNumeric('790', '0005');
     if (soc == null) return null;
     final remainingKwh = Bz5Model.batteryCapacityKwh * soc / 100.0;
-
-    // Trip-specific consumption: only after enough samples accumulated
-    // (smoothedConsumptionKwh100km returns null otherwise). Also enforce
-    // trip duration ≥ 5 min: shorter trips have noisy distance/energy
-    // ratios that the EMA window can't fully smooth out.
-    final tripAgeSec = _tripStartedAt != null
-        ? DateTime.now().difference(_tripStartedAt!).inSeconds
-        : 0;
-    final smoothed = smoothedConsumptionKwh100km;
-    if (smoothed != null && smoothed > 5 && smoothed < 50 && tripAgeSec > 300) {
-      // smoothed is in kWh/100km → convert to range km
-      return remainingKwh / smoothed * 100.0;
-    }
-
-    // Fallback: nominal constant (Bz5Model.avgConsumptionWhKm = 144 Wh/km)
+    final cons = RangeEstimate.consumption(_recentDrives,
+        km: tripDistanceKm, kwh: tripEnergyUsedPreciseKwh);
+    if (cons != null) return remainingKwh / cons * 100.0;
     return remainingKwh * 1000 / Bz5Model.avgConsumptionWhKm;
   }
 
@@ -1665,34 +1625,11 @@ class ConnectionService extends ChangeNotifier {
       );
       debugPrint('Trip #$tripId finalized on disconnect '
           '(distance=$distanceKm km, energy=$energyUsedKwh kWh)');
-
-      // v0.2.6+205: ротация замеров HAL — сразу после закрытия поездки
-      // (замеры копятся только пока ГУ бодрствует, так что конец поездки
-      // и есть естественная точка; 0 = хранить всё, поведение по
-      // умолчанию не меняется). Огонь-и-забыл: финализатор зовут с await
-      // и с пути подключения — ротация большой базы не должна держать
-      // ни старт новой поездки, ни очистку _currentTripId в finally.
-      unawaited(_rotateHalRetention());
     } finally {
       // Always clear active trip ID even on DB error — otherwise we'd
       // leave _currentTripId pointing to a half-closed row.
       _currentTripId = null;
       _tripStartedAt = null;
-    }
-  }
-
-  /// v0.2.6+205: применяет окно хранения замеров HAL, если включено.
-  /// Свой try: падение ротации не касается закрытия поездки.
-  Future<void> _rotateHalRetention() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final days = prefs.getInt('hal_retention_days') ?? 0;
-      if (days <= 0) return;
-      final n = await db.rotateHalSamples(
-          DateTime.now().subtract(Duration(days: days)));
-      if (n > 0) debugPrint('HAL retention: deleted $n rows (>$days d)');
-    } catch (e) {
-      debugPrint('HAL retention failed: $e');
     }
   }
 
@@ -2881,7 +2818,6 @@ class ConnectionService extends ChangeNotifier {
     _tripStartOdo = null;
     _samplesInTrip = 0;
     _tripStartB00 = null;
-    _consumptionWindow.clear();
     _recentIdleHvBus.clear();
     _peakPowerFromHeuristic = false;
     _peakRegenFromHeuristic = false;
@@ -3042,41 +2978,6 @@ class ConnectionService extends ChangeNotifier {
     if (_tripStartSocPrecise == null) {
       final socP = socPrecisePct;
       if (socP != null) _tripStartSocPrecise = socP;
-    }
-
-    // v0.1.23: sample current consumption into rolling 2-minute window.
-    // Used by smoothedConsumptionKwh100km getter and trip-aware Range.
-    //
-    // We compute *trip-to-date* consumption (energy / distance) and feed
-    // each sample into the window. That's noisier than ideal — a true
-    // "instantaneous" consumption would use power × time over a short
-    // recent slice — but we don't have a clean instantaneous power DID
-    // yet. The 2-min window smooths most of the noise out anyway.
-    if (_currentTripId != null &&
-        _tripStartOdo != null &&
-        _tripStartSoc != null) {
-      final curSoc = readNumeric('790', '0005');
-      final curOdo = readNumeric('791', '0026');
-      if (curSoc != null && curOdo != null) {
-        final dist = curOdo - _tripStartOdo!;
-        final socDrop = _tripStartSoc! - curSoc;
-        if (dist > 0.5 && socDrop > 0) {
-          // kWh used so far = socDrop% × capacity / 100
-          final kwhUsed = socDrop * Bz5Model.batteryCapacityKwh / 100.0;
-          // kWh/100km = (kWhUsed / dist) × 100
-          final consumption = (kwhUsed / dist) * 100.0;
-          // Sanity gate: ignore obvious noise. >100 kWh/100km is hard
-          // accel for sustained period (unlikely) and <2 is regen-heavy
-          // descent (also unlikely as overall average).
-          if (consumption > 2 && consumption < 100) {
-            final now = DateTime.now();
-            _consumptionWindow.add((now, consumption));
-            // Prune old samples beyond the window.
-            final cutoff = now.subtract(_consumptionWindowDuration);
-            _consumptionWindow.removeWhere((e) => e.$1.isBefore(cutoff));
-          }
-        }
-      }
     }
 
     // TODO: peakRegenKw + regenEnergyKwh once regen DID identified

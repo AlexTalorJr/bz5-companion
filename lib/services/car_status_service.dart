@@ -20,11 +20,14 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'native_car_channel.dart';
 
-/// One fluid/tyre reminder flag as surfaced on the Status screen.
+/// One fluid reminder flag as surfaced on the Status screen.
 ///
 /// Polarity note: the raw `*_no_prompt` flags read 0 on the field sample.
 /// Друг 3 flags the polarity as UNCONFIRMED (0 = reminders on? or 0 = no
@@ -50,6 +53,46 @@ class FluidFlag {
   }
 }
 
+/// v0.2.52+251: одна неисправность из `car_status_issue` (JSON-список
+/// объектов {mIssueId, mIssueColor, mIssueTime(мс)}). Названий машина не
+/// отдаёт, смысл уровня не документирован — показываем как есть.
+@immutable
+class CarIssue {
+  final String id;
+  final String? color;
+  final DateTime? since;
+  const CarIssue({required this.id, this.color, this.since});
+
+  /// null — строка не разобралась как список; элементы без номера
+  /// пропускаются (их наличие видно по [CarStatus.issueNum]).
+  static List<CarIssue>? parse(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return null;
+      return [
+        for (final it in list)
+          if (it is Map && it['mIssueId'] != null)
+            CarIssue(
+                id: '${it['mIssueId']}',
+                color: it['mIssueColor']?.toString(),
+                since: _time(it['mIssueTime'])),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Метка только в окне 2000…2100: секунды вместо миллисекунд дали бы
+  /// 1970-й год (+211).
+  static DateTime? _time(Object? ms) {
+    if (ms is! num) return null;
+    final v = ms.toInt();
+    if (v < 946684800000 || v > 4102444800000) return null;
+    return DateTime.fromMillisecondsSinceEpoch(v);
+  }
+}
+
 /// Parsed, UI-ready snapshot of the `car_status` table.
 @immutable
 class CarStatus {
@@ -66,6 +109,12 @@ class CarStatus {
   /// the field sample.
   final String? issueRaw;
 
+  /// v0.2.52+251: разобранный список; null — разобрать не удалось.
+  final List<CarIssue>? issues;
+
+  /// Номера, которые владелец отметил известными.
+  final Set<String> knownIds;
+
   /// Maintenance mileage THRESHOLD in km (`car_status_maintenance_mile`).
   /// This is the absolute odometer at which the next service is due, NOT a
   /// remaining distance — remaining is computed against the live odometer.
@@ -76,7 +125,7 @@ class CarStatus {
   /// "days remaining" until Друг 3's second-sample test resolves it.
   final String? maintenanceTimeRaw;
 
-  /// Fluid / tyre reminder flags, in display order.
+  /// Fluid reminder flags, in display order.
   final List<FluidFlag> fluids;
 
   /// Diagnostic summary string from the native side (for debugging).
@@ -86,6 +135,8 @@ class CarStatus {
     required this.available,
     this.issueNum,
     this.issueRaw,
+    this.issues,
+    this.knownIds = const {},
     this.maintenanceMileThresholdKm,
     this.maintenanceTimeRaw,
     this.fluids = const [],
@@ -100,16 +151,36 @@ class CarStatus {
   /// Whether we have enough to show the health banner at all.
   bool get hasHealthSignal => available && issueNum != null;
 
-  /// Remaining km to next service given a live odometer reading. Returns
-  /// null when either the threshold or the odometer is unavailable, or if
-  /// the result would be negative (overdue / stale threshold) — the caller
-  /// shows "—" in that case rather than a misleading number.
+  /// Тот же снимок с другими отметками.
+  CarStatus withKnown(Set<String> ids) => CarStatus(
+        available: available,
+        issueNum: issueNum,
+        issueRaw: issueRaw,
+        issues: issues,
+        knownIds: ids,
+        maintenanceMileThresholdKm: maintenanceMileThresholdKm,
+        maintenanceTimeRaw: maintenanceTimeRaw,
+        fluids: fluids,
+        summary: summary,
+      );
+
+  /// v0.2.52+251: все неисправности отмечены известными. Одна
+  /// неотмеченная или не попавшая в список (счётчик больше списка) —
+  /// уже тревога.
+  bool get allIssuesKnown {
+    final n = issueNum;
+    final list = issues;
+    if (n == null || n <= 0 || list == null || list.length < n) return false;
+    return list.every((i) => knownIds.contains(i.id));
+  }
+
+  /// Km to next service given a live odometer reading; negative — overdue
+  /// by that many km (v0.2.52+251, before that overdue came out as null and
+  /// the screen asked for an odometer). null — no threshold or odometer.
   int? remainingKmToService(double? odometerKm) {
     final t = maintenanceMileThresholdKm;
     if (t == null || odometerKm == null) return null;
-    final rem = t - odometerKm.round();
-    if (rem < 0) return null;
-    return rem;
+    return t - odometerKm.round();
   }
 
   /// An unavailable snapshot (phone / provider absent / error).
@@ -118,18 +189,19 @@ class CarStatus {
 
 /// Reads and parses the `car_status` provider on demand. Stateless beyond
 /// a cached last-good snapshot; the Status screen calls [refresh] on open
-/// and on pull-to-refresh. Not a polling service — this data changes on
-/// the order of days, not seconds.
+/// and on pull-to-refresh, the dashboard card once a minute (v0.2.52+251:
+/// a new fault must show up while the card is on screen).
 class CarStatusService extends ChangeNotifier {
   CarStatus _status = CarStatus.unavailable;
   bool _loading = false;
+  int _misses = 0; // v0.2.52+251: сбоев подряд
   DateTime? _lastFetch;
 
   CarStatus get status => _status;
   bool get loading => _loading;
   DateTime? get lastFetch => _lastFetch;
 
-  /// Fluid/tyre keys in the order Друг 3 documented them, with display
+  /// Fluid keys in the order Друг 3 documented them, with display
   /// labels resolved by the caller (we keep keys here; the UI maps to
   /// localized strings so this service stays l10n-free).
   ///
@@ -138,11 +210,14 @@ class CarStatusService extends ChangeNotifier {
   /// models, but the BZ5 is a pure BEV — it has no engine oil and no
   /// (multi-speed) transmission fluid, so showing those rows is misleading.
   /// We only surface fluids the car actually has.
+  ///
+  /// v0.2.52+251: `tyre_pressure_guidance_no_prompt` убран. Признак не
+  /// связан с давлением: на зимнем комплекте без датчиков экран машины
+  /// показывал прочерки у всех колёс, а здесь оставалось бы «в норме».
   static const List<String> fluidKeys = [
     'dicare_brake_fluid_no_prompt',
     'dicare_battery_coolant_no_prompt',
     'dicare_motor_coolant_no_prompt',
-    'tyre_pressure_guidance_no_prompt',
   ];
 
   /// Query the provider and parse. Safe to call repeatedly. Never throws —
@@ -152,14 +227,105 @@ class CarStatusService extends ChangeNotifier {
     notifyListeners();
     try {
       final map = await NativeCarChannel.instance.queryCarStatus();
-      _status = _parse(map);
+      if (map?['available'] != true && _status.available && ++_misses < 3) {
+        return; // один-два сбоя подряд: держим последний снимок
+      }
+      _misses = 0;
+      final prefs = await SharedPreferences.getInstance();
+      final known = {...?prefs.getStringList(knownIssuesKey)};
+      final parsed = _parse(map);
+      await _forgetGone(parsed, known, prefs);
+      _status = parsed.withKnown(known);
+      _logIssues(_status);
     } catch (e) {
-      _status = CarStatus.unavailable;
+      if (!_status.available || ++_misses >= 3) {
+        _status = CarStatus.unavailable;
+      }
     } finally {
       _loading = false;
       _lastFetch = DateTime.now();
       notifyListeners();
     }
+  }
+
+  // ── v0.2.52+251 — ИЗВЕСТНЫЕ НЕИСПРАВНОСТИ ──
+  //
+  // Поле 22.12: две неисправности (LDA и PCS по экрану машины) держат
+  // красную карточку постоянно, и третья отличалась бы от них только
+  // цифрой. Владелец отмечает неисправность известной — карточка
+  // становится жёлтой, но не зелёной; любая новая снова красная.
+
+  static const String knownIssuesKey = 'car_known_issues';
+
+  /// Сколько номер должен отсутствовать, чтобы отметка снялась. После
+  /// включения машины список может прийти пустым на время самопроверки,
+  /// и снятие сразу сбрасывало бы отметку каждую поездку.
+  static const Duration goneAfter = Duration(minutes: 10);
+
+  /// Общие для карточки дашборда и экрана: процесс один, отметки одни.
+  static final Map<String, Stopwatch> _absent = {};
+
+  /// Время с прошлого опроса. Долгий перерыв — не наблюдавшееся
+  /// отсутствие: отсчёт начинается заново.
+  static final Stopwatch _sinceLook = Stopwatch();
+  static String? _loggedIssues;
+
+  Future<void> setIssueKnown(String id, bool known) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = {...?prefs.getStringList(knownIssuesKey)};
+    if (known) {
+      ids.add(id);
+    } else {
+      ids.remove(id);
+    }
+    _absent.remove(id);
+    await prefs.setStringList(knownIssuesKey, ids.toList()..sort());
+    // Сразу, не дожидаясь ответа машины.
+    _status = _status.withKnown(ids);
+    notifyListeners();
+  }
+
+  /// Снять отметки с пропавших: и в настройках, и в [known].
+  static Future<void> _forgetGone(
+      CarStatus st, Set<String> known, SharedPreferences prefs) async {
+    final list = st.issues;
+    // Списка нет или он короче счётчика — об отсутствии судить нельзя.
+    if (known.isEmpty ||
+        list == null ||
+        st.issueNum == null ||
+        list.length < st.issueNum!) {
+      return;
+    }
+    if (_sinceLook.elapsed > const Duration(minutes: 3)) _absent.clear();
+    _sinceLook
+      ..reset()
+      ..start();
+    final now = {for (final i in list) i.id};
+    final gone = <String>[];
+    for (final id in known) {
+      if (now.contains(id)) {
+        _absent.remove(id);
+      } else {
+        final w = _absent.putIfAbsent(id, () => Stopwatch()..start());
+        if (w.elapsed >= goneAfter) gone.add(id);
+      }
+    }
+    if (gone.isEmpty) return;
+    known.removeAll(gone);
+    gone.forEach(_absent.remove);
+    await prefs.setStringList(knownIssuesKey, known.toList()..sort());
+    debugPrint('CarStatus: known mark dropped, issue gone: $gone');
+  }
+
+  /// Строка в журнал при каждом изменении списка: в экспорте видны коды.
+  static void _logIssues(CarStatus st) {
+    if (!st.available) return;
+    final raw = st.issueRaw ?? '-';
+    final line = 'n=${st.issueNum ?? '-'} known=${st.knownIds.toList()..sort()} '
+        '${raw.length > 400 ? '${raw.substring(0, 400)}…' : raw}';
+    if (line == _loggedIssues) return;
+    _loggedIssues = line;
+    debugPrint('CarStatus: issues $line');
   }
 
   CarStatus _parse(Map<String, dynamic>? map) {
@@ -195,6 +361,7 @@ class CarStatusService extends ChangeNotifier {
       available: true,
       issueNum: parseIntKey('car_status_issue_num'),
       issueRaw: kv['car_status_issue'],
+      issues: CarIssue.parse(kv['car_status_issue']),
       maintenanceMileThresholdKm: parseIntKey('car_status_maintenance_mile'),
       maintenanceTimeRaw: kv['car_status_maintenance_time'],
       fluids: fluids,

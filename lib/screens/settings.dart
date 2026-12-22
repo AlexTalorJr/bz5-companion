@@ -123,48 +123,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // we have exactly two scalars to edit and a dedicated screen would
   // be overkill. The dialog dismisses on Save/Cancel; current value
   // is pre-filled for easy correction of typos.
+  //
+  // v0.2.52+251: у цены есть день начала — диалог вынесен в свой виджет.
   Future<void> _editCostPerKwh(
       BuildContext context, CostSettings cs) async {
-    final ctrl = TextEditingController(
-      text: cs.costPerKwh > 0 ? cs.costPerKwh.toString() : '',
-    );
-    final result = await showDialog<double>(
+    final result = await showDialog<({double price, DateTime? from})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(S.of('dialog.cost.title')),
-        content: TextField(
-          controller: ctrl,
-          keyboardType:
-              const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: S.of('dialog.cost.label'),
-            hintText: S.of('dialog.cost.hint'),
-            helperText: S.of('dialog.cost.helper'),
-            suffixText: cs.currencySymbol,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(null),
-            child: Text(S.of('common.cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              // Accept comma as decimal separator too — many EU
-              // locales use it natively, and Android numeric keypad
-              // may emit either depending on system locale.
-              final raw = ctrl.text.trim().replaceAll(',', '.');
-              final parsed = double.tryParse(raw);
-              Navigator.of(ctx).pop(parsed);
-            },
-            child: Text(S.of('common.save')),
-          ),
-        ],
-      ),
+      builder: (_) => _CostDialog(settings: cs),
     );
     if (result != null) {
-      await cs.setCostPerKwh(result);
+      await cs.setCost(result.price, from: result.from);
     }
   }
 
@@ -2371,6 +2339,137 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// v0.2.52+251: цена 1 кВт·ч и день, с которого она действует. Прошлые
+/// поездки остаются по прежней цене; галочка «для всех поездок» — для
+/// опечатки в самой цене.
+class _CostDialog extends StatefulWidget {
+  final CostSettings settings;
+  const _CostDialog({required this.settings});
+
+  @override
+  State<_CostDialog> createState() => _CostDialogState();
+}
+
+class _CostDialogState extends State<_CostDialog> {
+  late final TextEditingController _ctrl;
+  DateTime _from = DateTime.now();
+  bool _forAll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.settings.costPerKwh;
+    _ctrl = TextEditingController(text: v > 0 ? v.toString() : '');
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  static String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.'
+      '${d.month.toString().padLeft(2, '0')}.${d.year}';
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final first = DateTime(2020);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _from.isBefore(first) ? first : _from,
+      firstDate: first,
+      lastDate: now.isBefore(first) ? first : now,
+    );
+    if (picked != null && mounted) setState(() => _from = picked);
+  }
+
+  void _save() {
+    // Accept comma as decimal separator too — many EU locales use it
+    // natively, and Android numeric keypad may emit either depending on
+    // system locale.
+    final price = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
+    Navigator.of(context).pop(price == null
+        ? null
+        : (price: price, from: _forAll ? null : _from));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = widget.settings;
+    final past = cs.history;
+    return AlertDialog(
+      title: Text(S.of('dialog.cost.title')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _ctrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: S.of('dialog.cost.label'),
+                hintText: S.of('dialog.cost.hint'),
+                helperText: S.of('dialog.cost.helper'),
+                helperMaxLines: 3,
+                suffixText: cs.currencySymbol,
+              ),
+            ),
+            // Первая цена действует на все поездки — спрашивать нечего.
+            if (past.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !_forAll,
+                leading: const Icon(Icons.event),
+                title: Text(S
+                    .of('dialog.cost.from')
+                    .replaceFirst('{date}', _date(_from))),
+                subtitle: Text(S.of('dialog.cost.from_sub')),
+                onTap: _pickDate,
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _forAll,
+                title: Text(S.of('dialog.cost.for_all')),
+                onChanged: (v) => setState(() => _forAll = v ?? false),
+              ),
+            ],
+            if (past.length > 1) ...[
+              const SizedBox(height: 8),
+              Text(S.of('dialog.cost.history'),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.grey)),
+              for (final (i, e) in past.indexed)
+                Text(
+                    i == 0
+                        ? '${cs.formatAmount(e.price)} · '
+                            '${S.of('dialog.cost.until').replaceFirst('{date}', _date(past[1].from))}'
+                        : '${cs.formatAmount(e.price)} · '
+                            '${S.of('dialog.cost.since').replaceFirst('{date}', _date(e.from))}',
+                    style: const TextStyle(fontSize: 13)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(S.of('common.cancel')),
+        ),
+        TextButton(
+          onPressed: _save,
+          child: Text(S.of('common.save')),
+        ),
+      ],
     );
   }
 }

@@ -5,7 +5,7 @@
 /// SettingsScreen state (which is local to that widget and not
 /// observable from anywhere else).
 ///
-/// Two persisted values:
+/// Persisted values:
 ///   * cost_per_kwh    — number (in user's currency units)
 ///   * currency_symbol — short string shown next to amounts ('$', '₽',
 ///                       '€', '¥', or any custom string up to 4 chars)
@@ -29,27 +29,45 @@
 ///     fields/persistence/notify hooks there for an unrelated user
 ///     setting risks regressing the BLE flow.
 ///
-/// The Trip class in the database is NOT changed — historic cost per
-/// kWh is not snapshotted with each trip. After the user edits the
-/// tariff, *all* historical trips re-compute cost at the new rate.
-/// For a single-owner app that's a non-issue. If multi-tariff history
-/// becomes a real need, that's a separate patch with a DB migration.
+/// v0.2.52+251 — ЦЕНА С ДАТОЙ НАЧАЛА. До +251 новая цена пересчитывала
+/// все прошлые поездки и месяцы. Теперь цены лежат списком «с какой даты
+/// — сколько» (`cost_history`), и поездка считается по цене дня своего
+/// начала ([priceAt]). Поездки в базе не меняются. `cost_per_kwh` — цена
+/// последней записи: его читают прежние версии и архивы.
 library;
+
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Цена [price] действует с [from] (начало местных суток).
+typedef CostEntry = ({DateTime from, double price});
+
 class CostSettings extends ChangeNotifier {
   static const String _kCostPerKwh = 'cost_per_kwh';
+  static const String _kCostHistory = 'cost_history';
   static const String _kCurrencySymbol = 'currency_symbol';
 
-  double _costPerKwh = 0.0;
+  /// По возрастанию даты; пусто — цена не задана. Цена первой записи
+  /// действует и до её даты.
+  List<CostEntry> _history = const [];
   String _currencySymbol = '\$';
   bool _loaded = false;
 
   /// Cost of 1 kWh in the user's currency. 0 = not configured (UI
   /// hides cost displays when this is 0 or null).
-  double get costPerKwh => _costPerKwh;
+  double get costPerKwh => _history.isEmpty ? 0.0 : _history.last.price;
+
+  List<CostEntry> get history => _history;
+
+  /// Цена, действовавшая в момент [t].
+  double priceAt(DateTime t) {
+    if (_history.isEmpty) return 0.0;
+    return _history
+        .lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)
+        .price;
+  }
 
   /// Short string prepended/appended to monetary amounts.
   String get currencySymbol => _currencySymbol;
@@ -60,26 +78,70 @@ class CostSettings extends ChangeNotifier {
 
   /// True iff a non-zero cost is configured. Convenience for "should
   /// I render the cost cell at all" checks.
-  bool get isConfigured => _costPerKwh > 0;
+  bool get isConfigured => costPerKwh > 0;
 
   /// Load both fields from SharedPreferences. Call once from the
   /// provider's create: callback in main.dart. Safe to call again —
   /// it will just refresh from disk.
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    _costPerKwh = prefs.getDouble(_kCostPerKwh) ?? 0.0;
+    _history = _decode(prefs.getString(_kCostHistory),
+        prefs.getDouble(_kCostPerKwh) ?? 0.0);
     _currencySymbol = prefs.getString(_kCurrencySymbol) ?? '\$';
     _loaded = true;
     notifyListeners();
   }
 
-  /// Update cost per kWh and persist. Clamps to non-negative.
-  Future<void> setCostPerKwh(double v) async {
-    final clamped = v < 0 ? 0.0 : v;
-    if (_costPerKwh == clamped) return;
-    _costPerKwh = clamped;
+  static final DateTime _always = DateTime(2000);
+
+  /// Список из настроек. Нет его, он испорчен или последняя цена не равна
+  /// [current] (архив прежней версии) — одна цена на всё время, как было.
+  static List<CostEntry> _decode(String? raw, double current) {
+    if (current <= 0) return const [];
+    if (raw != null) {
+      try {
+        final list = <CostEntry>[
+          for (final e in jsonDecode(raw) as List)
+            (
+              from: DateTime.fromMillisecondsSinceEpoch((e as List)[0] as int),
+              price: (e[1] as num).toDouble()
+            )
+        ]..sort((a, b) => a.from.compareTo(b.from));
+        if (list.isNotEmpty && list.last.price == current) return list;
+      } catch (e) {
+        debugPrint('Cost: history unreadable, one price for all — $e');
+      }
+    }
+    return [(from: _always, price: current)];
+  }
+
+  /// Новая цена. [from] — день, с которого она действует, до дня
+  /// следующей записи; запись того же дня заменяется. null — цена для всех поездок (исправить
+  /// ошибку ввода). 0 — цена не задана, список очищается.
+  Future<void> setCost(double v, {DateTime? from}) async {
+    final List<CostEntry> next;
+    if (v <= 0) {
+      next = const [];
+    } else if (from == null || _history.isEmpty) {
+      next = [(from: _always, price: v)];
+    } else {
+      final day = DateTime(from.year, from.month, from.day);
+      next = [
+        for (final e in _history)
+          if (e.from.isBefore(day)) e,
+        (from: day, price: v),
+        for (final e in _history)
+          if (e.from.isAfter(day)) e,
+      ];
+    }
+    _history = next;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_kCostPerKwh, clamped);
+    await prefs.setDouble(_kCostPerKwh, costPerKwh);
+    await prefs.setString(
+        _kCostHistory,
+        jsonEncode([
+          for (final e in next) [e.from.millisecondsSinceEpoch, e.price]
+        ]));
     notifyListeners();
   }
 

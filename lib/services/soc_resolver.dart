@@ -49,6 +49,17 @@ double? resolveUiSocPct(HalTelemetryService hal, ConnectionService svc) {
   return p?.roundToDouble();
 }
 
+/// v0.2.52+251: остаток энергии в батарее для строки рядом с запасом
+/// хода. null — показывать нечего (телефон, машина без кадра 0x2EE);
+/// прочерк — кадра ждём или он пропал. Число только от машины, из
+/// процентов не считается ([HalTelemetryService.halRemainingShown]).
+String? remainingEnergyLabel(HalTelemetryService hal) {
+  final r = hal.halRemainingShown;
+  final kwh = r.kwh;
+  if (kwh != null) return '${kwh.toStringAsFixed(1)} kWh';
+  return r.expected ? '— kWh' : null;
+}
+
 /// FP-safe split of a SOC value into the big integer part and the small
 /// fractional suffix, for the "72" + ".4" two-Text layout the SOC cards
 /// use. Rounds to the visible tenth FIRST (naive truncate() renders

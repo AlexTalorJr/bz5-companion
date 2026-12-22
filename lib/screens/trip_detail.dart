@@ -352,7 +352,7 @@ class DerivedMetricsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // v0.1.27: watch cost settings so the Total cost row rebuilds
-    // reactively when the user edits cost_per_kwh in Settings.
+    // reactively when the user edits the price in Settings.
     final cost = context.watch<CostSettings>();
     // v0.1.29+91: wall-clock trip duration for the overall-average-speed row.
     final tripDuration =
@@ -370,7 +370,7 @@ class DerivedMetricsCard extends StatelessWidget {
     // configured AND we have an energy figure to multiply by.
     final double? totalCost =
         (cost.isConfigured && trip.energyUsedKwh != null)
-            ? trip.energyUsedKwh! * cost.costPerKwh
+            ? trip.energyUsedKwh! * cost.priceAt(trip.startedAt)
             : null;
 
     final rows = <Widget>[
