@@ -3926,7 +3926,9 @@ if int(pv) >= 127:
     else:
         fail('AK4 claim path missing')
     # AK5: scenario (a) — live device sends its Bearer on pair/start.
-    if "if (isRegistered && _clientToken != null)" in _cs and \
+    # +250: кроме токена, который сервер уже отверг.
+    if ("if (isRegistered && _clientToken != null)" if int(pv) < 250 else
+        "if (isRegistered &&\n                  _clientToken != null &&\n                  !(_restorePending &&\n                      _restoreIssue == CloudRestoreIssue.denied))") in _cs and \
        "'Bearer $_clientToken'," in _cs:
         ok('AK5 live device authenticates pair/start (token unchanged)')
     else:
@@ -15483,10 +15485,11 @@ if int(pv) >= 246:
         (_dt_pk.count('requestPermissions(') == 1 and 'ActivityCompat.requestPermissions(\nactivity,\narrayOf(\nManifest.permission.ACCESS_COARSE_LOCATION,\nManifest.permission.ACCESS_FINE_LOCATION\n),\nREQ_COARSE\n)' in _dt2_cl and
          'if (granted(Manifest.permission.ACCESS_COARSE_LOCATION) ||\ngranted(Manifest.permission.ACCESS_FINE_LOCATION)\n) {\nrequestFixes(result, false)' in _dt2_cl),
         all(w not in _dt_pk_raw for w in ('latitude', 'longitude', '.altitude', 'getLatitude', 'getLongitude')),
-        'private const val FIX_TIMEOUT_MS = 30_000L' in _dt_pk and 'private const val PENDING_STALE_MS = 60_000L' in _dt_pk and 'if (answered) return\nanswered = true' in _dt2_rf and 'handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)' in _dt2_rf and _dt2_rf.count('result.success(') == 1,
+        # +250: срок 60 с, ответ и снятие подписок — гейт DW2.
+        int(pv) >= 250 or 'private const val FIX_TIMEOUT_MS = 30_000L' in _dt_pk and 'private const val PENDING_STALE_MS = 60_000L' in _dt_pk and 'if (answered) return\nanswered = true' in _dt2_rf and 'handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)' in _dt2_rf and _dt2_rf.count('result.success(') == 1,
         'if (SystemClock.elapsedRealtime() - pendingAt < PENDING_STALE_MS) {' in _dt2_cl and 'busy.success(mapOf<String, Any?>("ok" to false, "error" to "no-result"))' in _dt2_cl,
     ]
-    if all(_dt2): ok('DT2 theme probe (Kotlin): own channel and request code, time/zone/date receiver lives with the engine, uiMode line only on a night-mode change, coarse permission requested only by the diagnostics button, no coordinates read, one answer per press (30 s fix timeout, stale request freed after 60 s)')
+    if all(_dt2): ok('DT2 theme probe (Kotlin): own channel and request code, time/zone/date receiver lives with the engine, uiMode line only on a night-mode change, coarse permission requested only by the diagnostics button, no coordinates read, one answer per press (fix timeout: DW2 since +250), stale request freed')
     else: fail(f'DT2 theme probe Kotlin drifted: {_dt2}')
 
     # DT3: ЗОНД, DART. Тот же канал; install до первого снимка; строка при
@@ -15943,9 +15946,11 @@ if int(pv) >= 249:
     _dv5_rg = _dk_fn(_dv_ts, 'Future<void> _refreshGeo({required bool ask}) async {')
     _dv5_loc = _dk_fn(_dv_geo, 'private fun location(ask: Boolean, result: MethodChannel.Result) {')
     _dv5 = [
-        'if (fine) providers.add(LocationManager.GPS_PROVIDER)' in _dv_geo and
-        'requestLocationUpdates' not in _dv_geo and 'ACCESS_BACKGROUND_LOCATION' not in _dv_mf and 'ACCESS_BACKGROUND_LOCATION' not in _dv_geo and
-        _dv_geo.count('requestSingleUpdate(p, l, Looper.getMainLooper())') == 1,
+        'if (fine) ' + ('providers' if int(pv) < 250 else 'wanted') + '.add(LocationManager.GPS_PROVIDER)' in _dv_geo and
+        'ACCESS_BACKGROUND_LOCATION' not in _dv_mf and 'ACCESS_BACKGROUND_LOCATION' not in _dv_geo and
+        # +250: подписка вместо requestSingleUpdate — гейт DW1.
+        (int(pv) >= 250 or ('requestLocationUpdates' not in _dv_geo and
+         _dv_geo.count('requestSingleUpdate(p, l, Looper.getMainLooper())') == 1)),
         'private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0' in _dv_geo and
         '"lat" to round1(l.latitude),\n"lon" to round1(l.longitude),' in _dv_geo and _dv_geo_raw.count('.latitude') == 1 and _dv_geo_raw.count('.longitude') == 1,
         _dv_geo.count('requestPermissions(') == 1 and 'if (!ask) {\nresult.success(mapOf<String, Any?>("status" to "no_perm"))\nreturn\n}' in _dv5_loc and
@@ -15964,11 +15969,11 @@ if int(pv) >= 249:
         'busy' not in _dv_geo and 'waiters.add(result)' in _dv_geo and 'private fun replyAll(out: Map<String, Any?>) {' in _dv_geo,
         'if (_geoInFlight != 0) return;' in _dk_fn(_dv_ts, 'void _refreshGeoIfStale() {') and
         'if (_geoInFlight == gen) _geoInFlight = 0;' in _dv5_rg and
-        "debugPrint('Theme: geo src=${r['src']} age=$age');" in _dv5_rg and
+        ("debugPrint('Theme: geo src=${r['src']} age=$age');" if int(pv) < 250 else "debugPrint('Theme: geo src=${r['src']} age=$age '\n") in _dv5_rg and
         not re.search(r"debugPrint\([^;]*\b(lat|lon)\b", _dv_ts.replace("'lat'", '').replace("'lon'", '')),
     ]
     if all(_dv5):
-        ok('DV5 location: one fix, no tracking and no background access, coordinates rounded to 0.1° in Kotlin, COARSE+FINE in one request only when asked, asked only when the user switches to Automatic, a late answer is dropped by generation, the return after the permission dialog does not start a second request, the log has source and age but no coordinates')
+        ok('DV5 location: one fix per request, no tracking and no background access, coordinates rounded to 0.1° in Kotlin, COARSE+FINE in one request only when asked, asked only when the user switches to Automatic, a late answer is dropped by generation, the return after the permission dialog does not start a second request, the log has source and age but no coordinates')
     else:
         fail(f'DV5 theme location drifted: {_dv5}')
 
@@ -16003,7 +16008,8 @@ if int(pv) >= 249:
     _dv7_rc = _dk_fn(_dv_ts, "void _recompute(String why, {bool log = true}) {")
     _dv7_cj = _dk_fn(_dv_ts, 'void checkClockJump() {')
     _dv7 = [
-        _dv_ts.count('Timer(') == 1 and '_timer?.cancel();\n_timer = null;' in _dv7_rc and "_timer = Timer(wait, () => _recompute('timer'));" in _dv7_rc and
+        # +250: второй таймер — единственный повтор геолокации (DW3).
+        _dv_ts.count('Timer(') == (1 if int(pv) < 250 else 2) and '_timer?.cancel();\n_timer = null;' in _dv7_rc and "_timer = Timer(wait, () => _recompute('timer'));" in _dv7_rc and
         'if (_started && _foreground && next != null) {' in _dv7_rc,
         'case AppLifecycleState.paused:\ncase AppLifecycleState.hidden:\ncase AppLifecycleState.detached:\n_foreground = false;\n_timer?.cancel();\n_timer = null;' in _dv7_lc and
         "_recompute('resume');" in _dv7_lc,
@@ -16069,6 +16075,179 @@ if int(pv) >= 249:
         fail(f'DV9 appearance settings drifted: {_dv9}')
 else:
     ok(f"Part DV skipped (build +{pv}, light theme and modes land in +249)")
+
+# ═══════ Part DW — 0.2.51+250: местоположение без проверки флага, проба
+#         источников, незаконченное восстановление из облака ═══════
+if int(pv) >= 250:
+    _dw_kt = 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/'
+    _dw_geo = _dt_rd(_dw_kt + 'ThemeGeo.kt')
+    _dw_pr = _dt_rd(_dw_kt + 'ThemeProbe.kt')
+    _dw_ts = _dt_rd('lib/services/theme_service.dart')
+    _dw_pd = _dt_rd('lib/services/theme_probe.dart')
+    _dw_ad = _dt_rd('lib/screens/app_diag.dart')
+    _dw_cs = _dt_rd('lib/services/cloud_sync_service.dart')
+    _dw_st = _dt_rd('lib/screens/settings.dart')
+    _dw_pa = _dt_rd('lib/screens/pairing.dart')
+    _dw_l10 = _dt_raw('lib/l10n/strings.dart')
+
+    # DW1: ПОДПИСКА ТЕМЫ. requestLocationUpdates без условия на флаг
+    # источника; флаг читается в одном месте и только для журнала;
+    # выключенная геолокация — ответ сразу; срок 60 с и снятие подписок в
+    # любом исходе; «источник выключен» поиск не завершает.
+    _dw1_f = _dk_fn(_dw_geo, 'private fun fetch() {')
+    _dw1_rl = _dk_fn(_dw1_f, 'fun release() {')
+    _dw1 = [
+        _dw_geo.count('requestLocationUpdates(p, UPDATE_MS, 0f, l, Looper.getMainLooper())') == 1 and
+        'requestSingleUpdate' not in _dw_geo and _dw_geo.count('isProviderEnabled(') == 1 and
+        'private fun enabledName(lm: LocationManager, p: String): String = try {\nlm.isProviderEnabled(p).toString()' in _dw_geo and
+        'filter { p ->\ntry {\nlm.allProviders.contains(p)\n}' in _dw1_f,
+        -1 < _dw1_f.find('if (stale != null && ageMs(stale) < FRESH_MS) {') < _dw1_f.find('if (locationOff(lm)) {\nreplyAll(fallback("loc_off", null))\nreturn\n}') < _dw1_f.find('requestLocationUpdates('),
+        'private const val FIX_TIMEOUT_MS = 60_000L' in _dw_geo and
+        'handler.postDelayed({ finish(fallback("timeout", prov())) }, FIX_TIMEOUT_MS)' in _dw1_f,
+        'lm.removeUpdates(l)' in _dw1_rl and 'cancelFix = null' in _dw1_rl and 'handler.removeCallbacksAndMessages(null)' in _dw1_rl and
+        'if (done) return\nrelease()\nreplyAll(out)' in _dw1_f and 'cancelFix = { if (!done) release() }' in _dw1_f,
+        'override fun onProviderDisabled(provider: String) {\n}' in _dw1_f,
+        'activity.applicationContext\n.getSystemService(Context.LOCATION_SERVICE)' in _dw1_f,
+        '"$p:en=${en[p]}:sub=${sub[p]}"' in _dw1_f and 'finish(answer(location, p, "fix", en[p] ?: "-"))' in _dw1_f and
+        '"en" to en,' in _dw_geo and "'en=${r['en'] ?? '-'} via=${r['via'] ?? '-'}'" in _dw_ts and "' prov=${r!['prov']}'" in _dw_ts,
+    ]
+    if all(_dw1):
+        ok('DW1 theme location: subscription to every present source, the provider flag is read only for the log, switched-off location answers at once, 60 s limit, subscriptions dropped on every outcome, flag and subscription result of each source in the log')
+    else:
+        fail(f'DW1 theme location subscription drifted: {_dw1}')
+
+    # DW2: ПРОБА ИСТОЧНИКОВ. Четыре источника независимо от флага; ждёт
+    # всех, а не первую точку; ключи системы — три разных исхода; уход с
+    # экрана и движка снимает подписки; итог — в metadata экспорта.
+    _dw2_rf = _dk_fn(_dw_pr, 'private fun requestFixes(result: MethodChannel.Result, asked: Boolean) {')
+    _dw2_sp = _dk_fn(_dw_pr, 'fun stop() {')
+    _dw2_cc = _dk_fn(_dw_pr, 'private fun cancelCheck() {')
+    _dw2 = [
+        'LocationManager.GPS_PROVIDER,\nLocationManager.NETWORK_PROVIDER,\nLocationManager.PASSIVE_PROVIDER,\n"fused"\n)' in _dw2_rf and
+        'lm.requestLocationUpdates(p, UPDATE_MS, 0f, l, Looper.getMainLooper())' in _dw2_rf and _dw2_rf.count('isProviderEnabled(') == 1 and
+        'row["en"] = try {\nlm?.isProviderEnabled(p)' in _dw2_rf,
+        'rows.values.all { it["sub"] != "ok" || it["fix"] == "yes" }' in _dw2_rf and 'if (settled()) complete()' in _dw2_rf and
+        'handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)' in _dw2_rf and 'private const val FIX_TIMEOUT_MS = 60_000L' in _dw_pr,
+        'if (answered) return\nrelease()\nresult.success(' in _dw2_rf and 'lm?.removeUpdates(l)' in _dk_fn(_dw2_rf, 'fun release() {') and
+        'if (!answered) {\nrelease()' in _dw2_rf,
+        all(k in _dw_pr for k in ('"location_mode"', '"location_providers_allowed"', '"locationPackagePrefixBlacklist"', '"locationPackagePrefixWhitelist"')) and
+        'if (v == null) mapOf("state" to "null") else mapOf("state" to "ok", "value" to v)' in _dw_pr and 'mapOf("state" to "error", "value" to t.javaClass.simpleName)' in _dw_pr and
+        "'null' => 'null'," in _dw_pd and "_ => 'error(${v['value'] ?? '-'})'," in _dw_pd,
+        -1 < _dw2_sp.find('cancelRun?.invoke(false)') < _dw2_sp.find('if (!receiverOn) return') and 'cancelRun?.invoke(true)' in _dw2_cc and
+        '"cancelCheck" -> {\ncancelCheck()' in _dw_pr and 'if (cancelRun != null) {' in _dw_pr,
+        'if (_checkingLocation) ThemeProbe.cancelCheck();' in _dk_fn(_dw_ad, 'void dispose() {') and "_ch.invokeMethod<void>('cancelCheck')" in _dw_pd,
+        "if (_lastCheck != null) m['loc_probe'] = _lastCheck;" in _dw_pd and 'for (final l in probe) {\ndebugPrint(l);\n}' in _dw_pd,
+        "test('LocProbe: источники и ключи системы (формат Друга 3)'" in _dt_raw('test/theme_probe_test.dart'),
+    ]
+    if all(_dw2):
+        ok('DW2 location probe: gps, network, passive and fused regardless of the flag, waits for all of them up to 60 s, secure settings tell a value, a missing key and a read error apart, leaving the screen or the engine drops the subscriptions, the last result goes to the export')
+    else:
+        fail(f'DW2 location probe drifted: {_dw2}')
+
+    # DW3: СРОКИ DART И ОДИН ПОВТОР. Диалог (90 с) + точка (60 с) меньше
+    # ожидания Dart; повтор один, только на экране, только после «за срок
+    # точки не было».
+    _dw3_ar = _dk_fn(_dw_ts, 'void _armGeoRetry() {')
+    _dw3_lc = _dk_fn(_dw_ts, 'void didChangeAppLifecycleState(AppLifecycleState state) {')
+    _dw3 = [
+        'static const Duration geoTimeout = Duration(seconds: 160);' in _dw_ts and 'static const Duration kCheckTimeout = Duration(seconds: 160);' in _dw_pd and
+        'private const val PENDING_STALE_MS = 90_000L' in _dw_geo and 'private const val PENDING_STALE_MS = 90_000L' in _dw_pr,
+        'if (_geoRetryUsed || !_started || !_foreground) return;\n_geoRetryUsed = true;\n_geoRetry = Timer(geoRetryAfter, _refreshGeoIfStale);' in _dw3_ar and
+        "if (r?['reason'] == 'timeout') _armGeoRetry();" in _dw_ts and _dw_ts.count('_armGeoRetry();') == 1,
+        '_geoRetry?.cancel();\n_geoRetry = null;' in _dw3_lc and '_dropGeoRetry();\n_refreshGeoIfStale();' in _dw3_lc and
+        '_dropGeoRetry();' in _dk_fn(_dw_ts, 'void dispose() {'),
+        "testWidgets('точка не пришла за срок: один повтор через 5 минут на экране'" in _dt_raw('test/theme_service_test.dart'),
+    ]
+    if all(_dw3):
+        ok('DW3 location timing: the Dart side waits longer than dialog plus fix, one retry in 5 minutes only on screen and only after a timeout, dropped in the background')
+    else:
+        fail(f'DW3 location timing drifted: {_dw3}')
+
+    # DW4: ВОССТАНОВЛЕНИЕ НЕ ЗАКОНЧЕНО. Отметка — до первого запроса в
+    # обеих ветках спаривания, отправка при ней выключена; снимается
+    # успехом; повтор — только там, где он может помочь.
+    _dw4_mk = _dk_fn(_dw_cs, 'Future<void> _markRestorePending(String token) async {')
+    _dw4_ld = _dk_fn(_dw_cs, 'Future<void> _loadRestorePending(SharedPreferences prefs) async {')
+    _dw4_sr = _dk_fn(_dw_cs, 'Future<void> startRestore({required String oldClientToken}) async {')
+    _dw4_se = _dk_fn(_dw_cs, 'Future<void> setEnabled(bool v) async {')
+    _dw4_io = _dk_fn(_dw_cs, 'static CloudRestoreIssue _restoreIssueOf(Object e) {')
+    _dw4_ar = _dk_fn(_dw_cs, 'void _armRestoreRetry() {')
+    _dw4 = [
+        -1 < _dw_cs.find('await _markRestorePending(minted);') < _dw_cs.find('unawaited(startRestore(oldClientToken: minted));') < _dw_cs.find('await _markRestorePending(_clientToken!);') < _dw_cs.find('unawaited(startRestore(oldClientToken: _clientToken!));'),
+        '_enabled = false;' in _dw4_mk and "await prefs.setString(_kRestorePending, 'run');" in _dw4_mk and 'await prefs.setBool(_kEnabled, false);' in _dw4_mk and
+        '_enabled = false;' in _dw4_ld and 'await prefs.remove(_kLastRestoreError);' in _dw4_ld,
+        'if (!_restoreSuperseded) {\n_enabled = true;\nawait prefs.setBool(_kEnabled, true);\nawait _clearRestorePending(prefs);\n}' in _dw4_sr and
+        _dw4_sr.count('await _noteRestoreFailure(') == 3 and _dw_cs.count('await _clearRestorePending(prefs);') == 3,
+        'if (_restoreIssue != CloudRestoreIssue.failed ||\n_restoreGiveUpAt != _restoreSince) {' in _dw4_se and
+        "unawaited(_resumeRestore('toggle'));\nreturn;" in _dw4_se and
+        -1 < _dw4_se.find('await _advancePastRestored(p);') < _dw4_se.find('_enabled = v;'),
+        all(('e is ' + t) in _dw4_io for t in ('SocketException', 'TlsException', 'TimeoutException', 'http.ClientException', '_RetryableException', '_TransientAuthException')) and
+        'if (e is _AuthException) return CloudRestoreIssue.denied;' in _dw4_io and 'if (e.code == 401 || e.code == 403) return CloudRestoreIssue.denied;' in _dw4_io,
+        'if (!_restoreRetries) return;' in _dw4_ar and '_restoreIssue == CloudRestoreIssue.noNetwork ||\n_restoreIssue == CloudRestoreIssue.accountHold);' in _dw_cs and
+        "if (_restoreRetries) unawaited(_resumeRestore('launch'));" in _dw_cs and "if (_restoreRetries) unawaited(_resumeRestore('resume'));" in _dw_cs and
+        '_restoreRetryTimer?.cancel();\n_lifecycle?.dispose();' in _dw_cs,
+        'if (_restorePending) return;' in _dk_fn(_dw_cs, 'Future<void> forceFullResync() async {') and _dw_st.count('cs.restorePending') == 2,
+        # Поколение учётных данных: растёт до записи или удаления токена,
+        # сверяется до нашей записи и после неё, и перед сдвигом места.
+        '_restoreGen++;\n_restoreToken = minted;\nawait _secureStorage.write(key: _kTokenKey, value: minted);' in _dw_cs and
+        '_dropRestoreAttempt();\nawait _secureStorage.write(key: _kTokenKey, value: token);' in _dw_cs and
+        'Future<void> disconnect() async {\n_dropRestoreAttempt();' in _dw_cs and '_restoreGen++;' in _dw4_mk and
+        '_restoreGen++;\n_restoreRetryTimer?.cancel();\n_restorePending = false;\n_restoreToken = null;' in _dw_cs and
+        'if (isRestoring || _restoreInProgress) return;' in _dw4_sr and
+        # импорт архива меняет базу — место продолжения и списки прежней
+        all(("await prefs.remove('" + k + "');") in _dt_rd('lib/services/import_service.dart') for k in ('cloud_restore_since', 'cloud_restore_max_ctid', 'cloud_restore_snap_mark', 'cloud_snap_late_ids')) and
+        _dw4_sr.count('if (_restoreSuperseded) throw const _RestoreSuperseded();') == 2 and _dw4_sr.count('_resumeIfSuperseded();') == 3,
+    ]
+    if all(_dw4):
+        ok('DW4 unfinished restore: marked before the first request on both pairing paths, sync stays off until it is finished, continues on launch, on return and by timer only for network and account waits, the switch continues it instead of pushing')
+    else:
+        fail(f'DW4 unfinished restore drifted: {_dw4}')
+
+    # DW5: СТРАНИЦА ЦЕЛИКОМ. Отметки «отправлена», свои снимки, номер — до
+    # сдвига места продолжения; номер поднимается и на сбое; свои снимки
+    # ниже курсора уходят отдельно, с uuid.
+    _dw5_pl = _dw_cs[_dw_cs.find('Future<(int, int, int, int)?> _tryRestoreViaSyncPullV2('):_dw_cs.find('Future<void> _advancePastRestored(')]
+    _dw5_ap = _dk_fn(_dw_cs, 'Future<void> _advancePastRestored(SharedPreferences prefs) async {')
+    _dw5_ss = _dk_fn(_dw_cs, 'Future<void> _syncSnapshots() async {')
+    _dw5 = [
+        'var since = _restoreSince;' in _dw5_pl and 'var maxCtid = _restoreMaxCtid;' in _dw5_pl,
+        -1 < _dw5_pl.find('await _markRestoredPushed(') < _dw5_pl.find('await _noteLateSnapshots(prefs);') < _dw5_pl.find('await prefs.setInt(_kRestoreMaxCtid, maxCtid);') < _dw5_pl.find('await prefs.setInt(_kRestoreSince, next);'),
+        '_restorePageSnaps.add(await _db' in _dw5_pl and _dw5_pl.count('_restorePageSnaps.add(existing.id);') == 2 and
+        '_snapLate.removeAll(_restorePageSnaps);' in _dw_cs and 'if (_restoreSuperseded) continue;\n_restoreSince = next;' in _dw5_pl,
+        # Конечная точка пропала посреди истории — повтор, а не «готово».
+        "if (since > 0) {\nthrow const _RetryableException(404, '/v2/sync/pull went away');" in _dw5_pl,
+        # Своя поездка ниже водяного знака ждёт начального прохода uuid;
+        # граница своих снимков не прыгает при новом восстановлении.
+        "!_uuidMapInitialDone && t.id <= (_uuidMapWm['trips'] ?? 0);" in _dw_cs and '.where((t) => !_tripAwaitsUuid(t))' in _dw_cs and
+        'if (!_restorePending) _restoreSnapMark = _cursorSnapshot;\n_restorePending = true;' in _dw4_mk,
+        'await _raiseFloorSafely();' in _dk_fn(_dw_cs, 'Future<void> _noteRestoreFailure(Object e, String token) async {') and 'await _raiseFloorSafely();' in _dw4_ld,
+        -1 < _dw5_ap.find('await _noteLateSnapshots(prefs);') < _dw5_ap.find('final maxSnapId = await _db.maxSnapshotId();'),
+        'final late = _uuidMapInitialDone ? {..._snapLate} : const <int>{};' in _dw5_ss and 's.id > _cursorSnapshot || late.contains(s.id)' in _dw5_ss and
+        'if (batch.last.id > _cursorSnapshot) _cursorSnapshot = batch.last.id;' in _dw5_ss and '_snapLate.removeAll([for (final s in batch) s.id]);' in _dw5_ss,
+    ]
+    if all(_dw5):
+        ok('DW5 restore page by page: sent marks, own snapshots and the max trip id are saved before the resume point moves, the trip id floor is raised on failure and after process death, snapshots taken during the restore are sent')
+    else:
+        fail(f'DW5 restore page state drifted: {_dw5}')
+
+    # DW6: СЛОВА НА ЭКРАНЕ. Технический текст ошибки — только в
+    # диагностике; ключи строк — в обеих картах; тест в прогоне Tests.
+    _dw6_keys = ('no_network', 'no_network_once', 'account_hold', 'denied', 'failed', 'failed_again', 'failed_once', 'cancelled')
+    _dw6_t = _dt_raw('test/cloud_restore_test.dart')
+    _dw6 = [
+        'restoreError' not in _dw_st and 'restoreError' not in _dw_pa and _dw_st.count('S.of(cs.restoreIssueKey!)') == 2 and
+        'S.of(watched.restoreIssueKey!)' in _dw_st and 'S.of(cs.restoreIssueKey!)' in _dw_pa,
+        all(_dw_l10.count("'cloud.restore.issue." + k + "':") == 2 for k in _dw6_keys) and
+        all(("'cloud.restore.issue." + k + "'") in _dw_cs for k in _dw6_keys),
+        "('restore error', cloud.restoreError!, true)," in _dw_ad and "'restore pending'," in _dw_ad,
+        "test('сеть пропала посреди страниц: ждёт, продолжает с места остановки'," in _dw6_t and '@Tags' not in _dw6_t,
+    ]
+    if all(_dw6):
+        ok('DW6 restore wording: screens show words by key, the raw error stays in diagnostics, every key in en and ru, the interrupted restore is covered by a Dart test')
+    else:
+        fail(f'DW6 restore wording drifted: {_dw6}')
+else:
+    ok(f"Part DW skipped (build +{pv}, location without the provider flag and unfinished restore land in +250)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

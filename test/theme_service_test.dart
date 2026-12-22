@@ -186,7 +186,7 @@ void main() {
     final c = _Clock(DateTime.utc(2026, 3, 20, 12));
     SharedPreferences.setMockInitialValues({ThemeService.prefsKey: 'dark'});
     final p = _FakePlatform()
-      ..answer = {'status': 'ok', 'src': 'network', 'lat': 53.9, 'lon': 27.6, 'age_s': 5};
+      ..answer = {'status': 'ok', 'src': 'network', 'lat': 53.9, 'lon': 27.6, 'age_s': 5, 'en': 'false', 'via': 'fix'};
     final t = _svc(c, p);
     await t.load();
     await t.setMode('auto');
@@ -194,7 +194,7 @@ void main() {
     expect(t.source, 'sun');
     final prefs = await SharedPreferences.getInstance();
     expect(ThemeGeoFix.decode(prefs.getString(ThemeService.geoCacheKey))!.lat, 53.9);
-    expect(lines, contains('Theme: geo src=network age=5'));
+    expect(lines, contains('Theme: geo src=network age=5 en=false via=fix'));
     expect(lines.where((l) => RegExp(r'\d+\.\d').hasMatch(l)), isEmpty,
         reason: 'координат в журнале нет');
     // Ближе 1° — кэш прежний.
@@ -274,6 +274,47 @@ void main() {
     expect(t.source, 'sun');
     expect(t.geoStatus, 'ok');
     t.dispose();
+  });
+
+  testWidgets('точка не пришла за срок: один повтор через 5 минут на экране',
+      (tester) async {
+    final c = _Clock(DateTime.utc(2026, 3, 20, 12));
+    SharedPreferences.setMockInitialValues({ThemeService.prefsKey: 'auto'});
+    final p = _FakePlatform()
+      ..answer = {
+        'status': 'none',
+        'reason': 'timeout',
+        'prov': 'gps:en=false:sub=ok,network:en=false:sub=SecurityException',
+      };
+    final t = _svc(c, p);
+    await t.load();
+    t.start();
+    await tester.pump();
+    expect(p.asks, [false]);
+    expect(
+        lines,
+        contains('Theme: geo src=none age=- status=none reason=timeout '
+            'prov=gps:en=false:sub=ok,network:en=false:sub=SecurityException'));
+    expect(t.geoRetryActive, isTrue);
+    await tester.pump(ThemeService.geoRetryAfter);
+    await tester.pump();
+    expect(p.asks, [false, false]);
+    expect(t.geoRetryActive, isFalse, reason: 'повтор один, не опрос');
+    // Возврат из фона даёт новый запрос и новый повтор; уход в фон снимает.
+    t.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(p.asks.length, 3);
+    expect(t.geoRetryActive, isTrue);
+    t.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(t.geoRetryActive, isFalse);
+    // Геолокация выключена владельцем: повтора нет.
+    p.answer = {'status': 'none', 'reason': 'loc_off'};
+    t.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(t.geoRetryActive, isFalse);
+    t.dispose();
+    // testWidgets сверяет debugPrint до tearDown.
+    debugPrint = saved;
   });
 
   test('тот же режим ещё раз не отменяет идущий запрос', () async {

@@ -277,9 +277,10 @@ class S {
     'appdiag.copied': 'Log copied to clipboard',
     'appdiag.location.header': 'Location for the theme',
     'appdiag.location.hint':
-        'Asks for approximate location once and tries one fix from GPS '
-            'and from the network (up to 30 s). Coordinates are not shown '
-            'or saved; the result goes to the app log.',
+        'Tries every location source for up to 60 s. Stay on this screen '
+            'until the result appears, then export in the same session. '
+            'Coordinates are not shown or saved; the result goes to the '
+            'app log.',
     'appdiag.location.check': 'Check location',
 
     // Account (email OTP) — v0.1.29+124 (C2)
@@ -496,6 +497,27 @@ class S {
     'cloud.restore.hdr.cancelled': 'Restore cancelled',
     'cloud.restore.hdr.error': 'Restore failed',
     'cloud.restore.hdr.finished': 'Restore finished',
+    'cloud.restore.issue.no_network':
+        'Restore from the cloud is not finished: no connection to the server. '
+            'It continues by itself, and sync starts after it.',
+    'cloud.restore.issue.no_network_once':
+        'No connection to the server. Try again.',
+    'cloud.restore.issue.account_hold':
+        'Restore from the cloud is not finished: the server does not accept '
+            'this account yet. The app checks again by itself.',
+    'cloud.restore.issue.denied':
+        'The server refused access. Pair the device again.',
+    'cloud.restore.issue.failed':
+        'Restore from the cloud stopped because of an error. Turn sync on to '
+            'try again.',
+    'cloud.restore.issue.failed_again':
+        'Restore from the cloud stopped at the same place again. Turn sync '
+            'on to work without the rest of the history: it will not be '
+            'loaded.',
+    'cloud.restore.issue.failed_once':
+        'Restore failed. Details are in the app log.',
+    'cloud.restore.issue.cancelled':
+        'Restore from the cloud was stopped. Turn sync on to continue it.',
     'cloud.restore.line.trips': 'Trips: {a} new / {b} fetched',
     'cloud.restore.line.snapshots': 'Snapshots: {a} new / {b} fetched',
     'cloud.restore.done_snack': 'Restore complete: {t} trips, '
@@ -1634,9 +1656,10 @@ class S {
     'appdiag.copied': 'Журнал скопирован в буфер обмена',
     'appdiag.location.header': 'Местоположение для темы',
     'appdiag.location.hint':
-        'Один раз запрашивает приблизительное местоположение и пробует '
-            'получить точку от GPS и от сети (до 30 с). Координаты не '
-            'показываются и не сохраняются, итог уходит в журнал.',
+        'Пробует все источники местоположения до 60 с. Не уходите с этого '
+            'экрана до результата, затем сделайте экспорт в том же сеансе. '
+            'Координаты не показываются и не сохраняются, итог уходит в '
+            'журнал.',
     'appdiag.location.check': 'Проверить местоположение',
 
     // Account (email OTP) — v0.1.29+124 (C2)
@@ -1852,6 +1875,28 @@ class S {
     'cloud.restore.hdr.cancelled': 'Восстановление отменено',
     'cloud.restore.hdr.error': 'Ошибка восстановления',
     'cloud.restore.hdr.finished': 'Восстановление закончено',
+    'cloud.restore.issue.no_network':
+        'Восстановление из облака не закончено: нет связи с сервером. '
+            'Продолжится само, после этого включится синхронизация.',
+    'cloud.restore.issue.no_network_once':
+        'Нет связи с сервером. Попробуйте ещё раз.',
+    'cloud.restore.issue.account_hold':
+        'Восстановление из облака не закончено: сервер пока не принимает '
+            'этот аккаунт. Приложение проверит само.',
+    'cloud.restore.issue.denied':
+        'Сервер отказал в доступе. Привяжите устройство заново.',
+    'cloud.restore.issue.failed':
+        'Восстановление из облака остановилось из-за ошибки. Включите '
+            'синхронизацию, чтобы попробовать ещё раз.',
+    'cloud.restore.issue.failed_again':
+        'Восстановление из облака снова остановилось на том же месте. '
+            'Включите синхронизацию, чтобы работать без остальной истории: '
+            'она не загрузится.',
+    'cloud.restore.issue.failed_once':
+        'Восстановление не удалось. Подробности в журнале приложения.',
+    'cloud.restore.issue.cancelled':
+        'Восстановление из облака остановлено. Включите синхронизацию, '
+            'чтобы продолжить.',
     'cloud.restore.line.trips': 'Поездки: {a} новых / {b} получено',
     'cloud.restore.line.snapshots': 'Снимки: {a} новых / {b} получено',
     'cloud.restore.done_snack': 'Восстановлено: {t} поездок, '

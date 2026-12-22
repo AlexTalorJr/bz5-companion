@@ -203,8 +203,8 @@ class _PairingScreenState extends State<PairingScreen> {
           'snapshots ${rp.snapshotsInserted}/${rp.snapshotsFetched}',
           style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
         ),
-        if (cs.restoreError != null)
-          Text(cs.restoreError!,
+        if (cs.restoreIssueKey != null && !cs.isRestoring)
+          Text(S.of(cs.restoreIssueKey!),
               style: TextStyle(color: context.colors.fg.orangeAccent)),
       ],
       const SizedBox(height: 16),

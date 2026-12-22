@@ -941,6 +941,14 @@ class ImportService {
     await prefs.remove(splitRecomputeKey);
     await prefs.remove(splitRelabelKey);
     await prefs.remove(splitRecheckKey);
+    // v0.2.51+250: незаконченное восстановление из облака относилось к
+    // прежней базе — место продолжения и номера её снимков новой не
+    // подходят. Сама отметка (cloud_restore_pending) остаётся:
+    // восстановление пойдёт с первой страницы.
+    await prefs.remove('cloud_restore_since');
+    await prefs.remove('cloud_restore_max_ctid');
+    await prefs.remove('cloud_restore_snap_mark');
+    await prefs.remove('cloud_snap_late_ids');
 
     var restored = 0;
     final prefsFile = File(p.join(support.path, _pendingPrefsName));

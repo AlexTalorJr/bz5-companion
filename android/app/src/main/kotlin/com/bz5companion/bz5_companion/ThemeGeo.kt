@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import io.flutter.plugin.common.MethodChannel
 
@@ -27,15 +28,21 @@ import io.flutter.plugin.common.MethodChannel
  * (ThemeProbe) остаётся диагностикой и темой не управляет.
  *
  * Местоположение — ОДНА точка по запросу, без слежения и без фона:
- *   1. последняя известная точка провайдеров (gps — только с FINE;
- *      network, passive) — самая свежая; моложе [FRESH_MS] — ответ сразу;
- *   2. иначе одна точка от включённых gps (с FINE), network и passive
- *      (точка, которую получило другое приложение, например навигатор):
- *      requestSingleUpdate, первая пришедшая, ожидание до [FIX_TIMEOUT_MS];
- *   3. не пришла — старая последняя известная, если есть; нет — none с
- *      причиной (no_service, no_provider, timeout).
+ *   1. последняя известная точка источников (gps — только с FINE;
+ *      network, passive, fused) — самая свежая; моложе [FRESH_MS] — ответ
+ *      сразу;
+ *   2. геолокация выключена владельцем целиком — ответ сразу (loc_off);
+ *   3. иначе подписка requestLocationUpdates на те же источники, первая
+ *      пришедшая точка завершает поиск, срок [FIX_TIMEOUT_MS]. Подписки
+ *      снимаются в любом исходе: точка, срок, уход движка;
+ *   4. точки нет — старая последняя известная, если есть; нет — none с
+ *      причиной (no_service, loc_off, no_provider, sub_failed, timeout).
+ * v0.2.51+250: включённость источника (isProviderEnabled) больше не
+ * условие. На голове BZ5 она false у всех, и +249 запроса не делал вовсе;
+ * навигатор подписывается без этой проверки и место получает. Флаг и
+ * исход подписки каждого источника уходят в журнал (`prov`).
  * Координаты округляются до 0,1° ЗДЕСЬ, до передачи в Dart. В журнал
- * координаты не пишутся (Dart пишет источник, возраст и причину).
+ * координаты не пишутся (Dart пишет источник, возраст, флаги и причину).
  *
  * Запросы, пришедшие, пока идёт вопрос разрешения или поиск точки, ждут
  * вместе с первым и получают тот же ответ: ни один ответ не теряется, а
@@ -62,9 +69,13 @@ class ThemeGeo(
         /** Свой код запроса: 0x5A11 — хранилище, 0x5A12 — зонд. */
         const val REQ_LOCATION = 0x5A13
         private const val FRESH_MS = 24L * 3600L * 1000L
-        private const val FIX_TIMEOUT_MS = 30_000L
+        private const val FIX_TIMEOUT_MS = 60_000L
+        /** Частота точек, которую просит подписка; нужна одна. */
+        private const val UPDATE_MS = 1_000L
+        /** LocationManager.FUSED_PROVIDER — константа только с API 31. */
+        private const val FUSED = "fused"
         /** Вопрос разрешения без ответа дольше этого брошен. */
-        private const val PENDING_STALE_MS = 60_000L
+        private const val PENDING_STALE_MS = 90_000L
 
         /** Фон окна цветом поверхности темы (res/values/colors.xml). По
          *  имени ресурса, без класса R: пространство имён сборки задаёт
@@ -224,17 +235,50 @@ class ThemeGeo(
     private fun ageMs(l: Location): Long =
         (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000L
 
-    private fun answer(l: Location, src: String): Map<String, Any?> = mapOf(
-        "status" to "ok",
-        "src" to src,
-        "lat" to round1(l.latitude),
-        "lon" to round1(l.longitude),
-        "age_s" to ageMs(l) / 1000L
-    )
+    /** Флаг включённости источника — ТОЛЬКО для журнала. На голове BZ5 он
+     *  false у всех четырёх (экспорты 20.12 и 22.12), хотя навигатор место
+     *  получает, поэтому решать по нему, подписываться ли, нельзя. */
+    private fun enabledName(lm: LocationManager, p: String): String = try {
+        lm.isProviderEnabled(p).toString()
+    } catch (t: Throwable) {
+        t.javaClass.simpleName
+    }
+
+    /** Геолокация выключена владельцем целиком: ждать нечего. Неизвестно
+     *  (исключение) — считается включённой, поиск ограничен сроком. */
+    private fun locationOff(lm: LocationManager): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 28) {
+            !lm.isLocationEnabled
+        } else {
+            @Suppress("DEPRECATION")
+            Settings.Secure.getInt(
+                activity.contentResolver, Settings.Secure.LOCATION_MODE
+            ) == Settings.Secure.LOCATION_MODE_OFF
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** [via]: last — последняя известная точка, fix — точка по подписке.
+     *  [en] — флаг источника в момент запроса: в журнале сразу видно
+     *  «флаг false, а точка пришла». */
+    private fun answer(l: Location, src: String, via: String, en: String): Map<String, Any?> =
+        mapOf(
+            "status" to "ok",
+            "src" to src,
+            "via" to via,
+            "en" to en,
+            "lat" to round1(l.latitude),
+            "lon" to round1(l.longitude),
+            "age_s" to ageMs(l) / 1000L
+        )
 
     private fun fetch() {
+        // Контекст приложения, а не activity: место приписывается процессу,
+        // а не экрану, как у навигатора.
         val lm = try {
-            activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            activity.applicationContext
+                .getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         } catch (_: Throwable) {
             null
         }
@@ -245,10 +289,20 @@ class ThemeGeo(
         // С одним «Приблизительно» провайдер gps бросает SecurityException
         // — его не трогаем вовсе.
         val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
-        val providers = ArrayList<String>()
-        if (fine) providers.add(LocationManager.GPS_PROVIDER)
-        providers.add(LocationManager.NETWORK_PROVIDER)
-        providers.add(LocationManager.PASSIVE_PROVIDER)
+        val wanted = ArrayList<String>()
+        if (fine) wanted.add(LocationManager.GPS_PROVIDER)
+        wanted.add(LocationManager.NETWORK_PROVIDER)
+        wanted.add(LocationManager.PASSIVE_PROVIDER)
+        wanted.add(FUSED)
+        // Чего на устройстве нет совсем, то не спрашиваем. Список не
+        // прочитался — пробуем все: у каждого вызова свой catch.
+        val providers = wanted.filter { p ->
+            try {
+                lm.allProviders.contains(p)
+            } catch (_: Throwable) {
+                true
+            }
+        }
         var best: Location? = null
         var bestSrc = "none"
         for (p in providers) {
@@ -263,27 +317,32 @@ class ThemeGeo(
             }
         }
         val stale = best
+        fun fallback(reason: String, prov: String?): Map<String, Any?> =
+            (if (stale != null) {
+                answer(stale, bestSrc, "last", enabledName(lm, bestSrc))
+            } else {
+                mapOf<String, Any?>("status" to "none", "reason" to reason)
+            }) + mapOf<String, Any?>("prov" to prov)
         if (stale != null && ageMs(stale) < FRESH_MS) {
-            replyAll(answer(stale, bestSrc))
+            replyAll(answer(stale, bestSrc, "last", enabledName(lm, bestSrc)))
             return
         }
-        val targets = providers.filter { p ->
-            try {
-                lm.allProviders.contains(p) && lm.isProviderEnabled(p)
-            } catch (_: Throwable) {
-                false
-            }
+        if (locationOff(lm)) {
+            replyAll(fallback("loc_off", null))
+            return
         }
-        if (targets.isEmpty()) {
-            replyAll(
-                if (stale != null) answer(stale, bestSrc)
-                else mapOf<String, Any?>("status" to "none", "reason" to "no_provider")
-            )
+        if (providers.isEmpty()) {
+            replyAll(fallback("no_provider", null))
             return
         }
         fixing = true
         val handler = Handler(Looper.getMainLooper())
         val listeners = ArrayList<LocationListener>()
+        // Источник → (en, sub): что было в момент подписки.
+        val en = LinkedHashMap<String, String>()
+        val sub = LinkedHashMap<String, String>()
+        fun prov(): String =
+            providers.joinToString(",") { p -> "$p:en=${en[p]}:sub=${sub[p]}" }
         var done = false
         fun release() {
             done = true
@@ -304,10 +363,11 @@ class ThemeGeo(
         }
         // Движок ушёл посреди поиска: слушатели снимаются, ответа нет.
         cancelFix = { if (!done) release() }
-        for (p in targets) {
+        for (p in providers) {
+            en[p] = enabledName(lm, p)
             val l = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    finish(answer(location, p))
+                    finish(answer(location, p, "fix", en[p] ?: "-"))
                 }
 
                 // До API 30 эти три метода абстрактные.
@@ -318,21 +378,23 @@ class ThemeGeo(
                 override fun onProviderEnabled(provider: String) {
                 }
 
+                // «Источник выключен» поиск не завершает: на голове это
+                // может быть тот же неверный флаг. Поиск кончает срок.
                 override fun onProviderDisabled(provider: String) {
                 }
             }
             listeners.add(l)
-            try {
-                @Suppress("DEPRECATION")
-                lm.requestSingleUpdate(p, l, Looper.getMainLooper())
-            } catch (_: Throwable) {
+            sub[p] = try {
+                lm.requestLocationUpdates(p, UPDATE_MS, 0f, l, Looper.getMainLooper())
+                "ok"
+            } catch (t: Throwable) {
+                t.javaClass.simpleName
             }
         }
-        handler.postDelayed({
-            finish(
-                if (stale != null) answer(stale, bestSrc)
-                else mapOf<String, Any?>("status" to "none", "reason" to "timeout")
-            )
-        }, FIX_TIMEOUT_MS)
+        if (sub.values.none { it == "ok" }) {
+            finish(fallback("sub_failed", prov()))
+            return
+        }
+        handler.postDelayed({ finish(fallback("timeout", prov())) }, FIX_TIMEOUT_MS)
     }
 }

@@ -90,10 +90,11 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show SocketException, TlsException;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -234,6 +235,28 @@ class CloudSyncStats {
 /// from the bridge into local Drift after a reinstall). Independent of
 /// CloudSyncStatus — sync continues to push under the *new* identity
 /// once the restore advances the cursors at the end.
+/// v0.2.51+250: почему восстановление из облака не закончено. Экраны
+/// показывают слова по [CloudSyncService.restoreIssueKey]; текст исключения
+/// и адрес сервера остаются в журнале и в диагностике.
+enum CloudRestoreIssue {
+  /// Нет сети, сервер не ответил или временно занят (408/429/5xx).
+  noNetwork,
+
+  /// Аккаунт ещё не одобрен, приостановлен или ждёт удаления (его можно
+  /// отменить) — сервер пустит позже.
+  accountHold,
+
+  /// Сервер отказал в доступе (401, аккаунт отклонён): само не пройдёт.
+  denied,
+
+  /// Остальное: ответ сервера не разобрать, ошибка базы. Повтор упёрся бы
+  /// в то же место.
+  failed,
+
+  /// Остановлено владельцем.
+  cancelled,
+}
+
 /// v0.1.29+127 (C3): device-side pairing state (CLIENT_API §1.2).
 enum CloudPairingStatus {
   idle,
@@ -322,7 +345,15 @@ class CloudRestoreProgress {
 // ─── Service ───────────────────────────────────────────────────────
 
 class CloudSyncService extends ChangeNotifier {
-  CloudSyncService({required AppDatabase db}) : _db = db;
+  /// [httpClient] и [sleep] подменяют тесты восстановления
+  /// (test/cloud_restore_test.dart); приложение их не передаёт.
+  CloudSyncService({
+    required AppDatabase db,
+    http.Client? httpClient,
+    Future<void> Function(Duration)? sleep,
+  })  : _db = db,
+        _http = httpClient ?? http.Client(),
+        _sleep = sleep ?? Future<void>.delayed;
 
   final AppDatabase _db;
 
@@ -400,6 +431,14 @@ class CloudSyncService extends ChangeNotifier {
   static const _kPullTripMap = 'cloud_pull_trip_map';
   // v0.2.44+243: снимки из облака, ждущие свою поездку (см. _snapWait).
   static const _kPullSnapWait = 'cloud_pull_snap_wait';
+  // v0.2.51+250: незаконченное восстановление (см. _restorePending) —
+  // причина остановки или 'run', место продолжения, граница локальных
+  // снимков и список снимков, сделанных за время восстановления.
+  static const _kRestorePending = 'cloud_restore_pending';
+  static const _kRestoreSince = 'cloud_restore_since';
+  static const _kRestoreMaxCtid = 'cloud_restore_max_ctid';
+  static const _kRestoreSnapMark = 'cloud_restore_snap_mark';
+  static const _kSnapLate = 'cloud_snap_late_ids';
   static const _kSamplesRejectedAt = 'cloud_sync_samples_rejected_at';
   // v0.1.35+134: self-service vehicle descriptor sent on pair/start
   // (server head 0011). NOT the server-assigned _kVehicleId/_kVehicleName
@@ -641,6 +680,76 @@ class CloudSyncService extends ChangeNotifier {
   bool _restoreCancelRequested = false;
   // v0.1.29+126: restore barrier — syncOnce is refused while true.
   bool _restoreInProgress = false;
+
+  /// v0.2.51+250 — ВОССТАНОВЛЕНИЕ НЕ ЗАКОНЧЕНО. Ставится до первого запроса
+  /// (спаривание — сразу после записи токена, ручной Restore — после
+  /// проверки токена) и снимается только успехом, отключением или новой
+  /// регистрацией. Переживает смерть процесса: на голове он умирает между
+  /// стоянками.
+  ///
+  /// Пока флаг стоит, `_enabled == false` и отправки нет: курсоры и
+  /// водяные знаки uuid ещё не за восстановленными строками. До +250 сбой
+  /// сети посреди страниц оставлял синхронизацию выключенной молча, а
+  /// ручное включение отправляло с наполовину восстановленной базы
+  /// (21–22.12: 615 поездок в очереди). Теперь повтор идёт сам
+  /// ([_armRestoreRetry]), а переключатель продолжает восстановление.
+  bool _restorePending = false;
+  CloudRestoreIssue? _restoreIssue;
+
+  /// С какого места продолжать: `since` первой не применённой страницы.
+  int _restoreSince = 0;
+
+  /// Наибольший client_trip_id на применённых страницах.
+  int _restoreMaxCtid = 0;
+
+  /// Поколение учётных данных: растёт при новом токене спаривания, новом
+  /// восстановлении, отключении и регистрации. Попытка помнит своё
+  /// ([_restoreRunGen]); разошлись — попытка устарела и больше ничего не
+  /// пишет. Иначе автоповтор, ждущий ответа сервера, затёр бы старым
+  /// токеном одноразовый новый или отменил бы отключение.
+  int _restoreGen = 0;
+  int _restoreRunGen = 0;
+  bool get _restoreSuperseded => _restoreRunGen != _restoreGen;
+
+  /// Место, на котором повторная попытка после [CloudRestoreIssue.failed]
+  /// уже делалась. Снова `failed` там же — владелец может отказаться от
+  /// остатка ([setEnabled]).
+  int? _restoreGiveUpAt;
+
+  /// Локальные id снимков применяемой страницы: вставленные ею и найденные
+  /// в базе. Они из облака и своими не считаются.
+  final Set<int> _restorePageSnaps = <int>{};
+
+  /// Токен незаконченного восстановления. Нужен, пока проверка токена не
+  /// прошла: тогда `_clientToken` ещё прежний или пуст. После перезапуска
+  /// тот же токен читается из защищённого хранилища.
+  String? _restoreToken;
+  Timer? _restoreRetryTimer;
+  int _restoreRetryN = 0;
+  Stopwatch? _restoreLastTry;
+  AppLifecycleListener? _lifecycle;
+
+  /// Пауза перед повтором; дальше — последняя. Внутри попытки каждая
+  /// страница и так повторяется по [_retryBackoff].
+  static const List<Duration> _kRestoreRetry = [
+    Duration(minutes: 1),
+    Duration(minutes: 2),
+    Duration(minutes: 5),
+    Duration(minutes: 10),
+    Duration(minutes: 15),
+  ];
+
+  /// Возврат из фона повторяет не чаще: на голове фокус уходит и
+  /// возвращается при каждом открытии шторки лаунчера.
+  static const Duration _kRestoreResumeGap = Duration(seconds: 30);
+
+  /// Снимки, сделанные машиной, пока шло восстановление. Их id ниже
+  /// курсора, который восстановление ставит за последней строкой, и без
+  /// этого списка они не ушли бы в облако никогда — а ждать сеть можно и
+  /// целую поездку. [_restoreSnapMark] — id, до которого снимки уже
+  /// разобраны на «из облака» и «свои».
+  final Set<int> _snapLate = <int>{};
+  int _restoreSnapMark = 0;
   DateTime? _lastRestoreAt;
   String? _lastRestoreSummary;
 
@@ -680,7 +789,10 @@ class CloudSyncService extends ChangeNotifier {
 
   Timer? _periodicTimer;
   Timer? _heartbeatTimer;
-  final http.Client _http = http.Client();
+  final http.Client _http;
+
+  /// Пауза между попытками чтения страницы ([_getJson]).
+  final Future<void> Function(Duration) _sleep;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   // ── public getters ──
@@ -699,7 +811,39 @@ class CloudSyncService extends ChangeNotifier {
   // v0.1.29+18: restore observables.
   CloudRestoreStatus get restoreStatus => _restoreStatus;
   CloudRestoreProgress get restoreProgress => _restoreProgress;
+  /// Технический текст последней ошибки — для диагностики. На экранах —
+  /// [restoreIssueKey].
   String? get restoreError => _restoreError;
+
+  bool get restorePending => _restorePending;
+  int get restoreSince => _restoreSince;
+  CloudRestoreIssue? get restoreIssue => _restoreIssue;
+
+  /// Ключ строки о незаконченном восстановлении; null — говорить не о чем.
+  /// Ключ, а не текст: сервис не знает словаря (как [accountGateStringKey]).
+  /// Советовать переключатель можно, только когда он есть на экране, то
+  /// есть устройство подключено.
+  String? get restoreIssueKey {
+    final issue = _restoreIssue;
+    if (issue == null) return null;
+    final resumable = _restorePending && isRegistered;
+    return switch (issue) {
+      CloudRestoreIssue.noNetwork => _restorePending
+          ? 'cloud.restore.issue.no_network'
+          : 'cloud.restore.issue.no_network_once',
+      CloudRestoreIssue.accountHold => _restorePending
+          ? 'cloud.restore.issue.account_hold'
+          : 'cloud.restore.issue.denied',
+      CloudRestoreIssue.denied => 'cloud.restore.issue.denied',
+      CloudRestoreIssue.failed => resumable
+          ? (_restoreGiveUpAt == _restoreSince
+              ? 'cloud.restore.issue.failed_again'
+              : 'cloud.restore.issue.failed')
+          : 'cloud.restore.issue.failed_once',
+      CloudRestoreIssue.cancelled => 'cloud.restore.issue.cancelled',
+    };
+  }
+
   DateTime? get lastRestoreAt => _lastRestoreAt;
   /// v0.1.65+164 (B5/B6): persisted outcome of the last restore.
   String? get lastRestoreSummary => _lastRestoreSummary;
@@ -835,13 +979,13 @@ class CloudSyncService extends ChangeNotifier {
           DateTime.fromMillisecondsSinceEpoch(samplesRej);
     }
     // v0.1.29+18: restore — only the cross-launch fields. _restoreStatus
-    // stays idle on launch even if previous run was mid-fetch; user
-    // must explicitly re-press the button.
+    // stays idle on launch; v0.2.51+250: незаконченное восстановление
+    // продолжается само в конце init ([_loadRestorePending]).
     final lastRestoreTs = prefs.getInt(_kLastRestoreAt);
     if (lastRestoreTs != null) {
       _lastRestoreAt = DateTime.fromMillisecondsSinceEpoch(lastRestoreTs);
     }
-    _restoreError = prefs.getString(_kLastRestoreError);
+    await _loadRestorePending(prefs);
     _lastRestoreSummary = prefs.getString(_kLastRestoreSummary);
 
     // v0.1.37+136 (F3): sync-down state. Errors in the map JSON are
@@ -973,6 +1117,13 @@ class CloudSyncService extends ChangeNotifier {
     // v0.1.42+141: seed the "linked to account" line on startup.
     // Fire-and-forget, display-only (see fetchDeviceMe).
     if (_clientToken != null) unawaited(fetchDeviceMe());
+    // v0.2.51+250: незаконченное восстановление — при запуске и возврате.
+    _lifecycle = AppLifecycleListener(onResume: () {
+      final last = _restoreLastTry;
+      if (last != null && last.elapsed < _kRestoreResumeGap) return;
+      if (_restoreRetries) unawaited(_resumeRestore('resume'));
+    });
+    if (_restoreRetries) unawaited(_resumeRestore('launch'));
   }
 
   /// v0.1.48+147 (K5): repair closed trips whose end anchors were nulled by
@@ -1062,6 +1213,8 @@ class CloudSyncService extends ChangeNotifier {
     _heartbeatTimer?.cancel();
     _deviceMeTimer?.cancel();
     _pairPollTimer?.cancel(); // v0.1.29+127
+    _restoreRetryTimer?.cancel();
+    _lifecycle?.dispose();
     _http.close();
     super.dispose();
   }
@@ -1393,7 +1546,13 @@ class CloudSyncService extends ChangeNotifier {
               'Content-Type': 'application/json',
               // Scenario (a): a live device authenticates so the claim
               // attaches it instead of minting a new token.
-              if (isRegistered && _clientToken != null)
+              //
+              // v0.2.51+250: сервер этот токен уже отверг — с ним
+              // спаривание не пройдёт, нужен новый.
+              if (isRegistered &&
+                  _clientToken != null &&
+                  !(_restorePending &&
+                      _restoreIssue == CloudRestoreIssue.denied))
                 'Authorization': 'Bearer $_clientToken',
             },
             body: jsonEncode({
@@ -1492,6 +1651,10 @@ class CloudSyncService extends ChangeNotifier {
             // Scenario (b): the token arrives EXACTLY ONCE — persist
             // to secure storage FIRST, before any state that could
             // throw; a second poll will not repeat it.
+            // Идущая попытка со старым токеном устарела, следующая — уже
+            // по новому.
+            _restoreGen++;
+            _restoreToken = minted;
             await _secureStorage.write(key: _kTokenKey, value: minted);
             _announceClientToken('pairing');
             // v0.2.22+221 (§1.2): сеанс аккаунта едет рядом с первым
@@ -1507,6 +1670,7 @@ class CloudSyncService extends ChangeNotifier {
               debugPrint('CloudSync: pairing without account_session');
             }
             _pairMintedFresh = true;
+            await _markRestorePending(minted);
             _finishPairing(CloudPairingStatus.paired);
             debugPrint('CloudSync: pairing complete — fresh token '
                 'minted and persisted, auto-starting restore '
@@ -1517,6 +1681,7 @@ class CloudSyncService extends ChangeNotifier {
             // by the restore above, possibly later than this call.
             unawaited(fetchDeviceMe(tokenOverride: minted));
           } else {
+            await _markRestorePending(_clientToken!);
             _finishPairing(CloudPairingStatus.paired);
             debugPrint('CloudSync: pairing complete — device attached '
                 'to account (token unchanged, '
@@ -1633,8 +1798,33 @@ class CloudSyncService extends ChangeNotifier {
 
   /// Toggle the master switch. When turned off, leaves device
   /// registration and cursors intact; turning back on resumes.
+  ///
+  /// v0.2.51+250: пока восстановление не закончено, включение продолжает
+  /// его, а синхронизация включится сама по его окончании. Исключение —
+  /// ошибка, на которой и повторная попытка остановилась там же: тогда
+  /// владелец включает отправку с тем, что загружено, и курсоры сначала
+  /// встают за эти строки.
   Future<void> setEnabled(bool v) async {
     if (_enabled == v) return;
+    if (v && _restorePending) {
+      if (isRestoring) return;
+      if (_restoreIssue != CloudRestoreIssue.failed ||
+          _restoreGiveUpAt != _restoreSince) {
+        if (_restoreIssue == CloudRestoreIssue.failed) {
+          _restoreGiveUpAt = _restoreSince;
+        }
+        unawaited(_resumeRestore('toggle'));
+        return;
+      }
+      final p = await SharedPreferences.getInstance();
+      await _advancePastRestored(p);
+      // Сначала «включено»: смерть процесса между записями оставит отметку
+      // незаконченного, а не выключенную без объяснения синхронизацию.
+      await p.setBool(_kEnabled, true);
+      await _clearRestorePending(p);
+      debugPrint('CloudSync: restore left unfinished by the owner, '
+          'sync starts with what landed');
+    }
     _enabled = v;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kEnabled, v);
@@ -1717,6 +1907,7 @@ class CloudSyncService extends ChangeNotifier {
 
     // Persist atomically: secure store first (if it fails, prefs are
     // untouched so we're never in "registered without token").
+    _dropRestoreAttempt();
     await _secureStorage.write(key: _kTokenKey, value: token);
 
     final prefs = await SharedPreferences.getInstance();
@@ -1749,6 +1940,8 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kUuidMapInitialDone);
     _uuidMapInitialDone = false;
     await prefs.setBool(_kEnabled, true);
+    await _clearRestorePending(prefs);
+    await _clearSnapLate(prefs);
 
     _clientToken = token;
     _deviceId = newDeviceId;
@@ -1777,6 +1970,7 @@ class CloudSyncService extends ChangeNotifier {
   /// won't talk to it anymore. Cursors are wiped so a future re-
   /// register can start fresh.
   Future<void> disconnect() async {
+    _dropRestoreAttempt();
     _periodicTimer?.cancel();
     _heartbeatTimer?.cancel();
     _deviceMeTimer?.cancel();
@@ -1803,6 +1997,8 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kLastSuccessAt);
     await prefs.remove(_kLastError);
     await prefs.setBool(_kEnabled, false);
+    await _clearRestorePending(prefs);
+    await _clearSnapLate(prefs);
 
     _clientToken = null;
     _deviceId = null;
@@ -1831,6 +2027,9 @@ class CloudSyncService extends ChangeNotifier {
   /// state. No-op if not registered.
   Future<void> forceFullResync() async {
     if (!isRegistered) return;
+    // v0.2.51+250: сброс курсоров посреди восстановления отправил бы
+    // историю с наполовину восстановленной базы.
+    if (_restorePending) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kCursorTrip, 0);
     await prefs.setInt(_kCursorSnapshot, 0);
@@ -2097,6 +2296,13 @@ class CloudSyncService extends ChangeNotifier {
       t.endedAt != null &&
       (!_pushedTripIds.contains(t.id) || repush.contains(t.id));
 
+  /// v0.2.51+250: до начального прохода uuid-mapping строка уходит без
+  /// uuid, и проставить его должен этот проход. Поездку ниже водяного
+  /// знака он не возьмёт (восстановление ставит знак за последней
+  /// строкой) — она ждёт его конца, один цикл, и уходит уже с uuid.
+  bool _tripAwaitsUuid(Trip t) =>
+      !_uuidMapInitialDone && t.id <= (_uuidMapWm['trips'] ?? 0);
+
   /// v0.2.46+245: отпечаток строки поездки, как она уходит на сервер.
   int _tripPrint(Map<String, dynamic> json) => jsonEncode(json).hashCode;
 
@@ -2249,6 +2455,7 @@ class CloudSyncService extends ChangeNotifier {
       _trackOpenTrips(all);
       final pending = all
           .where((t) => _tripNeedsPush(t, repushAtRead) || _openTripDue(t))
+          .where((t) => !_tripAwaitsUuid(t))
           .toList()
         ..sort((a, b) => a.id.compareTo(b.id));
       if (pending.isEmpty) break;
@@ -2789,8 +2996,22 @@ class CloudSyncService extends ChangeNotifier {
     // rows; beyond that we'd need a custom query. For the home-user
     // single-vehicle scenario, this is plenty.
     final all = await _db.getAllSnapshots();
-    final pending = all.where((s) => s.id > _cursorSnapshot).toList()
+    // v0.2.51+250: снимки, сделанные за время восстановления, стоят ниже
+    // курсора ([_snapLate]). До начального прохода uuid-mapping они ждут:
+    // без uuid строка на сервере осталась бы без него навсегда — водяной
+    // знак восстановление уже поставило за ними.
+    final late = _uuidMapInitialDone ? {..._snapLate} : const <int>{};
+    final pending = all
+        .where((s) => s.id > _cursorSnapshot || late.contains(s.id))
+        .toList()
       ..sort((a, b) => a.id.compareTo(b.id));
+    // Удалённый снимок не уйдёт и из списка сам не снимется — счётчик
+    // неотправленного показывал бы его всегда.
+    final known = {for (final s in all) s.id};
+    if (_snapLate.any((id) => !known.contains(id))) {
+      _snapLate.retainAll(known);
+      await _saveSnapLate(await SharedPreferences.getInstance());
+    }
     if (pending.isEmpty) return;
     // v0.2.44+243: uuid поездки снимка — по локальной поездке. Поездка
     // существует локально с момента создания, uuid у неё есть сразу.
@@ -2806,9 +3027,13 @@ class CloudSyncService extends ChangeNotifier {
         'items': [for (final s in batch) _snapshotToJson(s, tripUuids)],
       };
       await _postIngest('/v1/data/ingest/snapshots', body);
-      _cursorSnapshot = batch.last.id;
+      if (batch.last.id > _cursorSnapshot) _cursorSnapshot = batch.last.id;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_kCursorSnapshot, _cursorSnapshot);
+      if (late.isNotEmpty) {
+        _snapLate.removeAll([for (final s in batch) s.id]);
+        await _saveSnapLate(prefs);
+      }
     }
   }
 
@@ -3427,14 +3652,222 @@ class CloudSyncService extends ChangeNotifier {
       'Authorization': 'Bearer $trimmed',
     }).timeout(const Duration(seconds: 15));
     if (resp.statusCode == 401) {
-      throw const _BridgeException(
-          'Token rejected (HTTP 401) — check with the bridge owner');
+      throw const _ProbeException(
+          401, 'Token rejected (HTTP 401) — check with the bridge owner');
     }
     if (resp.statusCode != 200) {
-      throw _BridgeException('Probe failed (HTTP ${resp.statusCode}): '
+      throw _ProbeException(
+          resp.statusCode,
+          'Probe failed (HTTP ${resp.statusCode}): '
           '${_briefBody(resp.body)}');
     }
     return deviceId;
+  }
+
+  // ── v0.2.51+250: незаконченное восстановление ─────────────────────
+
+  /// Повторять ли само: сеть и ожидание аккаунта проходят, остальное —
+  /// нет. null — процесс умер посреди попытки.
+  bool get _restoreRetries =>
+      _restorePending &&
+      (_restoreIssue == null ||
+          _restoreIssue == CloudRestoreIssue.noNetwork ||
+          _restoreIssue == CloudRestoreIssue.accountHold);
+
+  static CloudRestoreIssue _restoreIssueOf(Object e) {
+    if (e is SocketException ||
+        e is TlsException ||
+        e is TimeoutException ||
+        e is http.ClientException ||
+        e is _RetryableException ||
+        e is _TransientAuthException) {
+      return CloudRestoreIssue.noNetwork;
+    }
+    if (e is _AccountGateException) {
+      return e.code == 'account_pending' ||
+              e.code == 'account_suspended' ||
+              e.code == 'account_deletion_pending'
+          ? CloudRestoreIssue.accountHold
+          : CloudRestoreIssue.denied;
+    }
+    if (e is _AuthException) return CloudRestoreIssue.denied;
+    if (e is _ProbeException) {
+      if (e.code == 401 || e.code == 403) return CloudRestoreIssue.denied;
+      if (e.code == 408 || e.code == 429 || e.code >= 500) {
+        return CloudRestoreIssue.noNetwork;
+      }
+    }
+    return CloudRestoreIssue.failed;
+  }
+
+  Future<void> _loadRestorePending(SharedPreferences prefs) async {
+    // Сборки до +250 хранили текст исключения с адресом сервера и
+    // показывали его, пока следующее восстановление не пройдёт целиком.
+    await prefs.remove(_kLastRestoreError);
+    _snapLate.addAll(_readIntList(prefs, _kSnapLate));
+    final state = prefs.getString(_kRestorePending);
+    if (state == null) return;
+    _restorePending = true;
+    for (final i in CloudRestoreIssue.values) {
+      if (i.name == state) _restoreIssue = i;
+    }
+    _restoreSince = prefs.getInt(_kRestoreSince) ?? 0;
+    _restoreMaxCtid = prefs.getInt(_kRestoreMaxCtid) ?? 0;
+    _restoreSnapMark = prefs.getInt(_kRestoreSnapMark) ?? _cursorSnapshot;
+    _enabled = false;
+    await _raiseFloorSafely();
+  }
+
+  /// На пути сбоя: ошибка базы здесь не должна сорвать остальное.
+  Future<void> _raiseFloorSafely() async {
+    try {
+      await _raiseTripIdFloor(_restoreMaxCtid);
+    } catch (e) {
+      debugPrint('CloudSync: trip id floor not raised ($e)');
+    }
+  }
+
+  /// Начать новое восстановление по [token] с первой страницы.
+  Future<void> _markRestorePending(String token) async {
+    _restoreRetryTimer?.cancel();
+    _restoreRetryN = 0;
+    _restoreGen++;
+    // Снимки выше границы — свои, пока облако не покажет обратное. Прежнее
+    // восстановление не закончено — граница прежняя: с тех пор машина
+    // ездила. Первое — курсор отправки: всё после него ещё не ушло.
+    if (!_restorePending) _restoreSnapMark = _cursorSnapshot;
+    _restorePending = true;
+    _restoreIssue = null;
+    _restoreGiveUpAt = null;
+    _restorePageSnaps.clear();
+    _restoreSince = 0;
+    _restoreMaxCtid = 0;
+    _restoreToken = token;
+    _enabled = false;
+    _restartTimers(); // выключено — гасит таймеры отправки
+    _recomputeStatus();
+    // Не бросать: спаривание уже получило токен, второго раза не будет.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kRestoreSince, 0);
+      await prefs.setString(_kRestorePending, 'run');
+      await prefs.setInt(_kRestoreMaxCtid, 0);
+      await prefs.setInt(_kRestoreSnapMark, _restoreSnapMark);
+      await prefs.setBool(_kEnabled, false);
+    } catch (e) {
+      debugPrint('CloudSync: could not persist restore state ($e)');
+    }
+  }
+
+  Future<void> _saveRestoreIssue(CloudRestoreIssue? issue) async {
+    _restoreIssue = issue;
+    if (!_restorePending) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kRestorePending, issue?.name ?? 'run');
+    } catch (e) {
+      debugPrint('CloudSync: could not persist restore state ($e)');
+    }
+  }
+
+  /// Отключение и регистрация: идущая попытка устарела, новой не будет.
+  /// До первого await — иначе попытка, закончившаяся, пока меняется токен,
+  /// увидела бы незаконченное восстановление и начала его заново со старым
+  /// токеном. Записи в prefs убирает [_clearRestorePending].
+  void _dropRestoreAttempt() {
+    _restoreGen++;
+    _restoreRetryTimer?.cancel();
+    _restorePending = false;
+    _restoreToken = null;
+  }
+
+  Future<void> _clearRestorePending(SharedPreferences prefs) async {
+    _restoreRetryTimer?.cancel();
+    _restoreRetryN = 0;
+    _restorePending = false;
+    _restoreIssue = null;
+    _restoreError = null;
+    _restoreSince = 0;
+    _restoreMaxCtid = 0;
+    _restoreToken = null;
+    _restoreGiveUpAt = null;
+    _restorePageSnaps.clear();
+    await prefs.remove(_kRestorePending);
+    await prefs.remove(_kRestoreMaxCtid);
+    await prefs.remove(_kRestoreSince);
+    await prefs.remove(_kRestoreSnapMark);
+  }
+
+  /// Устаревшая попытка закончилась: незаконченное восстановление по новому
+  /// токену (если оно есть) начинается сейчас, а не по таймеру.
+  void _resumeIfSuperseded() {
+    if (_restoreSuperseded && _restorePending) {
+      unawaited(_resumeRestore('new token'));
+    }
+  }
+
+  Future<void> _noteRestoreFailure(Object e, String token) async {
+    if (_restoreSuperseded) {
+      _restoreStatus = CloudRestoreStatus.idle;
+      debugPrint('CloudSync: restore attempt superseded, nothing saved');
+      return;
+    }
+    _restoreError = e.toString();
+    _restoreStatus = CloudRestoreStatus.error;
+    await _raiseFloorSafely();
+    // Неудача другого токена (введён вручную) не отменяет повторов
+    // незаконченного восстановления: причина остаётся его.
+    final other = _restorePending && token != (_restoreToken ?? _clientToken);
+    if (!other) await _saveRestoreIssue(_restoreIssueOf(e));
+    debugPrint('CloudSync: restore stopped issue=${_restoreIssue?.name} '
+        'pending=$_restorePending since=$_restoreSince — $e');
+    _armRestoreRetry();
+  }
+
+  void _armRestoreRetry() {
+    _restoreRetryTimer?.cancel();
+    if (!_restoreRetries) return;
+    final Duration wait;
+    if (_restoreIssue == CloudRestoreIssue.accountHold ||
+        _restoreRetryN >= _kRestoreRetry.length) {
+      wait = _kRestoreRetry.last;
+    } else {
+      wait = _kRestoreRetry[_restoreRetryN++];
+    }
+    debugPrint('CloudSync: restore retry in ${wait.inMinutes} min');
+    _restoreRetryTimer = Timer(wait, () => _resumeRestore('timer'));
+  }
+
+  Future<void> _resumeRestore(String reason) async {
+    if (!_restorePending || isRestoring || _restoreInProgress) return;
+    final token = _restoreToken ?? _clientToken;
+    if (token == null) return;
+    _restoreToken = token;
+    debugPrint('CloudSync: restore continues ($reason) since=$_restoreSince');
+    await startRestore(oldClientToken: token);
+  }
+
+  /// Свои снимки среди строк с id выше [_restoreSnapMark]: всё, чего нет
+  /// среди [_restorePageSnaps]. Снимок, который облако показало позже,
+  /// из списка своих уходит.
+  Future<void> _noteLateSnapshots(SharedPreferences prefs) async {
+    final ids = await _db.snapshotIdsAfter(_restoreSnapMark);
+    final before = _snapLate.length;
+    _snapLate.addAll(ids);
+    final added = _snapLate.length - before;
+    _snapLate.removeAll(_restorePageSnaps);
+    if (added > 0 || _snapLate.length != before) await _saveSnapLate(prefs);
+    if (ids.isEmpty) return;
+    _restoreSnapMark = ids.last;
+    await prefs.setInt(_kRestoreSnapMark, _restoreSnapMark);
+  }
+
+  Future<void> _saveSnapLate(SharedPreferences prefs) =>
+      prefs.setString(_kSnapLate, jsonEncode(_snapLate.toList()));
+
+  Future<void> _clearSnapLate(SharedPreferences prefs) async {
+    _snapLate.clear();
+    await prefs.remove(_kSnapLate);
   }
 
   /// v0.1.29+18: replace the active client_token with [oldClientToken]
@@ -3951,6 +4384,11 @@ class CloudSyncService extends ChangeNotifier {
   /// v0.2.42+241: счётчик номеров поездок не ниже наибольшего
   /// client_trip_id машины, увиденного восстановлением (поездки и снимки
   /// всех устройств) — [AppDatabase.raiseTripIdFloor].
+  ///
+  /// v0.2.51+250: и при любом сбое ([_noteRestoreFailure]), и после смерти
+  /// процесса ([_loadRestorePending]) — номер хранится постранично. Раньше
+  /// сбой сети посреди страниц сюда не доходил, и новая поездка могла
+  /// получить занятый номер (дефект 29.11, номер 525).
   Future<void> _raiseTripIdFloor(int maxCtid) async {
     if (maxCtid <= 0) return;
     await _db.raiseTripIdFloor(maxCtid);
@@ -4008,12 +4446,12 @@ class CloudSyncService extends ChangeNotifier {
   /// body is precisely what the head unit's Wi-Fi could not hold open.
   ///
   /// Returns counters, or null when /v2/sync/pull is unusable on the
-  /// FIRST page. Null therefore still means «nothing has been applied
-  /// yet» — once a page has landed the loop breaks and reports what it
-  /// got, because +164 persists page by page and discarding a partial
-  /// restore would throw away rows that are already in Drift. What
-  /// changed in +165 is only what the CALLER does with a null: there is
-  /// no legacy v1 path left to fall back to, so it fails the restore.
+  /// FIRST page (since = 0). Null therefore still means «nothing has been
+  /// applied yet»; there is no legacy v1 path left to fall back to, so
+  /// the caller fails the restore. v0.2.51+250: once a page has landed —
+  /// in this attempt or an earlier one — the endpoint going away is a
+  /// temporary fault: it throws, and the restore continues later from
+  /// [_restoreSince].
   ///
   /// v0.2.27+226: [restoredTripIds] — локальные id поездок, которые этот
   /// Restore вставил или нашёл в облаке; только они потом отмечаются
@@ -4023,7 +4461,10 @@ class CloudSyncService extends ChangeNotifier {
       Map<int, int> tripIdMap,
       Set<int> restoredTripIds,
       Set<int> splitBehindCloud) async {
-    var since = 0;
+    // v0.2.51+250: с первой не применённой страницы. Всё, что нужно от
+    // применённых (номера поездок, отметки «отправлена», свои снимки),
+    // сохраняется вместе с каждой страницей.
+    var since = _restoreSince;
     var pages = 0;
 
     var tripsFetched = 0, ti = 0;
@@ -4038,7 +4479,7 @@ class CloudSyncService extends ChangeNotifier {
     var sSkipUuid = 0, sSkipLegacy = 0, sSkipBad = 0;
     // v0.2.42+241: перепривязанные снимки и наибольший client_trip_id машины.
     var sRelinked = 0;
-    var maxCtid = 0;
+    var maxCtid = _restoreMaxCtid;
 
     final prefs = await SharedPreferences.getInstance();
 
@@ -4055,7 +4496,7 @@ class CloudSyncService extends ChangeNotifier {
         );
 
     while (true) {
-      if (_restoreCancelRequested) {
+      if (_restoreCancelRequested || _restoreSuperseded) {
         _restoreStatus = CloudRestoreStatus.cancelled;
         _restoreProgress = snap('cancelled');
         notifyListeners();
@@ -4073,18 +4514,20 @@ class CloudSyncService extends ChangeNotifier {
             },
             v2Probe: true);
       } on _EndpointNotDeployedException {
-        if (pages > 0) {
-          // Mid-run: rows are already in Drift and, since +164, already
-          // persisted page by page. Returning null here would fail a
-          // restore that partly succeeded; break and report what landed.
-          debugPrint('CloudSync: /v2/sync/pull went away after $pages '
-              'page(s), keeping what landed');
-          break;
+        if (since > 0) {
+          // Mid-run (this attempt or an earlier one): the server did serve
+          // the pages before. v0.2.51+250: до этого цикл обрывался и
+          // восстановление считалось удачным без остатка истории. Теперь
+          // это временная недоступность: место запомнено, повтор придёт.
+          throw const _RetryableException(404, '/v2/sync/pull went away');
         }
         debugPrint('CloudSync: /v2/sync/pull unusable '
             '(400/404/405), restore cannot proceed');
         return null;
       }
+
+      if (_restoreSuperseded) continue; // выход — в начале цикла
+      _restorePageSnaps.clear();
 
       // ── split this page ──
       final items = (resp['items'] as List?) ?? const [];
@@ -4208,6 +4651,7 @@ class CloudSyncService extends ChangeNotifier {
           final existing = await _db.getSnapshotByClientUuid(uuid);
           if (existing != null) {
             sSkipUuid++;
+            _restorePageSnaps.add(existing.id);
             if (await _relinkPulledSnapshot(existing, data, tripIdMap)) {
               sRelinked++;
             }
@@ -4226,6 +4670,7 @@ class CloudSyncService extends ChangeNotifier {
               .getSingleOrNull();
           if (existing != null) {
             sSkipLegacy++;
+            _restorePageSnaps.add(existing.id);
             continue;
           }
         }
@@ -4234,9 +4679,9 @@ class CloudSyncService extends ChangeNotifier {
         // Карта страницы по одному номеру больше не идёт первой: номера
         // разных устройств совпадают.
         final mappedTripId = await _resolveSnapshotTripId(data, tripIdMap);
-        await _db
+        _restorePageSnaps.add(await _db
             .into(_db.snapshots)
-            .insert(_snapshotCompanionFromJson(data, tripId: mappedTripId));
+            .insert(_snapshotCompanionFromJson(data, tripId: mappedTripId)));
         if (mappedTripId == null) _noteSnapWait(data);
         si++;
       }
@@ -4265,6 +4710,7 @@ class CloudSyncService extends ChangeNotifier {
       }
 
       pages++;
+      if (_restoreSuperseded) continue; // место и отметки — уже не наши
 
       // ── B2: the page is IN Drift; only now move the cursor ──
       final next = resp['next_since'];
@@ -4274,6 +4720,12 @@ class CloudSyncService extends ChangeNotifier {
       }
       await prefs.setString(_kPullTripMap, jsonEncode(_pullTripMap));
       await _saveSnapWait(prefs);
+      await _markRestoredPushed(
+          prefs, await _db.getAllTrips(), restoredTripIds, splitBehindCloud);
+      await _noteLateSnapshots(prefs);
+      _restoreMaxCtid = maxCtid;
+      await prefs.setInt(_kRestoreMaxCtid, maxCtid);
+      _restoreRetryN = 0;
 
       _restoreProgress = snap(pages == 1 ? 'trips' : 'snapshots');
       notifyListeners();
@@ -4283,6 +4735,11 @@ class CloudSyncService extends ChangeNotifier {
       // re-pull the same page forever.
       if (resp['has_more'] != true || next is! int || next <= since) break;
       since = next;
+      if (_restoreSuperseded) continue;
+      // Последним: до этой строки страница при повторе пройдёт заново.
+      // Строки узнаются по uuid, найденные снимки уходят из списка своих.
+      _restoreSince = next;
+      await prefs.setInt(_kRestoreSince, next);
     }
 
     await _raiseTripIdFloor(maxCtid);
@@ -4300,13 +4757,111 @@ class CloudSyncService extends ChangeNotifier {
     return (tripsFetched, ti, snapsFetched, si);
   }
 
+  /// Курсоры отправки и водяные знаки uuid — за последние локальные
+  /// строки. Зовут успешное восстановление и владелец, включивший отправку
+  /// после неисправимой ошибки.
+  Future<void> _advancePastRestored(SharedPreferences prefs) async {
+    // Свои снимки, появившиеся после последней страницы: курсор ниже
+    // встанет и за ними.
+    await _noteLateSnapshots(prefs);
+    // ── Cursor advancement ──
+    // After restore, push cursors must skip everything currently
+    // in Drift, including (a) newly inserted restored rows and
+    // (b) any pre-existing rows that were on this device before
+    // Restore. Otherwise the next push would replay them under
+    // the restored identity, and the server would dedupe most
+    // (old_device_id, client_*_id) collisions silently.
+    final allTrips = await _db.getAllTrips();
+    final maxTripId = allTrips.isEmpty
+        ? 0
+        : allTrips.map((t) => t.id).reduce((a, b) => a > b ? a : b);
+    // v0.1.49+148: MAX(id) directly. The old getRecentSnapshots(limit:1)
+    // proxy picked the row with the newest captured_at — a live HAL
+    // snapshot written mid-restore (the HAL writer runs outside the +126
+    // barrier) owns that with a mid-range id, so the cursor/watermark
+    // stopped UNDER the restored tail (19.07: wm 1105 of 1865 → 760
+    // uuid-mapping conflicts + a re-push window).
+    final maxSnapId = await _db.maxSnapshotId();
+    _cursorTrip = maxTripId;
+    _cursorSnapshot = maxSnapId;
+    await prefs.setInt(_kCursorTrip, _cursorTrip);
+    await prefs.setInt(_kCursorSnapshot, _cursorSnapshot);
+
+    // v0.1.29+123: advance the uuid-mapping watermarks too, mirroring
+    // the push-cursor advancement above. Restored rows are already
+    // uuid-known to the server (the pull delivered them BY uuid) —
+    // mapping them again under their NEW local Drift ids is exactly
+    // what produced the field conflicts (2026-07-04: trips=50,
+    // snapshots=13; 2026-07-05 fresh-install restore: trips=50,
+    // snapshots=873+315): after any restore, local autoincrement id ≠
+    // original client_*_id, so the mapping POST pairs a server
+    // client_id with a uuid belonging to a DIFFERENT row →
+    // first-write-wins conflict on every restored row. Entities the
+    // restore never touches (sweeps/livelogs/canmonitor) keep their
+    // watermarks — their local ids didn't shift. Sits in the common
+    // success block, which since +165 is the only path there is.
+    _uuidMapWm['trips'] = maxTripId;
+    _uuidMapWm['snapshots'] = maxSnapId;
+    await prefs.setInt('${_kUuidMapWmPrefix}trips', maxTripId);
+    await prefs.setInt('${_kUuidMapWmPrefix}snapshots', maxSnapId);
+  }
+
+  /// Поездки, пришедшие из облака, отмечаются отправленными.
+  ///
+  /// v0.1.29+20: restored trips with endedAt != null are already on the
+  /// server (the restore loop fetched them from there) and would be
+  /// duplicates if re-pushed. Trips with endedAt == null are the
+  /// half-finalized ones we WANT to re-push once the client recomputes
+  /// aggregates; leaving them out of the set ensures that.
+  ///
+  /// v0.2.27+226: только поездки, которые этот Restore вставил или нашёл в
+  /// облаке. Раньше отмечались ВСЕ локальные закрытые, и локальная поездка,
+  /// которой в облаке нет, не уходила никогда. Restore не сдвигает id
+  /// существующих строк, поэтому список повторной отправки остаётся как
+  /// есть — его очистка в +225 и сорвала отправку разделения после
+  /// спаривания (диагноз 06.11). Найденные поездки, чьё разделение облако
+  /// не знает, встают в список.
+  ///
+  /// v0.2.51+250: на каждой странице. До этого сбой посреди страниц терял
+  /// все отметки, и после включения уходила вся история.
+  Future<void> _markRestoredPushed(
+      SharedPreferences prefs,
+      List<Trip> allTrips,
+      Set<int> restoredTripIds,
+      Set<int> splitBehindCloud) async {
+    if (restoredTripIds.isEmpty) return;
+    for (final t in allTrips) {
+      if (t.endedAt != null && restoredTripIds.contains(t.id)) {
+        _pushedTripIds.add(t.id);
+      }
+    }
+    await prefs.setString(_kPushedTripIds,
+        jsonEncode(_pushedTripIds.toList()));
+    if (splitBehindCloud.isNotEmpty) {
+      _queueCloudBehind(splitBehindCloud);
+      await _saveRepushTripIds(prefs);
+      debugPrint('CloudSync: restore — ${splitBehindCloud.length} trip(s) '
+          'with energy split missing in the cloud queued for re-send '
+          '(re-send list ${_repushTripIds.length})');
+    }
+    // Отмеченное сохранено; следующая страница начинает со своих.
+    restoredTripIds.clear();
+    splitBehindCloud.clear();
+  }
+
   Future<void> startRestore({required String oldClientToken}) async {
-    if (isRestoring) return;
+    // Одна попытка за раз: пока первая ждёт идущую отправку, isRestoring
+    // ещё false. Спаривание за это время её поколением отменит, и по
+    // новому токену пойдёт следующая ([_resumeIfSuperseded]).
+    if (isRestoring || _restoreInProgress) return;
+    _restoreRetryTimer?.cancel();
+    _restoreLastTry = Stopwatch()..start();
 
     // v0.1.29+126: raise the restore barrier FIRST — syncOnce refuses
     // to start while it is up (see the guard there). Cleared on every
     // exit path (two early error returns + the finally).
     _restoreInProgress = true;
+    _restoreRunGen = _restoreGen;
 
     // …and wait out any syncOnce already in flight, bounded: pushes
     // racing a half-restored DB under mixed identity/cursors are
@@ -4327,6 +4882,7 @@ class CloudSyncService extends ChangeNotifier {
     _restoreCancelRequested = false;
     _restoreStatus = CloudRestoreStatus.preflight;
     _restoreError = null;
+    if (!_restorePending) _restoreIssue = null;
     _restoreProgress = const CloudRestoreProgress(phase: 'trips');
     notifyListeners();
 
@@ -4334,10 +4890,11 @@ class CloudSyncService extends ChangeNotifier {
     final String newDeviceId;
     try {
       newDeviceId = await probeRestoreToken(trimmed);
+      if (_restoreSuperseded) throw const _RestoreSuperseded();
     } catch (e) {
-      _restoreError = e.toString();
-      _restoreStatus = CloudRestoreStatus.error;
+      await _noteRestoreFailure(e, trimmed);
       _restoreInProgress = false; // v0.1.29+126: drop the barrier
+      _resumeIfSuperseded();
       notifyListeners();
       return;
     }
@@ -4347,19 +4904,28 @@ class CloudSyncService extends ChangeNotifier {
     // with stale state.
     try {
       await _secureStorage.write(key: _kTokenKey, value: trimmed);
+      // Поколение растёт ДО записи или удаления токена (спаривание,
+      // регистрация, отключение): их запись идёт после нашей и остаётся.
+      if (_restoreSuperseded) throw const _RestoreSuperseded();
     } catch (e) {
-      _restoreError = 'Secure storage write failed: $e';
-      _restoreStatus = CloudRestoreStatus.error;
+      await _noteRestoreFailure('Secure storage write failed: $e', trimmed);
       _restoreInProgress = false; // v0.1.29+126: drop the barrier
+      _resumeIfSuperseded();
       notifyListeners();
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kDeviceId, newDeviceId);
     _clientToken = trimmed;
     _deviceId = newDeviceId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kDeviceId, newDeviceId);
     _consecutiveAuthFailures = 0;
     _announceClientToken('restore');
+    // v0.2.51+250: тот же токен — продолжение с места остановки; другой
+    // или первое восстановление — с начала.
+    if (!_restorePending || _restoreToken != trimmed) {
+      await _markRestorePending(trimmed);
+      _restoreRunGen = _restoreGen;
+    }
 
     _restoreStatus = CloudRestoreStatus.fetching;
     notifyListeners();
@@ -4391,88 +4957,28 @@ class CloudSyncService extends ChangeNotifier {
       // full one — exactly the failure mode +164 was built to end.
       final v2 = await _tryRestoreViaSyncPullV2(
           tripIdMap, restoredTripIds, splitBehindCloud);
-      if (_restoreStatus == CloudRestoreStatus.cancelled) return;
+      if (_restoreSuperseded) {
+        _restoreStatus = CloudRestoreStatus.idle;
+        return;
+      }
+      if (_restoreStatus == CloudRestoreStatus.cancelled) {
+        await _saveRestoreIssue(CloudRestoreIssue.cancelled);
+        return;
+      }
       if (v2 == null) {
-        // Unusable on the FIRST page (mid-run losses break out and
-        // keep what landed — see the page loop). Nothing to restore
+        // Unusable on the FIRST page (mid-run losses throw and are
+        // retried — see the page loop). Nothing to restore
         // from, and staying silent would look like an empty cloud.
         _restoreError = 'Server does not serve /v2/sync/pull';
         _restoreStatus = CloudRestoreStatus.error;
+        await _saveRestoreIssue(CloudRestoreIssue.failed);
         notifyListeners();
         return;
       }
 
-      // ── Cursor advancement ──
-      // After restore, push cursors must skip everything currently
-      // in Drift, including (a) newly inserted restored rows and
-      // (b) any pre-existing rows that were on this device before
-      // Restore. Otherwise the next push would replay them under
-      // the restored identity, and the server would dedupe most
-      // (old_device_id, client_*_id) collisions silently.
-      final allTrips = await _db.getAllTrips();
-      final maxTripId = allTrips.isEmpty
-          ? 0
-          : allTrips.map((t) => t.id).reduce((a, b) => a > b ? a : b);
-      // v0.1.49+148: MAX(id) directly. The old getRecentSnapshots(limit:1)
-      // proxy picked the row with the newest captured_at — a live HAL
-      // snapshot written mid-restore (the HAL writer runs outside the +126
-      // barrier) owns that with a mid-range id, so the cursor/watermark
-      // stopped UNDER the restored tail (19.07: wm 1105 of 1865 → 760
-      // uuid-mapping conflicts + a re-push window).
-      final maxSnapId = await _db.maxSnapshotId();
-      _cursorTrip = maxTripId;
-      _cursorSnapshot = maxSnapId;
-      await prefs.setInt(_kCursorTrip, _cursorTrip);
-      await prefs.setInt(_kCursorSnapshot, _cursorSnapshot);
-
-      // v0.1.29+123: advance the uuid-mapping watermarks too, mirroring
-      // the push-cursor advancement above. Restored rows are already
-      // uuid-known to the server (the pull delivered them BY uuid) —
-      // mapping them again under their NEW local Drift ids is exactly
-      // what produced the field conflicts (2026-07-04: trips=50,
-      // snapshots=13; 2026-07-05 fresh-install restore: trips=50,
-      // snapshots=873+315): after any restore, local autoincrement id ≠
-      // original client_*_id, so the mapping POST pairs a server
-      // client_id with a uuid belonging to a DIFFERENT row →
-      // first-write-wins conflict on every restored row. Entities the
-      // restore never touches (sweeps/livelogs/canmonitor) keep their
-      // watermarks — their local ids didn't shift. Sits in the common
-      // success block, which since +165 is the only path there is.
-      _uuidMapWm['trips'] = maxTripId;
-      _uuidMapWm['snapshots'] = maxSnapId;
-      await prefs.setInt('${_kUuidMapWmPrefix}trips', maxTripId);
-      await prefs.setInt('${_kUuidMapWmPrefix}snapshots', maxSnapId);
-
-      // v0.1.29+20: restored trips with endedAt != null are already on
-      // the server (the restore loop fetched them from there) and
-      // would be duplicates if re-pushed. Add to the pushed set so
-      // _syncTrips skips them. Trips with endedAt == null are the
-      // half-finalized ones we WANT to re-push once the client
-      // recomputes aggregates (e.g. via _finalizeTripFromLastKnown);
-      // leaving them out of the set ensures that future re-push.
-      //
-      // v0.2.27+226: только поездки, которые этот Restore вставил или
-      // нашёл в облаке. Раньше отмечались ВСЕ локальные закрытые, и
-      // локальная поездка, которой в облаке нет, не уходила никогда.
-      // Restore не сдвигает id существующих строк (он их не трогает, а
-      // вставляет новые), поэтому список повторной отправки остаётся как
-      // есть — его очистка в +225 и сорвала отправку разделения после
-      // спаривания (диагноз 06.11). Найденные поездки, чьё разделение
-      // облако не знает, встают в список.
-      for (final t in allTrips) {
-        if (t.endedAt != null && restoredTripIds.contains(t.id)) {
-          _pushedTripIds.add(t.id);
-        }
-      }
-      await prefs.setString(_kPushedTripIds,
-          jsonEncode(_pushedTripIds.toList()));
-      if (splitBehindCloud.isNotEmpty) {
-        _queueCloudBehind(splitBehindCloud);
-        await _saveRepushTripIds(prefs);
-        debugPrint('CloudSync: restore — ${splitBehindCloud.length} trip(s) '
-            'with energy split missing in the cloud queued for re-send '
-            '(re-send list ${_repushTripIds.length})');
-      }
+      // Отметки «отправлена» и список повторной отправки уже сохранены
+      // постранично ([_markRestoredPushed]).
+      await _advancePastRestored(prefs);
 
       _restoreStatus = CloudRestoreStatus.done;
       // v0.1.65+164 (B4) → +165: the v2 path filled _restoreProgress
@@ -4496,8 +5002,6 @@ class CloudSyncService extends ChangeNotifier {
       _lastRestoreAt = DateTime.now();
       await prefs.setInt(
           _kLastRestoreAt, _lastRestoreAt!.millisecondsSinceEpoch);
-      await prefs.remove(_kLastRestoreError);
-      _restoreError = null;
 
       // v0.1.65+164 (B5): PERSIST the outcome, don't just log it.
       //
@@ -4508,7 +5012,7 @@ class CloudSyncService extends ChangeNotifier {
       // is that the ring is per-process: a restore that ran on a
       // previous launch leaves nothing behind, which is exactly why
       // the 26.07 export had no restore line. Error and timestamp
-      // already survive (_kLastRestoreError / _kLastRestoreAt); the
+      // already survive (since +250 the reason: _kRestorePending); the
       // success counters did not. Now they do, and the diag dump
       // reads them (B6).
       final p = _restoreProgress;
@@ -4529,20 +5033,31 @@ class CloudSyncService extends ChangeNotifier {
       // restore ran from an already-registered state (rare —
       // someone wanting to merge histories), _enabled was true
       // anyway and this is a no-op write.
-      _enabled = true;
-      await prefs.setBool(_kEnabled, true);
+      //
+      // v0.2.51+250: пока шла эта попытка, владелец мог спариться заново
+      // или отключиться — тогда включать нечего (см. finally). Сначала
+      // «включено», потом снятие отметки: смерть процесса между ними
+      // повторит последнюю страницу, а не оставит всё выключенным.
+      if (!_restoreSuperseded) {
+        _enabled = true;
+        await prefs.setBool(_kEnabled, true);
+        await _clearRestorePending(prefs);
+      }
       _lastError = null;
       await prefs.remove(_kLastError);
       _recomputeStatus();
     } catch (e) {
-      _restoreError = e.toString();
-      _restoreStatus = CloudRestoreStatus.error;
-      try {
-        await prefs.setString(_kLastRestoreError, _restoreError!);
-      } catch (_) {
-        // prefs write failure during error path — already bad, just log.
-        debugPrint('CloudSync: could not persist restore error');
+      if (!_restoreSuperseded) {
+        // Страница могла примениться наполовину: её строки — из облака.
+        try {
+          await _markRestoredPushed(
+              prefs, await _db.getAllTrips(), restoredTripIds, splitBehindCloud);
+          await _noteLateSnapshots(prefs);
+        } catch (e2) {
+          debugPrint('CloudSync: partial page marks not saved ($e2)');
+        }
       }
+      await _noteRestoreFailure(e, trimmed);
     } finally {
       // v0.1.29+126: drop the barrier BEFORE restarting the timers —
       // the immediate syncOnce kicked by _restartTimers below is the
@@ -4553,12 +5068,12 @@ class CloudSyncService extends ChangeNotifier {
       // v0.1.29+18: was `wasEnabled && isRegistered` — after the
       // success-path `_enabled = true` flip above, this is now the
       // same condition used everywhere else (`isRegistered && _enabled`).
-      // On error / cancel from a previously-disconnected restore,
-      // _enabled was never flipped, so timers stay off — we don't
-      // chase a possibly-half-committed identity.
+      // On error / cancel _enabled is false (_markRestorePending), so
+      // the push timers stay off until the restore is finished.
       if (isRegistered && _enabled) {
         _restartTimers();
       }
+      _resumeIfSuperseded();
       await _recomputeStats();
       notifyListeners();
     }
@@ -4619,12 +5134,12 @@ class CloudSyncService extends ChangeNotifier {
         if (delay == null) {
           throw const _RetryableException(408, 'client timeout');
         }
-        await Future<void>.delayed(delay);
+        await _sleep(delay);
         continue;
       } on SocketException {
         final delay = _retryBackoff[attempt - 1];
         if (delay == null) rethrow;
-        await Future<void>.delayed(delay);
+        await _sleep(delay);
         continue;
       } on http.ClientException catch (e) {
         // v0.1.65+164 (B0): THE root cause of the 24–26.07 restore
@@ -4644,7 +5159,7 @@ class CloudSyncService extends ChangeNotifier {
         if (delay == null) rethrow;
         debugPrint('CloudSync: transport abort on $path attempt '
             '$attempt (${e.message}) — retrying in ${delay.inSeconds}s');
-        await Future<void>.delayed(delay);
+        await _sleep(delay);
         continue;
       }
 
@@ -4679,7 +5194,7 @@ class CloudSyncService extends ChangeNotifier {
         if (delay == null) {
           throw _RetryableException(code, _briefBody(resp.body));
         }
-        await Future<void>.delayed(delay);
+        await _sleep(delay);
         continue;
       }
       // v0.1.29+121 (C5): see the v2Probe doc on the signature. NOTE for
@@ -5129,9 +5644,15 @@ class CloudSyncService extends ChangeNotifier {
       final maxCanMon = canMonitors.isEmpty
           ? 0
           : canMonitors.map((s) => s.id).reduce((a, b) => a > b ? a : b);
+      // v0.2.51+250: плюс свои снимки ниже курсора (_snapLate). Пока
+      // восстановление не закончено, выше курсора лежат и строки из
+      // облака — тогда счёт идёт от границы разобранных.
+      final int sentUpTo =
+          _restorePending ? _restoreSnapMark : _cursorSnapshot;
+      final int aboveCursor = maxSnap > sentUpTo ? maxSnap - sentUpTo : 0;
       _stats = CloudSyncStats(
         pendingTrips: pendingTrips,
-        pendingSnapshots: (maxSnap - _cursorSnapshot).clamp(0, 1 << 30),
+        pendingSnapshots: _snapLate.length + aboveCursor,
         pendingSweeps: (maxSweep - _cursorSweep).clamp(0, 1 << 30),
         pendingLiveLogs: (maxLog - _cursorLiveLog).clamp(0, 1 << 30),
         pendingCanMonitors:
@@ -5373,7 +5894,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.50+249';
+  Future<String> _readAppVersion() async => '0.2.51+250';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────
@@ -5383,6 +5904,19 @@ class _BridgeException implements Exception {
   const _BridgeException(this.message);
   @override
   String toString() => message;
+}
+
+/// v0.2.51+250: пока попытка ждала, учётные данные сменились
+/// ([CloudSyncService._restoreGen]).
+class _RestoreSuperseded implements Exception {
+  const _RestoreSuperseded();
+}
+
+/// v0.2.51+250: проверка токена ответила не 200. Код нужен, чтобы отличить
+/// отказ от временной недоступности ([CloudRestoreIssue]).
+class _ProbeException extends _BridgeException {
+  final int code;
+  const _ProbeException(this.code, super.message);
 }
 
 /// v0.1.34+133: data-plane approval gate (server SPEC §2). Carries the

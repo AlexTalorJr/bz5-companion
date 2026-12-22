@@ -1399,7 +1399,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               ),
             ),
           ],
-          if (cs.restoreError != null && !cs.isRestoring) ...[
+          if (cs.restoreIssueKey != null && !cs.isRestoring) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(8),
@@ -1408,7 +1408,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                '${S.of('cloud.last_restore')}: ${cs.restoreError!}',
+                S.of(cs.restoreIssueKey!),
                 style: TextStyle(fontSize: 12, color: context.colors.fg.orange),
               ),
             ),
@@ -1557,7 +1557,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                 ),
               ),
             ],
-            if (cs.restoreError != null && !cs.isRestoring) ...[
+            if (cs.restoreIssueKey != null && !cs.isRestoring) ...[
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.all(8),
@@ -1566,7 +1566,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  '${S.of('cloud.last_restore')}: ${cs.restoreError!}',
+                  S.of(cs.restoreIssueKey!),
                   style: TextStyle(fontSize: 12, color: context.colors.fg.orange),
                 ),
               ),
@@ -1579,14 +1579,20 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             OutlinedButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
               label: Text(S.of('cloud.sync_now')),
-              onPressed: cs.status == CloudSyncStatus.syncing || cs.isRestoring
+              // +250: пока восстановление не закончено, отправки нет —
+              // кнопки не обещают её, причина стоит строкой выше.
+              onPressed: cs.status == CloudSyncStatus.syncing ||
+                      cs.isRestoring ||
+                      cs.restorePending
                   ? null
                   : () => cs.syncOnce(reason: 'manual-button'),
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.replay, size: 18),
               label: Text(S.of('cloud.force_resync')),
-              onPressed: cs.status == CloudSyncStatus.syncing || cs.isRestoring
+              onPressed: cs.status == CloudSyncStatus.syncing ||
+                      cs.isRestoring ||
+                      cs.restorePending
                   ? null
                   : () => _confirmAndForceResync(context, cs),
             ),
@@ -2158,9 +2164,9 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                           .replaceFirst('{a}', '${p.snapshotsInserted}')
                           .replaceFirst('{b}', '${p.snapshotsFetched}'),
                       style: const TextStyle(fontSize: 13)),
-                  if (watched.restoreError != null) ...[
+                  if (isDone && watched.restoreIssueKey != null) ...[
                     const SizedBox(height: 8),
-                    Text(watched.restoreError!,
+                    Text(S.of(watched.restoreIssueKey!),
                         style: TextStyle(
                             fontSize: 12, color: ctx.colors.fg.redAccent)),
                   ],

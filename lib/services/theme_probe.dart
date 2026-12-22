@@ -8,6 +8,13 @@
 //   ThemeProbe: uiMode changed uimode=… uimgr=…
 //   ThemeProbe: time changed action=… jump=…ms tz=… off=…
 //   ThemeProbe: location check <итог>        — кнопка в диагностике
+//   LocProbe: gps en=false sub=ok fix=yes t=12s age=0s acc=5
+//   LocProbe: network en=false sub=ok fix=none disabled_cb=yes
+//   LocProbe: sec mode=3 allowed=null black=null white=error(…)
+//     — v0.2.51+250, проба источников независимо от их флага (en). sub —
+//     исход подписки, disabled_cb — был вызов «источник выключен». sec —
+//     ключи Settings.Secure: null — ключ не задан, error — прочитать не
+//     дали, и это НЕ пустой список.
 //
 // Координат в строках нет и быть не может: Kotlin их не отдаёт.
 import 'dart:async';
@@ -25,9 +32,9 @@ class ThemeProbe {
   /// на каждый такой возврат вытеснила бы из кольца app_log остальное.
   static const int kResumeGapMs = 60000;
 
-  /// Ожидание кнопки: запрос разрешения плюс до 30 с на точку от
-  /// провайдера. Дольше — экран перестаёт ждать, кнопка снова доступна.
-  static const Duration kCheckTimeout = Duration(seconds: 100);
+  /// Ожидание кнопки: запрос разрешения (до 90 с) плюс до 60 с пробы и
+  /// запас. Дольше — экран перестаёт ждать, кнопка снова доступна.
+  static const Duration kCheckTimeout = Duration(seconds: 160);
 
   static Stopwatch? _lastLog;
 
@@ -59,6 +66,7 @@ class ThemeProbe {
       final now = DateTime.now();
       m['dart_tz'] = now.timeZoneName;
       m['dart_off_min'] = now.timeZoneOffset.inMinutes;
+      if (_lastCheck != null) m['loc_probe'] = _lastCheck;
       return m;
     } catch (e) {
       debugPrint('ThemeProbe: snapshot failed — $e');
@@ -82,23 +90,50 @@ class ThemeProbe {
     return m;
   }
 
-  /// Кнопка «Проверить местоположение». Возвращает строку итога (она же
-  /// уходит в app_log).
+  /// Итог последней пробы этого процесса — в metadata.json экспорта
+  /// ([snapshot]). Процесс умер — итога нет, строки остаются только в
+  /// журнале того же процесса: экспорт делается в том же сеансе.
+  static Map<String, dynamic>? _lastCheck;
+
+  /// Кнопка «Проверить местоположение». Возвращает строки итога (они же
+  /// уходят в app_log): первая — снимок, дальше `LocProbe: …`.
   static Future<String> checkLocation() async {
     String line;
+    var probe = const <String>[];
     try {
       final raw = await _ch
           .invokeMethod<Object?>('checkLocation')
           .timeout(kCheckTimeout);
       final m = _deep(raw);
-      line = m is Map<String, dynamic> ? checkLine(m) : 'error=no answer';
+      if (m is Map<String, dynamic>) {
+        line = checkLine(m);
+        probe = probeLines(m);
+        if (probe.isNotEmpty) {
+          _lastCheck = <String, dynamic>{
+            'at': DateTime.now().toIso8601String(),
+            'fixes': m['fixes'],
+            'sec': m['sec'],
+          };
+        }
+      } else {
+        line = 'error=no answer';
+      }
     } on TimeoutException {
       line = 'error=timeout';
     } catch (e) {
       line = 'error=$e';
     }
     debugPrint('ThemeProbe: location check $line');
-    return line;
+    for (final l in probe) {
+      debugPrint(l);
+    }
+    return [line, ...probe].join('\n');
+  }
+
+  /// Экран диагностики закрыт: Kotlin снимает подписки идущей пробы, её
+  /// ответ — error=cancelled.
+  static void cancelCheck() {
+    _ch.invokeMethod<void>('cancelCheck').catchError((_) {});
   }
 
   // ── форматирование (чистые функции, покрыты тестом) ──
@@ -151,12 +186,21 @@ class ThemeProbe {
         'granted=${m['granted'] ?? '-'}');
     final snap = m['snapshot'];
     if (snap is Map<String, dynamic>) b.write(' ${describe(snap)}');
-    final fx = m['fixes'];
-    if (fx is List) {
-      b.write(' fixes=');
-      b.write(fx.whereType<Map>().map(_fix).join(','));
-    }
     return b.toString();
+  }
+
+  /// Строки `LocProbe:` — по одной на источник и одна на ключи системы.
+  /// Пусто, если проба не дошла до источников (отказ, отмена, ошибка).
+  @visibleForTesting
+  static List<String> probeLines(Map<String, dynamic> m) {
+    final fx = m['fixes'];
+    if (m['ok'] != true || fx is! List) return const [];
+    final sec = m['sec'];
+    return [
+      for (final f in fx.whereType<Map>()) 'LocProbe: ${_fix(f)}',
+      if (sec is Map)
+        'LocProbe: sec ${sec.entries.map((e) => '${e.key}=${_secure(e.value)}').join(' ')}',
+    ];
   }
 
   @visibleForTesting
@@ -189,10 +233,25 @@ class ThemeProbe {
   }
 
   static String _fix(Map f) {
-    final r = '${f['fix'] ?? '-'}';
-    if (r != 'ok') return '${f['name']}:$r';
-    return '${f['name']}:ok/${f['after_ms'] ?? '?'}ms/'
-        '${f['acc_m'] ?? '?'}m/${f['age_s'] ?? '?'}s';
+    final b = StringBuffer('${f['name']} en=${f['en'] ?? '-'} '
+        'sub=${f['sub'] ?? '-'} fix=${f['fix'] ?? '-'}');
+    if (f['fix'] == 'yes') {
+      b.write(' t=${f['t_s'] ?? '?'}s age=${f['age_s'] ?? '?'}s '
+          'acc=${f['acc_m'] ?? '?'}');
+    }
+    if (f['disabled_cb'] == true) b.write(' disabled_cb=yes');
+    return b.toString();
+  }
+
+  /// Значение, «ключ не задан» и ошибка чтения — три разных вида. Пустая
+  /// строка видна кавычками.
+  static String _secure(Object? v) {
+    if (v is! Map) return '-';
+    return switch (v['state']) {
+      'ok' => '${v['value']}'.isEmpty ? '""' : '${v['value']}',
+      'null' => 'null',
+      _ => 'error(${v['value'] ?? '-'})',
+    };
   }
 
   /// Канал отдаёт Map<Object?, Object?> и List<Object?>; для строк и

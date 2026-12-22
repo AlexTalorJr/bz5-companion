@@ -42,14 +42,21 @@
 // голове: после переустановки режим auto приезжает в архиве, а
 // разрешение — нет. При запуске и возврате из фона —
 // обновление без вопроса, если кэш старше 24 ч. Ответ, пришедший после
-// смены режима, отбрасывается по номеру поколения запроса.
+// смены режима, отбрасывается по номеру поколения запроса. Точка не
+// пришла за срок — ещё ОДИН запрос через geoRetryAfter, пока приложение на
+// экране (v0.2.51+250): после включения головы GPS ловит небо не сразу.
+// Следующий повтор — только после нового возврата из фона или выбора.
 //
 // Изоляция: сервис не знает HAL, подключение и облако (гейт DV) — голова
 // и часы приходят колбэками из main.dart, как AA2.
 //
 // Строки app_log (координат в них нет):
 //   Theme: mode=… applied=light|dark src=sun|cache|last|default|user|system next=HH:MM|none
-//   Theme: geo src=gps|network|passive|none age=<s> (без точки — status и reason)
+//   Theme: geo src=gps|network|passive|fused age=<s> en=<флаг источника>
+//     via=last|fix — точка есть; en=false via=fix значит «флаг говорит
+//     выключен, а точка пришла»
+//   Theme: geo src=none age=- status=… reason=… prov=<источник>:en=…:sub=…,…
+//     — точки нет: у каждого источника флаг и исход подписки
 //   Theme: time changed, rescheduled src=TIME_SET|TIMEZONE_CHANGED|DATE_CHANGED|clock
 import 'dart:async';
 import 'dart:convert';
@@ -153,9 +160,13 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
   /// План Б проверяет часы не чаще, чем раз в это время.
   static const Duration clockCheckGap = Duration(seconds: 10);
 
-  /// Ожидание ответа геолокации: диалог разрешения плюс до 30 с на
-  /// точку. Дольше — запрос считается пропавшим.
-  static const Duration geoTimeout = Duration(seconds: 100);
+  /// Ожидание ответа геолокации: диалог разрешения (до 90 с,
+  /// PENDING_STALE_MS в ThemeGeo.kt) плюс до 60 с на точку и запас.
+  /// Дольше — запрос считается пропавшим.
+  static const Duration geoTimeout = Duration(seconds: 160);
+
+  /// Единственный повтор, если за срок не пришло ни одной точки.
+  static const Duration geoRetryAfter = Duration(minutes: 5);
 
   /// Смена темы анимируется (lerp AppColors).
   static const Duration animation = Duration(milliseconds: 250);
@@ -203,6 +214,10 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
   int _geoGen = 0;
   /// Поколение запроса геолокации, который ещё в пути; 0 — нет такого.
   int _geoInFlight = 0;
+  Timer? _geoRetry;
+  /// Повтор уже израсходован; возвращается запуском, возвратом из фона и
+  /// действием владельца.
+  bool _geoRetryUsed = false;
   bool _started = false;
   bool _disposed = false;
   /// Последняя строка журнала о геолокации без точки — повтор не пишется
@@ -261,6 +276,9 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
   @visibleForTesting
   bool get timerActive => _timer?.isActive ?? false;
 
+  @visibleForTesting
+  bool get geoRetryActive => _geoRetry?.isActive ?? false;
+
   // ── запуск ──
 
   /// До первого кадра (main.dart): режим, последняя тема и кэш из prefs,
@@ -300,6 +318,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+    _dropGeoRetry();
     _geoGen++;
     super.dispose();
   }
@@ -320,6 +339,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
       // ещё раз ничего не отменяет.
       _geoGen++;
       _geoInFlight = 0;
+      _dropGeoRetry();
       if (_geoStatus == 'asking') _geoStatus = _geo != null ? 'ok' : 'none';
     }
     _recompute('mode');
@@ -350,6 +370,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
         _foreground = true;
         _resetClock();
         _recompute('resume');
+        _dropGeoRetry();
         _refreshGeoIfStale();
         break;
       case AppLifecycleState.paused:
@@ -358,6 +379,8 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
         _foreground = false;
         _timer?.cancel();
         _timer = null;
+        _geoRetry?.cancel();
+        _geoRetry = null;
         break;
       case AppLifecycleState.inactive:
         break;
@@ -423,6 +446,20 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_refreshGeo(ask: false));
   }
 
+  void _dropGeoRetry() {
+    _geoRetry?.cancel();
+    _geoRetry = null;
+    _geoRetryUsed = false;
+  }
+
+  /// Один повтор на экране. Только после «за срок точки не было»: отказ,
+  /// выключенная геолокация и отсутствие службы сами не пройдут.
+  void _armGeoRetry() {
+    if (_geoRetryUsed || !_started || !_foreground) return;
+    _geoRetryUsed = true;
+    _geoRetry = Timer(geoRetryAfter, _refreshGeoIfStale);
+  }
+
   Future<void> _refreshGeo({required bool ask}) async {
     if (activeMode != 'auto') return;
     final gen = ++_geoGen;
@@ -448,7 +485,9 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
       final lon = (r['lon'] as num?)?.toDouble();
       final age = (r['age_s'] as num?)?.toInt() ?? 0;
       if (lat != null && lon != null && lat.abs() <= 90 && lon.abs() <= 180) {
-        debugPrint('Theme: geo src=${r['src']} age=$age');
+        debugPrint('Theme: geo src=${r['src']} age=$age '
+            'en=${r['en'] ?? '-'} via=${r['via'] ?? '-'}'
+            '${r['prov'] == null ? '' : ' prov=${r['prov']}'}');
         final at = _now().toUtc().subtract(Duration(seconds: age));
         final old = _geo;
         _geo = (old == null ||
@@ -469,7 +508,8 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     final miss = 'Theme: geo src=none age=- status=${status ?? 'no_answer'}'
-        ' reason=${r?['reason'] ?? '-'}';
+        ' reason=${r?['reason'] ?? '-'}'
+        '${r?['prov'] == null ? '' : ' prov=${r!['prov']}'}';
     if (miss != _lastGeoMiss) {
       _lastGeoMiss = miss;
       debugPrint(miss);
@@ -479,6 +519,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
       'no_perm' => 'no_perm',
       _ => _geo != null ? 'ok' : 'none',
     };
+    if (r?['reason'] == 'timeout') _armGeoRetry();
     _recompute('geo');
   }
 

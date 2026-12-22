@@ -2281,6 +2281,16 @@ class AppDatabase extends _$AppDatabase {
     return row.read<int>('m');
   }
 
+  /// v0.2.51+250: id снимков выше [id], по возрастанию.
+  Future<List<int>> snapshotIdsAfter(int id) async {
+    final rows = await customSelect(
+      'SELECT id FROM snapshots WHERE id > ? ORDER BY id',
+      variables: [Variable.withInt(id)],
+      readsFrom: {snapshots},
+    ).get();
+    return [for (final r in rows) r.read<int>('id')];
+  }
+
   Future<List<Snapshot>> getRecentSnapshots({int limit = 1000}) {
     return (select(snapshots)
           ..orderBy(

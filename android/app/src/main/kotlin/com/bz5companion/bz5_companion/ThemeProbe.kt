@@ -53,11 +53,20 @@ class ThemeProbe(
         /** Свой код запроса: не пересекается с REQ_STORAGE_PERM (0x5A11)
          *  и BYDAUTO-разрешениями. */
         const val REQ_COARSE = 0x5A12
-        /** Ожидание одной точки от провайдера. */
-        private const val FIX_TIMEOUT_MS = 30_000L
+        /** Срок пробы: холодный старт GPS под открытым небом. */
+        private const val FIX_TIMEOUT_MS = 60_000L
+        private const val UPDATE_MS = 1_000L
+        /** Имя в журнале → ключ Settings.Secure. Списки сравниваются
+         *  системой с НАЧАЛОМ имени пакета. */
+        private val SECURE_KEYS = listOf(
+            "mode" to "location_mode",
+            "allowed" to "location_providers_allowed",
+            "black" to "locationPackagePrefixBlacklist",
+            "white" to "locationPackagePrefixWhitelist"
+        )
         /** Запрос разрешения без ответа дольше этого считается брошенным
          *  (диалог не показался), следующее нажатие начинает заново. */
-        private const val PENDING_STALE_MS = 60_000L
+        private const val PENDING_STALE_MS = 90_000L
     }
 
     /** Настенные минус монотонные часы. Разница двух значений — скачок
@@ -67,6 +76,8 @@ class ThemeProbe(
     private var receiverOn = false
     private var pendingCheck: MethodChannel.Result? = null
     private var pendingAt = 0L
+    /** Идущая проба: снять подписки; true — ещё и ответить «отменено». */
+    private var cancelRun: ((Boolean) -> Unit)? = null
 
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -107,15 +118,24 @@ class ThemeProbe(
     }
 
     fun stop() {
+        // Ответ, которого уже не будет: движок уходит, Dart-сторона
+        // перестала ждать вместе с ним. Подписки пробы снимаются.
+        pendingCheck = null
+        cancelRun?.invoke(false)
         if (!receiverOn) return
         receiverOn = false
         try {
             activity.unregisterReceiver(timeReceiver)
         } catch (_: Throwable) {
         }
-        // Ответ, которого уже не будет: движок уходит, Dart-сторона
-        // перестала ждать вместе с ним.
+    }
+
+    /** Экран диагностики закрыт: проба больше никому не нужна. */
+    private fun cancelCheck() {
+        val pending = pendingCheck
         pendingCheck = null
+        pending?.success(mapOf<String, Any?>("ok" to false, "error" to "cancelled"))
+        cancelRun?.invoke(true)
     }
 
     /** onConfigurationChanged приходит на любую смену конфигурации
@@ -135,6 +155,10 @@ class ThemeProbe(
         when (method) {
             "snapshot" -> result.success(snapshot())
             "checkLocation" -> checkLocation(result)
+            "cancelCheck" -> {
+                cancelCheck()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -242,10 +266,14 @@ class ThemeProbe(
     /**
      * Кнопка «Проверить местоположение». Без разрешения — один запрос
      * COARSE и FINE (+249); ответ системы приходит в [onPermissionResult]. С разрешением
-     * — снимок и по одной точке от `gps` и `network` (что включено), до
+     * — снимок и проба всех источников ([requestFixes]), до
      * [FIX_TIMEOUT_MS]. Ответ Dart-стороне ровно один в любом исходе.
      */
     private fun checkLocation(result: MethodChannel.Result) {
+        if (cancelRun != null) {
+            result.success(mapOf<String, Any?>("ok" to false, "error" to "busy"))
+            return
+        }
         val busy = pendingCheck
         if (busy != null) {
             if (SystemClock.elapsedRealtime() - pendingAt < PENDING_STALE_MS) {
@@ -303,83 +331,136 @@ class ThemeProbe(
         return true
     }
 
+    /** Скрытые ключи системы. Три разных исхода: значение, ключ не задан
+     *  (null) и ошибка чтения — ошибка НЕ означает пустой список. */
+    private fun secure(key: String): Map<String, Any?> = try {
+        val v = Settings.Secure.getString(activity.contentResolver, key)
+        if (v == null) mapOf("state" to "null") else mapOf("state" to "ok", "value" to v)
+    } catch (t: Throwable) {
+        mapOf("state" to "error", "value" to t.javaClass.simpleName)
+    }
+
+    /**
+     * v0.2.51+250 — ПРОБА ИСТОЧНИКОВ (просьба Друга 3 от 22.12). Подписка
+     * на gps, network, passive и fused НЕЗАВИСИМО от isProviderEnabled:
+     * на голове BZ5 флаг false у всех, и надо узнать, приходит ли точка
+     * при этом. По каждому источнику: флаг, исход подписки, первая точка
+     * (через сколько секунд, возраст, точность), был ли вызов
+     * onProviderDisabled. Ждём все источники до [FIX_TIMEOUT_MS]; раньше
+     * — только если каждый уже дал точку или отказал в подписке.
+     */
     private fun requestFixes(result: MethodChannel.Result, asked: Boolean) {
         val snap = snapshot()
-        val lm = locationManager()
-        val fixes = LinkedHashMap<String, Map<String, Any?>>()
-        val wanted = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        val targets: List<String> = if (lm == null) emptyList() else wanted.filter { p ->
-            try {
-                lm.allProviders.contains(p) && lm.isProviderEnabled(p)
-            } catch (_: Throwable) {
-                false
-            }
+        val sec = LinkedHashMap<String, Any?>()
+        for ((name, key) in SECURE_KEYS) sec[name] = secure(key)
+        // Контекст приложения — как у темы (ThemeGeo) и навигатора.
+        val lm = try {
+            activity.applicationContext
+                .getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        } catch (_: Throwable) {
+            null
         }
-        for (p in wanted) {
-            if (p !in targets) fixes[p] = mapOf("name" to p, "fix" to "disabled")
-        }
+        val wanted = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+            "fused"
+        )
+        val rows = LinkedHashMap<String, LinkedHashMap<String, Any?>>()
+        val listeners = LinkedHashMap<String, LocationListener>()
         val handler = Handler(Looper.getMainLooper())
         val started = SystemClock.elapsedRealtime()
-        val listeners = LinkedHashMap<String, LocationListener>()
         var answered = false
-        fun complete() {
-            if (answered) return
+        fun release() {
             answered = true
+            cancelRun = null
             handler.removeCallbacksAndMessages(null)
-            for ((p, l) in listeners) {
+            for (l in listeners.values) {
                 try {
                     lm?.removeUpdates(l)
                 } catch (_: Throwable) {
                 }
-                if (!fixes.containsKey(p)) fixes[p] = mapOf("name" to p, "fix" to "timeout")
             }
+        }
+        fun complete() {
+            if (answered) return
+            release()
             result.success(mapOf<String, Any?>(
                 "ok" to true,
                 "asked" to asked,
                 "granted" to true,
                 "snapshot" to snap,
-                "fixes" to wanted.mapNotNull { fixes[it] }
+                "fixes" to rows.values.toList(),
+                "sec" to sec
             ))
         }
-        if (lm != null) {
-            for (p in targets) {
-                val l = object : LocationListener {
-                    override fun onLocationChanged(location: Location) {
-                        if (fixes.containsKey(p)) return
-                        fixes[p] = mapOf<String, Any?>(
-                            "name" to p,
-                            "fix" to "ok",
-                            "after_ms" to (SystemClock.elapsedRealtime() - started)
-                        ) + describe(location)
-                        try {
-                            lm.removeUpdates(this)
-                        } catch (_: Throwable) {
-                        }
-                        if (targets.all { fixes.containsKey(it) }) complete()
-                    }
-
-                    // До API 30 эти три метода абстрактные — без них
-                    // старый телефон упал бы на первом колбэке статуса.
-                    @Deprecated("Deprecated in Java")
-                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-                    }
-
-                    override fun onProviderEnabled(provider: String) {
-                    }
-
-                    override fun onProviderDisabled(provider: String) {
-                    }
-                }
-                listeners[p] = l
-                try {
-                    @Suppress("DEPRECATION")
-                    lm.requestSingleUpdate(p, l, Looper.getMainLooper())
-                } catch (t: Throwable) {
-                    fixes[p] = mapOf("name" to p, "fix" to "error ${t.javaClass.simpleName}")
+        fun settled(): Boolean =
+            rows.values.all { it["sub"] != "ok" || it["fix"] == "yes" }
+        // Экран закрыт или движок уходит: подписки снять. Ответ — только
+        // пока Dart-сторона жива.
+        cancelRun = { reply ->
+            if (!answered) {
+                release()
+                if (reply) {
+                    result.success(mapOf<String, Any?>("ok" to false, "error" to "cancelled"))
                 }
             }
         }
-        if (targets.all { fixes.containsKey(it) }) {
+        for (p in wanted) {
+            val row = LinkedHashMap<String, Any?>()
+            rows[p] = row
+            row["name"] = p
+            row["en"] = try {
+                lm?.isProviderEnabled(p)
+            } catch (_: Throwable) {
+                null
+            }
+            row["fix"] = "none"
+            row["disabled_cb"] = false
+            val present = try {
+                lm?.allProviders?.contains(p)
+            } catch (_: Throwable) {
+                true
+            }
+            if (lm == null || present != true) {
+                row["sub"] = if (lm == null) "no_service" else "absent"
+                continue
+            }
+            val l = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (answered || row["fix"] == "yes") return
+                    row["fix"] = "yes"
+                    row["t_s"] = (SystemClock.elapsedRealtime() - started) / 1000L
+                    row.putAll(describe(location))
+                    try {
+                        lm.removeUpdates(this)
+                    } catch (_: Throwable) {
+                    }
+                    if (settled()) complete()
+                }
+
+                // До API 30 эти три метода абстрактные — без них
+                // старый телефон упал бы на первом колбэке статуса.
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
+                }
+
+                override fun onProviderEnabled(provider: String) {
+                }
+
+                override fun onProviderDisabled(provider: String) {
+                    row["disabled_cb"] = true
+                }
+            }
+            listeners[p] = l
+            row["sub"] = try {
+                lm.requestLocationUpdates(p, UPDATE_MS, 0f, l, Looper.getMainLooper())
+                "ok"
+            } catch (t: Throwable) {
+                t.javaClass.simpleName
+            }
+        }
+        if (settled()) {
             complete()
         } else {
             handler.postDelayed({ complete() }, FIX_TIMEOUT_MS)

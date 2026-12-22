@@ -41,10 +41,17 @@ class AppDiagScreen extends StatefulWidget {
 
 class _AppDiagScreenState extends State<AppDiagScreen> {
   bool _exporting = false;
-  // v0.2.47+246: кнопка зонда местоположения. Итог — та же строка, что
-  // уходит в app_log; держится на экране до ухода с него.
+  // v0.2.47+246: кнопка зонда местоположения. Итог — те же строки, что
+  // уходят в app_log; держится на экране до ухода с него.
   bool _checkingLocation = false;
   String? _locationResult;
+
+  @override
+  void dispose() {
+    // Проба подписана на источники до 60 с; без экрана она не нужна.
+    if (_checkingLocation) ThemeProbe.cancelCheck();
+    super.dispose();
+  }
 
   Future<void> _checkLocation() async {
     if (_checkingLocation) return;
@@ -306,6 +313,17 @@ class _AppDiagScreenState extends State<AppDiagScreen> {
       ('last success', dt(cloud.lastSuccessAt), false),
       ('last restore', dt(cloud.lastRestoreAt), false),
       ('restore status', cloud.restoreStatus.name, false),
+      // v0.2.51+250: незаконченное восстановление; технический текст
+      // ошибки — только здесь и в журнале, на экранах слова.
+      (
+        'restore pending',
+        cloud.restorePending
+            ? '${cloud.restoreIssue?.name ?? 'run'} since=${cloud.restoreSince}'
+            : 'no',
+        cloud.restorePending
+      ),
+      if (cloud.restoreError != null)
+        ('restore error', cloud.restoreError!, true),
       // v0.1.37+136 (F3): sync-down observability — cursor (0 = not
       // initialized), last pull timestamp with its insert counters, and
       // the pull-plane error kept separate from the push-plane one.
