@@ -15,6 +15,7 @@ import '../charges.dart';
 import '../trends.dart';
 import '../trip_detail.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/trip_reason_line.dart';
 
 /// v0.1.9: Wide layout for History on head unit.
 ///
@@ -465,6 +466,7 @@ class _SelectedTripDetail extends StatelessWidget {
         // не экраном подробностей; в +222 карточка стояла только там, и
         // водитель её не видел. Без частей карточка схлопывается в ноль.
         const SizedBox(height: 12),
+        TripReasonLine(key: ValueKey(trip.id), trip: trip),
         EnergySplitCard(trip: trip),
       ],
     );

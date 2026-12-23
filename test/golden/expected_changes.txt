@@ -6,3 +6,6 @@
 0.2.53+252 driver_trip
 0.2.53+252 status_faults
 0.2.53+252 charges_list
+0.2.54+253 cells_hal
+0.2.54+253 battery_alert
+0.2.54+253 atlas_speed_cost

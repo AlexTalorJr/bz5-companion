@@ -16,6 +16,7 @@ import '../services/export_service.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/import_service.dart';
 import '../theme/app_colors.dart';
+import 'battery_passport.dart';
 
 /// v0.1.11: Data management screen — export all data to share sheet,
 /// or clear specific tables when storage starts filling up.
@@ -352,6 +353,15 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          // v0.2.54+253: паспорт батареи — файл для покупателя машины.
+          ListTile(
+            leading: const Icon(Icons.battery_full),
+            title: Text(S.of('pass.title')),
+            subtitle: Text(S.of('pass.entry_sub')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const BatteryPassportScreen())),
+          ),
           _section(S.of('dataexp.sec_storage')),
           if (_loadingCounts)
             ListTile(

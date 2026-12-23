@@ -400,3 +400,51 @@ class AtlasGridData {
 /// «+40» is only ever an axis caption in the export (§6.12).
 String atlasWindowLabel(int w) =>
     w <= kAtlasWindowMinC ? '≤ −20' : '$w–${w + kAtlasWindowStepC}';
+
+/// v0.2.54+253 — ЦЕНА СКОРОСТИ: на сколько километров дальше уедешь на
+/// [slow], чем на [fast], с тем же остатком.
+typedef AtlasSpeedCost = ({int slow, int fast, int km, int window});
+
+/// Меньше стольких записей в клетке — число случайное.
+const int kSpeedCostMinSnapshots = 3;
+
+/// Обе скорости берутся из ОДНОГО окна температуры: 120 набраны в основном
+/// при 15–20 °C, 100 — при 25–30, и без этого сравнивалась бы погода.
+/// Окно — ближайшее к [tempC] из тех, где записей хватает обеим. Числа —
+/// те же, что в клетках атласа. Расход в них полный, с климатом. Километры
+/// — до ближайших пяти, как запас в карточке полосы. null — сравнить
+/// нечего.
+AtlasSpeedCost? atlasSpeedCost(
+  AtlasGridData data, {
+  required double? remainingKwh,
+  required double? tempC,
+  int slow = 100,
+  int fast = 120,
+}) {
+  if (remainingKwh == null || remainingKwh <= 0 || tempC == null) return null;
+  AtlasCellStat? best, bestFast;
+  double distance(AtlasCellStat c) =>
+      (c.window! + kAtlasWindowStepC / 2 - tempC).abs();
+  for (final c in data.cells) {
+    if (c.band != slow || c.window == null) continue;
+    final f = data.byKey[atlasCellKey(fast, c.window)];
+    if (f == null ||
+        c.snapshots < kSpeedCostMinSnapshots ||
+        f.snapshots < kSpeedCostMinSnapshots) {
+      continue;
+    }
+    if (best == null || distance(c) < distance(best)) {
+      best = c;
+      bestFast = f;
+    }
+  }
+  if (best == null || best.mean <= 0 || bestFast!.mean <= best.mean) {
+    return null;
+  }
+  final extra = remainingKwh / best.mean * 100 -
+      remainingKwh / bestFast.mean * 100;
+  final km = (extra / 5).round() * 5;
+  return km < 5
+      ? null
+      : (slow: slow, fast: fast, km: km, window: best.window!);
+}

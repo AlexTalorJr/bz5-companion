@@ -62,6 +62,10 @@ class ChargeJournal extends ChangeNotifier {
   final List<({int id, double v})> _soc = [];
   final List<({int id, double v})> _types = [];
 
+  /// Записи без вида, по которым точек мощности больше не прибавится:
+  /// второй раз за процесс их не разбирать.
+  final Set<String> _kindDone = {};
+
   List<Charge> _all = const [];
   String? _seen;
   bool _loaded = false;
@@ -221,11 +225,54 @@ class ChargeJournal extends ChangeNotifier {
       if (await _applySocRises(findSocRises(trips))) changed = true;
       _socTrips = trips.length;
     }
+    if (await _fillKinds()) changed = true;
     // Дальше нужны только последние стоянки.
     if (_frames.length > 6000) _frames.removeRange(0, _frames.length - 3000);
     if (_soc.length > 6000) _soc.removeRange(0, _soc.length - 3000);
     if (_types.length > 6000) _types.removeRange(0, _types.length - 3000);
     return changed;
+  }
+
+  /// v0.2.54+253: вид записей, где машина его не назвала, — по мощности
+  /// ([chargeKindByPower]). Меняется только вид: точная запись остаётся
+  /// точной, поправка владельца (`kindOwner`) не трогается.
+  Future<bool> _fillKinds() async {
+    bool open(Charge c) =>
+        c.kind == 'unknown' && !_kindDone.contains(c.clientUuid);
+    if (!(await _db.getCharges()).any(open)) return false;
+    final points = await _db.chargingPowerPoints(kAcMinKw);
+    final n = await _db.transaction(() async {
+      final rows = await _db.getCharges();
+      var n = 0;
+      for (final c in rows.where(open)) {
+        final kind = chargeKindByPower(
+          from: c.startedAt,
+          to: c.endedAt,
+          kwh: c.energyKwh,
+          points: points,
+          others: [
+            for (final o in rows)
+              if (o.id != c.id) (from: o.startedAt, to: o.endedAt)
+          ],
+        );
+        if (kind == 'unknown') {
+          // Последний снимок зарядки пишется в первые минуты после неё.
+          if (DateTime.now().difference(c.endedAt) >
+              const Duration(minutes: 10)) {
+            _kindDone.add(c.clientUuid);
+          }
+          continue;
+        }
+        await _db.updateCharge(
+            c.id,
+            ChargesCompanion(
+                kind: Value(kind), measuredDirty: const Value(true)));
+        n++;
+      }
+      return n;
+    });
+    if (n > 0) debugPrint('Charges: kind found by power for $n charge(s)');
+    return n > 0;
   }
 
   /// SOC у границ подъёма. Нет ни одного отсчёта — доля от ёмкости.

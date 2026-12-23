@@ -19,6 +19,7 @@ import '../../services/locale_service.dart';
 import '../../services/speed_profile_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/atlas_grid.dart';
+import '../../widgets/atlas_speed_cost.dart';
 import '../atlas_cell_detail.dart';
 
 class AtlasWideScreen extends StatefulWidget {
@@ -159,6 +160,7 @@ class _AtlasWideScreenState extends State<AtlasWideScreen> {
                               style: TextStyle(
                                   fontSize: 18, color: context.colors.atlas.t45)),
                         ],
+                        AtlasSpeedCostLine(data: data, fontSize: 22),
                         const SizedBox(height: 20),
                         const AtlasMarkLegend(fontSize: 18),
                         const SizedBox(height: 18),

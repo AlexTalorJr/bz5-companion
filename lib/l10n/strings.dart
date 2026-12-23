@@ -48,6 +48,142 @@ class S {
     'common.ok': 'OK',
     // v0.2.53+252: журнал зарядок, тарифы, регистрация на голове, лимиты.
     'common.when_parked': 'Available when parked',
+    'pass.title': 'Battery passport',
+    'pass.car_unknown': 'Car model not known',
+    'pass.made': 'Made on {date}',
+    'pass.by_app': 'Calculated by the BZ5 Companion app',
+    'pass.disclaimer':
+        'Made by the app from the car\'s data. This is not a service '
+        'report and not a manufacturer\'s warranty.',
+    'pass.page': '{n} of 3',
+    'pass.none': '—',
+    'pass.no_data': 'Not enough data yet',
+    'pass.months': 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
+    'pass.temp0': 'below 5 °C',
+    'pass.temp1': '5–15 °C',
+    'pass.temp2': '15–25 °C',
+    'pass.temp3': 'above 25 °C',
+    'pass.odometer': 'Odometer',
+    'pass.capacity': 'Capacity when new',
+    'pass.capacity_ah': 'In amp-hours',
+    'pass.cells': 'Cells',
+    'pass.soh_title': 'SOH: capacity left compared to new',
+    'pass.soh_car': 'By the car\'s data (BMS)',
+    'pass.soh_car_note': 'The car reports a whole number',
+    'pass.soh_ah': 'Measured while charging, {ah} Ah',
+    'pass.soh_ah_plain': 'Measured while charging',
+    'pass.soh_one': 'One measurement on {date}, {pct} % of the charge covered',
+    'pass.soh_many':
+        'Median of {n} measurements, from {a} to {b} %, last on {date}',
+    'pass.soh_why':
+        'These are two different methods. The car keeps its own '
+        'estimate, the measurement counts the amp-hours that went in '
+        'during a charge. A difference of a few percent is normal.',
+    'pass.soh_by_km': 'SOH by odometer',
+    'pass.soh_since':
+        '{soh} % since {date} and {km} km. The line is the car\'s data; '
+        'the scale does not start at zero.',
+    'pass.spread': 'Cell spread',
+    'pass.spread_note': 'Median without load, days counted: {n}',
+    'pass.insulation': 'Insulation',
+    'pass.insulation_note':
+        'Median outside fast charging, days counted: {n}; briefly down to {min}',
+    'pass.cycles': 'Full charges',
+    'pass.cycles_note': 'Counted since {from}: {kwh} kWh divided by {cap}',
+    'pass.dc': 'Fast charges, DC',
+    'pass.dc_note': 'AC: {ac}, kind unknown: {un}',
+    'pass.peak': 'DC peak',
+    'pass.peak_note': '{date}, at {soc} % charge',
+    'pass.temp': 'Battery temperature',
+    'pass.temp_note': 'Over the whole recorded period',
+    'pass.cells_title': 'Cells',
+    'pass.by_soc': 'Spread at different charge, mV',
+    'pass.by_soc_note':
+        'Charge in %, current up to 6 A, median. {a}–{b}, days counted: '
+        '{n}.',
+    'pass.extreme': 'Which cells are at the edge most often',
+    'pass.lowest': 'Lowest',
+    'pass.highest': 'Highest',
+    'pass.share': 'Share of time',
+    'pass.no_weak':
+        'There is no single clearly weak cell: {n} different cells have '
+        'been the lowest.',
+    'pass.weak':
+        'The lowest is mostly the same cell: № {cell}, {pct} % of the '
+        'time.',
+    'pass.by_month': 'Spread by month, mV',
+    'pass.battery': 'Battery',
+    'pass.trend_cold':
+        'The spread is larger in the cold, so compare months within one '
+        'row.',
+    'pass.trend_grew':
+        'At the same temperature ({temp}) the spread grew from {a} '
+        '({ma}) to {b} mV ({mb}).',
+    'pass.trend_same':
+        'At the same temperature ({temp}) the spread has hardly '
+        'changed: {a} ({ma}) and {b} mV ({mb}).',
+    'pass.by_month_note':
+        'Median at 40–80 % charge during trips, without charging. It cannot be '
+        'compared with the figures without load above.',
+    'pass.volts': 'Extreme cell voltages',
+    'pass.volts_note': 'Including acceleration and charging.',
+    'pass.value': 'Value',
+    'pass.when': 'When',
+    'pass.min_v': 'Lowest',
+    'pass.max_v': 'Highest',
+    'pass.charging_title': 'Charging and consumption',
+    'pass.kwh_by_month': 'Charged by month, kWh',
+    'pass.kind': 'Kind of charge',
+    'pass.count': 'Count',
+    'pass.energy': 'Energy',
+    'pass.kind_ac': 'Slow, AC',
+    'pass.kind_dc': 'Fast, DC',
+    'pass.kind_unknown': 'Unknown: no data kept',
+    'pass.owner_edits':
+        'Hidden by the owner: {n}. Kind set by the owner: {m}.',
+    'pass.start': 'usual charge level at the start',
+    'pass.of': '{a} of {b}',
+    'pass.to95': 'charges to 95 % and above',
+    'pass.below20': 'started below 20 %',
+    'pass.below10': 'started below 10 %',
+    'pass.use': 'Consumption and distance by month',
+    'pass.use_row': 'kWh per 100 km',
+    'pass.km_row': 'km by odometer',
+    'pass.sources': 'Where the data comes from',
+    'pass.src_period':
+        'Recorded since {date} and {km} km. The app does not know what '
+        'happened before.',
+    'pass.src_energy':
+        'Charge energy: {n} by the battery\'s remaining energy, {m} '
+        'estimated from the charge percentage.',
+    'pass.src_soh':
+        'SOH measurement: amp-hours that went in while charging divided '
+        'by the charge covered. The smaller the covered part, the '
+        'larger the error.',
+    'pass.src_cells':
+        'Cell numbers are as the car reports them. Their place in the '
+        'battery has not been checked.',
+    'pass.src_app':
+        'The figures were calculated by the app on the owner\'s device.',
+    'pass.about': 'A three-page PDF about the battery: capacity, cells, '
+        'charging, consumption. It is made on this device, no account is '
+        'needed.',
+    'pass.entry_sub': 'PDF for the buyer of the car',
+    'pass.failed': 'The passport could not be made. The reason is in the app '
+        'log.',
+    'pass.show_vin': 'Show the VIN',
+    'pass.show_vin_sub': 'Only in this file',
+    'pass.save': 'Save the PDF',
+    'pass.share_file': 'Share the PDF',
+    'pass.saved': 'Saved: {path}',
+    'pass.register': 'Register to keep the battery history',
+    'pass.register_sub': 'It is stored only on this device now and will be '
+        'lost if the app is removed without an archive.',
+    'balert.insulation': 'Battery insulation is low: {v} MΩ',
+    'balert.insulation_usual': 'Battery insulation is low: {v} MΩ, usually {u}',
+    'balert.spread_usual': 'Cell spread is above usual: {v} mV, usually {u}',
+    'balert.advice': 'This has lasted for several days. Worth mentioning at '
+        'the next service visit.',
     'charges.title': 'Charging',
     'charges.done': 'Charged: +{kwh} kWh, {soc}',
     'charges.empty':
@@ -895,6 +1031,16 @@ class S {
     'atlas.legend_five': '5 drives',
     'atlas.legend_fifteen': '15 drives',
     'atlas.legend_marks': 'the more drives, the more exact the number',
+    'atlas.speed_cost': '{slow} instead of {fast} km/h: {km} km further on '
+        'the remaining charge (measured at {temp} °C)',
+    'trip.reason_usual': 'Usual consumption',
+    'trip.reason_more': 'Consumption {n} % above usual',
+    'trip.reason_less': 'Consumption {n} % below usual',
+    'trip.reason_climate_more': 'more went to climate',
+    'trip.reason_climate_less': 'less went to climate',
+    'trip.reason_speed_more': 'higher speed',
+    'trip.reason_speed_less': 'lower speed',
+    'trip.reason_note': 'Usual: the 100 km before this trip',
     'atlas.grid_note': 'Dashed cells are neighbours you can open next. '
         'Blank space means you have not driven there yet',
     'atlas.window_rare': 'rare weather, outside {w}°',
@@ -1504,6 +1650,136 @@ class S {
     'common.ok': 'OK',
     // v0.2.53+252: журнал зарядок, тарифы, регистрация на голове, лимиты.
     'common.when_parked': 'Доступно на стоянке',
+    'pass.title': 'Паспорт батареи',
+    'pass.car_unknown': 'Модель машины неизвестна',
+    'pass.made': 'Составлен {date}',
+    'pass.by_app': 'Посчитано приложением BZ5 Companion',
+    'pass.disclaimer':
+        'Составлено приложением по данным автомобиля. Это не заключение '
+        'сервиса и не гарантия производителя.',
+    'pass.page': '{n} из 3',
+    'pass.none': 'нет',
+    'pass.no_data': 'Данных пока мало',
+    'pass.months': 'янв,фев,мар,апр,май,июн,июл,авг,сен,окт,ноя,дек',
+    'pass.temp0': 'ниже 5 °C',
+    'pass.temp1': '5–15 °C',
+    'pass.temp2': '15–25 °C',
+    'pass.temp3': 'выше 25 °C',
+    'pass.odometer': 'Пробег',
+    'pass.capacity': 'Ёмкость новой',
+    'pass.capacity_ah': 'По току',
+    'pass.cells': 'Ячейки',
+    'pass.soh_title': 'SOH: сколько ёмкости осталось от новой',
+    'pass.soh_car': 'По данным машины (BMS)',
+    'pass.soh_car_note': 'Машина передаёт целое число',
+    'pass.soh_ah': 'По замеру на зарядке, {ah} Ah',
+    'pass.soh_ah_plain': 'По замеру на зарядке',
+    'pass.soh_one': 'Один замер {date}, пройдено {pct} % заряда',
+    'pass.soh_many': 'Медиана, замеров {n}, от {a} до {b} %, последний {date}',
+    'pass.soh_why':
+        'Это два разных способа. Машина ведёт свою оценку, замер '
+        'считает ампер-часы, вошедшие на зарядке. Расхождение в '
+        'несколько процентов обычно.',
+    'pass.soh_by_km': 'SOH по пробегу',
+    'pass.soh_since':
+        '{soh} % с {date} и {km} km. Линия: данные машины, шкала '
+        'начинается не с нуля.',
+    'pass.spread': 'Разброс ячеек',
+    'pass.spread_note': 'Медиана без нагрузки, учтено дней: {n}',
+    'pass.insulation': 'Изоляция',
+    'pass.insulation_note':
+        'Медиана вне быстрой зарядки, учтено дней: {n}; кратко до {min}',
+    'pass.cycles': 'Полных зарядов',
+    'pass.cycles_note':
+        'За период учёта с {from}: {kwh} kWh, делённые на {cap}',
+    'pass.dc': 'Быстрых зарядок, DC',
+    'pass.dc_note': 'На AC: {ac}, вид неизвестен: {un}',
+    'pass.peak': 'Пик на DC',
+    'pass.peak_note': '{date}, при {soc} % заряда',
+    'pass.temp': 'Температура батареи',
+    'pass.temp_note': 'За весь период учёта',
+    'pass.cells_title': 'Ячейки',
+    'pass.by_soc': 'Разброс при разном заряде, mV',
+    'pass.by_soc_note':
+        'Заряд в %, ток не больше 6 A, медиана. {a}–{b}, учтено дней: '
+        '{n}.',
+    'pass.extreme': 'Какие ячейки чаще крайние',
+    'pass.lowest': 'Самая низкая',
+    'pass.highest': 'Самая высокая',
+    'pass.share': 'Доля времени',
+    'pass.no_weak':
+        'Одной явно слабой ячейки нет: самой низкой бывали разные, '
+        'всего {n}.',
+    'pass.weak':
+        'Самой низкой чаще всего бывает одна и та же ячейка: № {cell}, '
+        '{pct} % времени.',
+    'pass.by_month': 'Разброс по месяцам, mV',
+    'pass.battery': 'Батарея',
+    'pass.trend_cold':
+        'На холоде разброс больше, поэтому сравнивать месяцы можно '
+        'только внутри одной строки.',
+    'pass.trend_grew':
+        'При одинаковой температуре ({temp}) разброс вырос с {a} ({ma}) '
+        'до {b} mV ({mb}).',
+    'pass.trend_same':
+        'При одинаковой температуре ({temp}) разброс почти не '
+        'изменился: {a} ({ma}) и {b} mV ({mb}).',
+    'pass.by_month_note':
+        'Медиана при заряде 40–80 % в поездках, без зарядки. С числами без '
+        'нагрузки выше не сравнивается.',
+    'pass.volts': 'Крайние напряжения ячеек',
+    'pass.volts_note': 'С учётом разгона и зарядки.',
+    'pass.value': 'Значение',
+    'pass.when': 'Когда',
+    'pass.min_v': 'Самое низкое',
+    'pass.max_v': 'Самое высокое',
+    'pass.charging_title': 'Зарядки и расход',
+    'pass.kwh_by_month': 'Заряжено по месяцам, kWh',
+    'pass.kind': 'Вид зарядки',
+    'pass.count': 'Сколько',
+    'pass.energy': 'Энергия',
+    'pass.kind_ac': 'Медленная, AC',
+    'pass.kind_dc': 'Быстрая, DC',
+    'pass.kind_unknown': 'Неизвестно: данных не осталось',
+    'pass.owner_edits': 'Скрыто владельцем: {n}. Вид указан владельцем: {m}.',
+    'pass.start': 'обычный заряд в начале зарядки',
+    'pass.of': '{a} из {b}',
+    'pass.to95': 'зарядок до 95 % и выше',
+    'pass.below20': 'начинали ниже 20 %',
+    'pass.below10': 'начинали ниже 10 %',
+    'pass.use': 'Расход и пробег по месяцам',
+    'pass.use_row': 'kWh на 100 km',
+    'pass.km_row': 'km по одометру',
+    'pass.sources': 'Откуда эти данные',
+    'pass.src_period':
+        'Учёт с {date} и {km} km. Что было раньше, приложение не знает.',
+    'pass.src_energy':
+        'Энергия зарядок: {n} посчитано по остатку батареи, {m} оценено '
+        'по проценту заряда.',
+    'pass.src_soh':
+        'Замер SOH: ампер-часы, вошедшие на зарядке, делятся на '
+        'пройденную часть заряда. Чем она меньше, тем больше ошибка.',
+    'pass.src_cells':
+        'Номера ячеек такие, как их передаёт машина. Место в батарее по '
+        'номеру не проверялось.',
+    'pass.src_app': 'Числа посчитаны приложением на устройстве владельца.',
+    'pass.about': 'PDF на три страницы: ёмкость, ячейки, зарядки, расход. '
+        'Составляется на этом устройстве, аккаунт не нужен.',
+    'pass.entry_sub': 'PDF для покупателя машины',
+    'pass.failed': 'Паспорт не составлен. Причина в журнале приложения.',
+    'pass.show_vin': 'Показать VIN',
+    'pass.show_vin_sub': 'Только в этом файле',
+    'pass.save': 'Сохранить PDF',
+    'pass.share_file': 'Поделиться PDF',
+    'pass.saved': 'Сохранено: {path}',
+    'pass.register': 'Зарегистрируйтесь, чтобы история батареи не пропала',
+    'pass.register_sub': 'Сейчас она хранится только на этом устройстве и '
+        'пропадёт, если удалить приложение без архива.',
+    'balert.insulation': 'Изоляция батареи низкая: {v} MΩ',
+    'balert.insulation_usual': 'Изоляция батареи низкая: {v} MΩ, обычно {u}',
+    'balert.spread_usual': 'Разброс ячеек больше обычного: {v} mV, обычно {u}',
+    'balert.advice': 'Так уже несколько дней. Стоит сказать об этом на '
+        'ближайшем обслуживании.',
     'charges.title': 'Зарядки',
     'charges.done': 'Зарядка: +{kwh} kWh, {soc}',
     'charges.empty':
@@ -2338,6 +2614,16 @@ class S {
     'atlas.legend_five': '5 поездок',
     'atlas.legend_fifteen': '15 поездок',
     'atlas.legend_marks': 'чем больше поездок, тем точнее число',
+    'atlas.speed_cost': '{slow} вместо {fast} km/h: на остатке заряда на '
+        '{km} km дальше (по замерам при {temp} °C)',
+    'trip.reason_usual': 'Обычный расход',
+    'trip.reason_more': 'Расход на {n} % выше обычного',
+    'trip.reason_less': 'Расход на {n} % ниже обычного',
+    'trip.reason_climate_more': 'больше ушло на климат',
+    'trip.reason_climate_less': 'меньше ушло на климат',
+    'trip.reason_speed_more': 'скорость выше',
+    'trip.reason_speed_less': 'скорость ниже',
+    'trip.reason_note': 'Обычный: за 100 km до этой поездки',
     'atlas.grid_note': 'Пунктиром показаны соседние клетки: их можно '
         'открыть следующими. Пустое место значит, что туда ещё не ездили',
     'atlas.window_rare': 'редкая погода, снаружи {w}°',

@@ -37,6 +37,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/speed_profile_service.dart';
 import '../theme/app_colors.dart';
+import 'battery_alert_card.dart';
 import 'charge_card.dart';
 import '../screens/wide/charging_view_wide.dart';
 
@@ -130,9 +131,14 @@ class _ChargingAwareBodyState extends State<ChargingAwareBody> {
         });
       }
       // v0.2.53+252: последняя зарядка, пока её не закрыли.
-      return _withPlate(ChargeDoneCard.toShow(context) == null
-          ? null
-          : const SafeArea(bottom: false, child: ChargeDoneCard()));
+      // v0.2.54+253: нет её — предупреждение о батарее. Одна карточка за раз.
+      final Widget? card = ChargeDoneCard.toShow(context) != null
+          ? const ChargeDoneCard()
+          : BatteryAlertCard.toShow(context) != null
+              ? const BatteryAlertCard()
+              : null;
+      return _withPlate(
+          card == null ? null : SafeArea(bottom: false, child: card));
     }
 
     // Charging active → maybe auto-push (once, only from the allowed tab).

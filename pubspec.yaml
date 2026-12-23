@@ -1,7 +1,7 @@
 name: bz5_companion
 description: Toyota BZ5 telemetry & monitoring app
 publish_to: 'none'
-version: 0.2.53+252
+version: 0.2.54+253
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -22,6 +22,9 @@ dependencies:
   shared_preferences: ^2.2.3
   # v0.1.11: data export.
   archive: ^3.6.1           # zip encoding for export bundle
+  # v0.2.54+253: battery passport. Pinned: 3.12.0+ needs vector_math 2.2,
+  # Flutter 3.27.4 ships 2.1.4.
+  pdf: 3.11.3
   share_plus: ^10.0.0       # system share sheet (USB / cloud / messaging)
   # v0.1.62+161: QR code on the atlas export image (§6.12). Pure Dart —
   # no platform channel, no manifest change, no permission.
@@ -43,6 +46,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # v0.2.54+253: IBM Plex Sans (SIL OFL 1.1) for the battery passport PDF.
+  # Read as assets by battery_passport_pdf.dart; the app UI keeps Roboto.
+  assets:
+    - assets/fonts/IBMPlexSans-Regular.ttf
+    - assets/fonts/IBMPlexSans-SemiBold.ttf
 
 # v0.1.8: app icon assets.
 # Icons are pre-generated PNGs placed directly in android/app/src/main/res/.

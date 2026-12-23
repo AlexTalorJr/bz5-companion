@@ -400,7 +400,7 @@ if int(pv) >= 37:
     # table (+104), from<12 soh_estimates.source (+105, splits UDS
     # id=1 / HAL id=2), from<13 trips.last_alive_ts (+106), from<14
     # client_uuid x5 (+117).
-    _d1_expected = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else (16 if int(pv) >= 140 else (15 if int(pv) >= 130 else 14))))  # +193: выдуманные тройки ячеек вычищены (v19); +185: trips.source (v18); +158: atlas (v17); +140: trip_series (v16)
+    _d1_expected = 22 if int(pv) >= 253 else 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else (16 if int(pv) >= 140 else (15 if int(pv) >= 130 else 14))))  # +193: выдуманные тройки ячеек вычищены (v19); +185: trips.source (v18); +158: atlas (v17); +140: trip_series (v16)
     if f"int get schemaVersion => {_d1_expected};" in db_src:
         ok(f"D1 schemaVersion = {_d1_expected} (per-era)")
     else:
@@ -3996,7 +3996,7 @@ if int(pv) >= 140:
     _hw2 = (root / 'lib/screens/wide/history_wide.dart').read_text()
     # AM1: schema (16, or 17 from +158 — atlas era) + additive
     # migration + table registered.
-    _am1_ver = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else 16))
+    _am1_ver = 22 if int(pv) >= 253 else 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else 16))
     if f'int get schemaVersion => {_am1_ver};' in _db2 and \
        '_createTableIfAbsent(m, tripSeries)' in _db2 and \
        "@DataClassName('TripSeriesRow')" in _db2:
@@ -5432,7 +5432,10 @@ if int(pv) >= 151:
                 # подробности на телефоне» сменилась. Старый ключ оставлен
                 # на месте — он ещё может понадобиться, если у какого-то
                 # экрана подробностей не будет.
-                if int(pv) >= 199:
+                # +253: +1 ключ atlas.speed_cost («100 вместо 120»).
+                if int(pv) >= 253:
+                    _az10_atlas = 106
+                elif int(pv) >= 199:
                     _az10_atlas = 104
                 elif int(pv) >= 162:
                     _az10_atlas = 102
@@ -8927,7 +8930,7 @@ if int(pv) >= 185:
 
     # BS6: МИГРАЦИЯ АДДИТИВНА. Колонка nullable и добавляется охраной; ни
     # одна существующая поездка не переписывается.
-    _bs6_ver = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else 18
+    _bs6_ver = 22 if int(pv) >= 253 else 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else 18
     _bs6 = (f'int get schemaVersion => {_bs6_ver};' in _bs_db and
             'if (from < 18) {' in _bs_db and
             '_addColumnIfAbsent(m, trips, trips.source);' in _bs_db and
@@ -10059,7 +10062,7 @@ if int(pv) >= 193:
     # агрегат брал МАКСИМУМ по рассинхронам и по построению отбирал худший:
     # отдельный снапшот мог случайно попасть в одномоментную пару, максимум
     # не мог.
-    _bz7 = (f'int get schemaVersion => {21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19};' in _bz_db and
+    _bz7 = (f'int get schemaVersion => {22 if int(pv) >= 253 else 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19};' in _bz_db and
             'if (from < 19)' in _bz_db and
             'cell_spread = NULL' in _bz_db and
             'cell_voltage_min = NULL' in _bz_db and
@@ -16317,7 +16320,7 @@ if int(pv) >= 251:
     # стирают свежее; сжатие только на стоянке.
     _dx3 = [
         '_timer ??= Timer(firstDelay, () {' in _dx_dm and 'if (!_sinceClean.isRunning || _sinceClean.elapsed >= cleanEvery) {' in _dx_dm,
-        'final known = before.add(_alive.elapsed);\nfinal from = known.isBefore(now) ? known : now;' in _dx_dm and 'await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs),\nnow: from);' in _dx_dm,
+        'final known = before.add(_alive.elapsed);\nfinal from = known.isBefore(now) ? known : now;' in _dx_dm and ('await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs);' in _dx_dm and 'rotateHalSamples(cutoff, now: from);' in _dx_dm if int(pv) >= 253 else 'await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs),\nnow: from);' in _dx_dm),
         -1 < _dx_mn.find('await db.newestHalSampleAt()') < _dx_mn.find('runApp(BZ5App(') and 'lastSampleBefore: widget.lastHalSample,' in _dx_mn,
         "seriesWatermarkKey = 'cloud_tsgen_watermark';" in _dx_dm and "_kTsGenWatermark = 'cloud_tsgen_watermark';" in _dx_cl and 't.name.equals(_kMonthSignal).not() |' in _dx_db,
         "if (why == 'timer' && _compactFailed) return;" in _dx_dm,
@@ -16400,7 +16403,7 @@ if int(pv) >= 252:
         '..orderBy([(h) => OrderingTerm(expression: h.id)]))' in _dy_db.split('halSignalsAfterId(')[1].split('return [')[0],
         'endedAt: t1.isBefore(t0) ? t0 : t1,' in _dy_de and 'if (b.startedAt.isBefore(end) || s1 - s0 < kChargeMinSocPct) continue;' in _dy_de,
         'if (c.clientUuid == uuid) return c;' in _dy_jo and 'if (sameStop(c.startedAt, c.endedAt, from, to)) return c;' in _dy_jo and 'return to.difference(from) * 2 >= short;' in _dy_de,
-        "old.energySource == 'bms' &&\nr.kwh < old.energyKwh + 0.05;" in _dy_jo and _dy_jo.count('_db.transaction(() async {') == 3 and _dy_sy.count('_db.transaction(') == 2 and '{clientUuid}' in _dy_db,
+        "old.energySource == 'bms' &&\nr.kwh < old.energyKwh + 0.05;" in _dy_jo and _dy_jo.count('_db.transaction(() async {') == (4 if int(pv) >= 253 else 3) and _dy_sy.count('_db.transaction(') == 2 and '{clientUuid}' in _dy_db,
         'if (!_canMeasure()) return;' in _dy_jo,
         "test('" in _dt_raw('test/charges_test.dart') and '@Tags' not in _dt_raw('test/charges_test.dart'),
     ]
@@ -16425,7 +16428,7 @@ if int(pv) >= 252:
         'if (prefs.getInt(cursorKey) == null) return;' in _dy_sy,
         "where((f) => f.isNotEmpty && !(item.containsKey(f) && a[f] == b[f]));" in _dy_sy,
         'dirty.contains(field) ? const Value.absent() : Value(v);' in _dy_sy,
-        "'entity': 'charges'," in _dy_cl and "_postIngest('/v1/data/ingest/charges', body)" in _dy_cl and _dy_cl.count('await charges.reset();') == 4,
+        ("_pullEntity('charges', since)" if int(pv) >= 253 else "'entity': 'charges',") in _dy_cl and "_postIngest('/v1/data/ingest/charges', body)" in _dy_cl and (_dy_cl.count('await _resetEntitySync();') == 4 and _dy_cl.count('await charges.reset();\nawait batteryDays.reset(') == 1 if int(pv) >= 253 else _dy_cl.count('await charges.reset();') == 4),
         -1 < _dy_cl.find("await guardEntity('canmonitors', _syncCanMonitors);") < _dy_cl.find('await charges.pull(headUnit: hu);') < _dy_cl.find("await guardEntity('charges', () => charges.push(headUnit: hu));") < _dy_cl.find('await _syncUuidMapping();'),
         "c.startedAt.toUtc().toIso8601String()" in _dy_sy and '_r(c.socEnd) > _r(c.socStart) &&' in _dy_sy,
     ]
@@ -16470,7 +16473,7 @@ if int(pv) >= 252:
         "'tariffs'," in _dy_ow and "_kTariffs = 'tariffs';" in _dy_cs and "'charge_card_seen'," in _dy_ow and "seenKey = 'charge_card_seen';" in _dy_jo,
         'energyUsed * cost.priceAt(DateTime.now())' in _dy('lib/widgets/driver_panels.dart'),
         '.halInputAllowed) {' in _dy_ch and '.halInputAllowed) {' in _dy_se,
-        'return hal.canUseHal && hal.halGear?.toInt() == 1 ? c : null;' in _dy_cc and 'ChargeDoneCard.toShow(context) == null' in _dy('lib/widgets/charging_banner.dart'),
+        'return hal.canUseHal && hal.halGear?.toInt() == 1 ? c : null;' in _dy_cc and ('ChargeDoneCard.toShow(context) != null\n? const ChargeDoneCard()' if int(pv) >= 253 else 'ChargeDoneCard.toShow(context) == null') in _dy('lib/widgets/charging_banner.dart'),
         'ChargesView(),' in _dy('lib/screens/history.dart') and '_Tab.charges => const ChargesView(),' in _dy('lib/screens/wide/history_wide.dart'),
     ]
     if all(_dy6): ok('DY6 money: a trip costs the average price of the energy in the battery, losses only with a meter reading, tariffs travel in the archive, edits only while parked')
@@ -16509,6 +16512,124 @@ if int(pv) >= 252:
     else: fail(f'DY8 checks drifted: {_dy8}')
 else:
     ok(f"Part DY skipped (build +{pv}, charge journal, tariffs, head unit sign-up and fault names land in +252)")
+
+# ─────────────── Part DZ — +253: вид старых зарядок, дневные итоги батареи, цена скорости, разбор поездки, предупреждения, паспорт ───────────────
+if int(pv) >= 253:
+    _dz = _dx_rd
+    _dz_de = _dz('lib/services/charge_deriver.dart')
+    _dz_jo = _dz('lib/services/charge_journal.dart')
+    _dz_ca = _dz('lib/services/battery_day_calc.dart')
+    _dz_bd = _dz('lib/services/battery_days.dart')
+    _dz_sy = _dz('lib/services/battery_day_sync.dart')
+    _dz_al = _dz('lib/services/battery_alerts.dart')
+    _dz_db = _dz('lib/data/database.dart')
+    _dz_cl = _dz('lib/services/cloud_sync_service.dart')
+    _dz_mn = _dz('lib/main.dart')
+    _dz_at = _dz('lib/data/atlas_projection.dart')
+    _dz_re = _dz('lib/services/trip_reason.dart')
+    _dz_pa = _dz('lib/services/battery_passport.dart')
+    _dz_pd = _dz('lib/services/battery_passport_pdf.dart')
+    _dz_ps = _dz('lib/screens/battery_passport.dart')
+    _dz_ts = _dt_raw('test/battery_253_test.dart')
+
+    # DZ1: ВИД СТАРЫХ ЗАРЯДОК. Чужая мощность не берётся; меняется только
+    # вид; поправка владельца не трогается; эталон — в тесте.
+    _dz1 = [
+        'const double kDcMinKw = 11;' in _dz_de and 'const double kAcMinKw = 0.5;' in _dz_de,
+        '!others.any((o) => within(p.ts, o.from, o.to))));' in _dz_de and 'if (kw < kAcMinKw) {' in _dz_de,
+        'ChargesCompanion(\nkind: Value(kind), measuredDirty: const Value(true)));' in _dz_jo,
+        "c.kind == 'unknown' && !_kindDone.contains(c.clientUuid);" in _dz_jo and 'if (await _fillKinds()) changed = true;' in _dz_jo,
+    ]
+    if all(_dz1): ok('DZ1 old charge kinds: average power, then power points of this charge only, only the kind changes')
+    else: fail(f'DZ1 charge kinds drifted: {_dz1}')
+
+    # DZ2: РАСЧЁТ ДНЯ. Пороги — вместе с номером способа расчёта: правка
+    # любого из них обязана поднять kBatteryCalcVersion.
+    _dz2 = [
+        'const int kBatteryCalcVersion = 1;' in _dz_ca and 'const double _restAmps = 6;' in _dz_ca and 'Duration _step = Duration(seconds: 10);' in _dz_ca and 'Duration _maxAgeCurrent = Duration(seconds: 10);' in _dz_ca and 'Duration _maxAgeVolts = Duration(seconds: 30);' in _dz_ca and 'Duration _maxAgeIndex = Duration(seconds: 60);' in _dz_ca,
+        'if (s.v <= 0 || (dc != null && t.isBefore(dc))) return;' in _dz_ca and '_dcUntil = t.add(_dcTail);' in _dz_ca,
+        'if (e.value.samples > 0) e.value.totals(e.key)' in _dz_ca,
+        '_last.clear();' in _dz_ca and 'soc >= 40 && soc <= 80' in _dz_ca,
+    ]
+    if all(_dz2): ok('DZ2 battery day: thresholds pinned to calc version 1, no fast charging in insulation, no day without cell readings, state dropped when the clock jumps back')
+    else: fail(f'DZ2 battery day calculation drifted: {_dz2}')
+
+    # DZ3: ТАБЛИЦА. Меньшее не заменяет большее; считается до чистки
+    # замеров; только голова; схема 22 только добавляет.
+    _dz3 = [
+        'if (old != null && t.samples < old.samples) return false;' in _dz_bd and 'if (old != null && old.samples >= samples) return false;' in _dz_sy,
+        'if (!(await _beforeClean?.call() ?? true)) {' in _dz('lib/services/db_maintenance.dart') and 'cutoff = cutoff.subtract(seriesGrace);\n}\nfinal n = await _db.rotateHalSamples(cutoff, now: from);' in _dz('lib/services/db_maintenance.dart') and 'beforeClean: () => hal.canUseHal\n? days.tick()\n: Future.value(hal.platformProbed),' in _dz_mn,
+        'if (!_canMeasure()) return false;' in _dz_bd and 'canMeasure: () => hal.canUseHal);' in _dz_mn,
+        'if (from < 22) {\nawait _createTableIfAbsent(m, batteryDays);' in _dz_db and '{day}' in _dz_db,
+        'final firstId = was != null && was < t.firstId ? was : t.firstId;' in _dz_bd and 'static const int kept = 3;' in _dz_ca and 'for (final d in strayDays(' in _dz_bd,
+        'static const int keepDays = 3653;' in _dz_bd and 'limit(1, offset: keep))' in _dz_db,
+        'hal_telemetry' not in _dz_bd and 'cloud_sync' not in _dz_bd and 'connection.dart' not in _dz_bd,
+    ]
+    if all(_dz3): ok('DZ3 battery_days: a smaller total never replaces a larger one, counted before samples are erased, head unit only, ten years by row count, schema 22 adds the table only')
+    else: fail(f'DZ3 battery_days table drifted: {_dz3}')
+
+    # DZ4: ОБМЕН. Сначала приём; шлёт только голова; все поля; отвергнутые
+    # дни не повторяются; отметка снимается только с ушедшего.
+    _dz4 = [
+        'if (prefs.getInt(cursorKey) == null) return;' in _dz_sy and "if (hu) await guardEntity('battery_days', batteryDays.push);" in _dz_cl,
+        -1 < _dz_cl.find('await batteryDays.pull();') < _dz_cl.find('batteryDays.push);'),
+        all("'" + k + "':" in _dz_sy for k in ('day', 'calc_version', 'samples', 'rest_samples', 'rest_spread_mv', 'rest_spread_mid_mv', 'rest_spread_by_soc', 'battery_temp_c', 'lowest_cells', 'highest_cells', 'cell_min_v', 'cell_max_v', 'insulation_mohm', 'insulation_min_mohm', 'insulation_samples', 'odometer_km')),
+        'rejected: Value(no.contains(d.day)),' in _dz_sy and 'dirty: const Value(true), rejected: const Value(false)));' in _dz_bd and '!d.dirty || d.rejected ||' in _dz_sy,
+        'if (d == null || d != sent) continue;' in _dz_sy and "_postIngest('/v1/data/ingest/battery_days', body)" in _dz_cl,
+        'return d.samples >= 1 &&' in _dz_sy,
+    ]
+    if all(_dz4): ok('DZ4 battery_days sync: pull first, sent by the head unit only with every field, refused days are not repeated')
+    else: fail(f'DZ4 battery_days sync drifted: {_dz4}')
+
+    # DZ5: ЦЕНА СКОРОСТИ И РАЗБОР ПОЕЗДКИ.
+    _dz5 = [
+        'final f = data.byKey[atlasCellKey(fast, c.window)];' in _dz_at and 'const int kSpeedCostMinSnapshots = 3;' in _dz_at and 'f.snapshots < kSpeedCostMinSnapshots' in _dz_at,
+        all('AtlasSpeedCostLine(data: data' in _dz(f) for f in ('lib/screens/atlas.dart', 'lib/screens/wide/atlas_wide.dart')),
+        'if (delta * diff > 0 && delta.abs() * 2 >= diff.abs()) causes.add(cause);' in _dz_re and 'sum += d * (f - climateKw / v * 100);' in _dz_re and 'const double _usualShare = 0.10;' in _dz_re,
+        _dz('lib/screens/trip_detail.dart').count('TripReasonLine(key: ValueKey(trip.id), trip: trip),') == 2 and _dz('lib/screens/wide/history_wide.dart').count('TripReasonLine(key: ValueKey(trip.id), trip: trip),') == 1,
+    ]
+    if all(_dz5): ok('DZ5 speed cost inside one temperature window with three records at both speeds; a trip cause is named only when it explains half of the difference, climate is not counted twice')
+    else: fail(f'DZ5 speed cost or trip reason drifted: {_dz5}')
+
+    # DZ6: ПРЕДУПРЕЖДЕНИЯ. Минимум замеров, несколько дней подряд, одна
+    # температура, только в P.
+    _dz6 = [
+        'const double kInsulationLowMohm = 10;' in _dz_al and 'const int kInsulationDays = 2;' in _dz_al and 'd.insulationSamples >= kInsulationMinSamples)' in _dz_al,
+        'const double kSpreadTimes = 2;' in _dz_al and 'const double kSpreadOverMv = 10;' in _dz_al and 'const int kSpreadDays = 3;' in _dz_al and 'd.midSamples >= kSpreadMinSamples)' in _dz_al,
+        'spread.where((x) => x.group == spread.last.group).toList();' in _dz_al and 'if (d.calcVersion == all.last.calcVersion) d' in _dz_al,
+        'return hal.canUseHal && hal.halGear?.toInt() == 1 ? open.first : null;' in _dz('lib/widgets/battery_alert_card.dart') and '.red' not in _dz('lib/widgets/battery_alert_card.dart'),
+        "'battery_alerts_hidden'," in _dy_ow and "hiddenKey = 'battery_alerts_hidden';" in _dz_bd,
+    ]
+    if all(_dz6): ok('DZ6 battery alerts: enough samples, several days in a row, the same temperature and the same calculation, a calm card in P only')
+    else: fail(f'DZ6 battery alerts drifted: {_dz6}')
+
+    # DZ7: ПАСПОРТ. Аккаунт не нужен; VIN только по выбору; правки
+    # владельца видны; чужой машине ёмкость не приписывается; рисование в
+    # своём изоляте; шрифт в сборке.
+    _dz7 = [
+        "bool _showVin = false;" in _dz_ps and 'vin: _showVin ? _vin : null' in _dz_ps,
+        'isRegistered' in _dz_ps and 'if (cloud.isInitialized && !cloud.isRegistered)' in _dz_ps and _dz_ps.count('isRegistered') == 1,
+        'hidden: all.length - shown.length,' in _dz_pa and 'if (c.hidden > 0 || c.kindByOwner > 0) ...[' in _dz_pd,
+        'spec: kBatterySpecs[model],' in _dz_pa and "'bZ5': (kwh: kPackKwh" in _dz('lib/data/dilink_vehicles.dart') and "kSupportedModels = ['bZ5', 'bZ3'];" in _dz('lib/data/dilink_vehicles.dart'),
+        'if (!s.inTrip || (s.chargeKw ?? 0) > 0) continue;' in _dz_pa and "_small(S.of('pass.volts_note'))" in _dz_pd,
+        'await compute(renderBatteryPassport, (' in _dz_ps and 'S.locale = job.locale;' in _dz_pd,
+        all((root / 'assets/fonts' / f).stat().st_size > 100000 and '- assets/fonts/' + f in _dt_raw('pubspec.yaml') for f in ('IBMPlexSans-Regular.ttf', 'IBMPlexSans-SemiBold.ttf') if (root / 'assets/fonts' / f).exists()) and (root / 'assets/fonts/IBMPlexSans-LICENSE.txt').exists() and (root / 'assets/fonts/IBMPlexSans-SemiBold.ttf').exists() and '  pdf: 3.11.3\n' in _dt_raw('pubspec.yaml'),
+        "_small(S.of('pass.disclaimer'))" in _dz_pd and 'return share > 0.5 ? cell : null;' in _dz_pa,
+        'BatteryPassportScreen()' in _dz('lib/screens/cells.dart') and 'BatteryPassportScreen()' in _dz('lib/screens/data_management.dart'),
+    ]
+    if all(_dz7): ok('DZ7 battery passport: no account needed, VIN only on request, owner edits shown, no capacity claimed for another car, drawn in its own isolate with its own font')
+    else: fail(f'DZ7 battery passport drifted: {_dz7}')
+
+    # DZ8: ТЕСТЫ, СЦЕНЫ, КАТАЛОГ МОДЕЛЕЙ.
+    _dz8 = [
+        "test('" in _dz_ts and '@Tags' not in _dz_ts,
+        all(('0.2.54+253 ' + t) in _dt_raw('test/golden/expected_changes.txt') for t in ('cells_hal', 'battery_alert', 'atlas_speed_cost')) and "@Tags(['golden'])\nlibrary;" in _dt_raw('test/golden/new_253_test.dart'),
+        not (root / 'lib/services/vehicle_catalog_service.dart').exists() and 'for (final m in kSupportedModels)' in _dz('lib/widgets/vehicle_descriptor_picker.dart'),
+    ]
+    if all(_dz8): ok('DZ8 tests and scenes of +253 exist; pairing offers bZ5 and bZ3, another car is typed in')
+    else: fail(f'DZ8 tests, scenes or models drifted: {_dz8}')
+else:
+    ok(f"Part DZ skipped (build +{pv}, battery days, passport and trip reasons land in +253)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

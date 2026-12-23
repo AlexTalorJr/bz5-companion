@@ -14,6 +14,7 @@ import '../services/connection.dart';
 import '../services/cost_settings.dart';
 import '../services/energy_split_service.dart';
 import '../widgets/energy_split_bar.dart';
+import '../widgets/trip_reason_line.dart';
 import '../theme/app_colors.dart';
 
 /// v0.1.9: Trip detail screen.
@@ -166,6 +167,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 svc: svc,
               ),
               _PowerBarCard(trip: trip, svc: svc),
+              TripReasonLine(key: ValueKey(trip.id), trip: trip),
               EnergySplitCard(trip: trip),
             ],
           );
@@ -263,6 +265,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           svc: svc,
         ),
         _PowerBarCard(trip: trip, svc: svc),
+        TripReasonLine(key: ValueKey(trip.id), trip: trip),
         EnergySplitCard(trip: trip),
       ],
     );

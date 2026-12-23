@@ -12,12 +12,12 @@ import 'services/account_auth_service.dart';
 import 'services/app_diag_log.dart';
 import 'services/hal_telemetry_service.dart';
 import 'services/import_service.dart';
+import 'services/battery_days.dart';
 import 'services/charge_journal.dart';
 import 'services/connection.dart';
 import 'services/cost_settings.dart';
 import 'services/db_maintenance.dart';
 import 'services/cloud_sync_service.dart';
-import 'services/vehicle_catalog_service.dart';
 import 'services/bridge_diag_service.dart';
 import 'services/autostart_arm.dart';
 import 'services/locale_service.dart';
@@ -276,17 +276,6 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
           // create instead (see below, same pattern as halOwnsTripCheck).
           create: (_) => CloudSyncService(db: widget.db)..init(),
         ),
-        // v0.1.36+135: server vehicle catalog (S8, public endpoint).
-        // Separate lightweight service by design — CloudSyncService owns
-        // the authenticated device plane; the catalog is unauthenticated
-        // UI-hint data with its own 24h cache. baseUrl is read through a
-        // callback at fetch time so a custom base URL from settings is
-        // respected (same callback-not-import rule as HAL below).
-        ChangeNotifierProvider<VehicleCatalogService>(
-          create: (ctx) => VehicleCatalogService(
-            baseUrl: () => ctx.read<CloudSyncService>().baseUrl,
-          )..init(),
-        ),
         ChangeNotifierProvider<BridgeDiagService>(
           // v0.2.22+221: lazy: false. Ленивый провайдер создавал мост
           // только когда экран настроек впервые его читал — до этого
@@ -408,6 +397,21 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
             return hal;
           },
         ),
+        // v0.2.54+253: дневные итоги батареи. Считает голова, телефон
+        // показывает пришедшее из облака. Стоит перед чисткой замеров: та
+        // зовёт его, прежде чем стереть старые дни.
+        ChangeNotifierProvider<BatteryDaysService>(
+          lazy: false,
+          create: (ctx) {
+            final hal = ctx.read<HalTelemetryService>();
+            final days = BatteryDaysService(widget.db,
+                canMeasure: () => hal.canUseHal);
+            ctx.read<CloudSyncService>().batteryDays.onApplied =
+                () => unawaited(days.reload());
+            unawaited(days.start());
+            return days;
+          },
+        ),
         // v0.2.52+251: срок хранения и размер базы. Не ChangeNotifier —
         // экран «Данные» спрашивает сам. Сжимать базу можно на голове
         // только на стоянке (P, не заряжается), на телефоне — пока донгл
@@ -416,8 +420,14 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
           lazy: false,
           create: (ctx) {
             final hal = ctx.read<HalTelemetryService>();
+            final days = ctx.read<BatteryDaysService>();
             return DbMaintenance(widget.db,
                 lastSampleBefore: widget.lastHalSample,
+                // Телефону сводить нечего; пока неясно, голова ли это, —
+                // не стирать.
+                beforeClean: () => hal.canUseHal
+                    ? days.tick()
+                    : Future.value(hal.platformProbed),
                 canCompact: () => hal.canUseHal
                     ? hal.halParkedQuiet
                     : hal.platformProbed && !widget.svc.isBleConnected)

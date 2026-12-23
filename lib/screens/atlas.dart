@@ -26,6 +26,7 @@ import '../services/speed_profile_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/atlas_export.dart';
 import '../widgets/atlas_grid.dart';
+import '../widgets/atlas_speed_cost.dart';
 import '../widgets/responsive.dart';
 import 'atlas_cell_detail.dart';
 
@@ -192,6 +193,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                     // A picker is a picker: the legend, the prose and the
                     // year row are noise while choosing a goal.
                     if (!widget.selectGhostMode) ...[
+                      AtlasSpeedCostLine(data: data, fontSize: 14 * k),
                       SizedBox(height: 14 * k),
                       AtlasMarkLegend(fontSize: 11 * k),
                       SizedBox(height: 10 * k),

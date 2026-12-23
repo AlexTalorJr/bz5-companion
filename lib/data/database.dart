@@ -5,9 +5,10 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
-import '../services/charge_deriver.dart' show ChargeTrip;
+import '../services/charge_deriver.dart' show ChargeTrip, PowerPoint;
 import '../services/range_estimate.dart' show DriveSpend;
 
+import 'passport_rows.dart';
 import 'trip_extra.dart';
 import 'uuid_v7.dart';
 
@@ -629,6 +630,59 @@ class Charges extends Table {
       ];
 }
 
+/// v0.2.54+253 — ДНЕВНЫЕ ИТОГИ БАТАРЕИ, одна строка в день, 10 лет.
+/// Считает BatteryDaysService на голове из hal_samples, пока срок хранения
+/// их не стёр. Едет в архиве вместе с базой.
+@DataClassName('BatteryDay')
+class BatteryDays extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// «ГГГГ-ММ-ДД» по местному времени головы.
+  TextColumn get day => text()();
+
+  /// Способ расчёта (kBatteryCalcVersion).
+  IntColumn get calcVersion => integer()();
+  IntColumn get samples => integer()();
+
+  /// Из них без нагрузки.
+  IntColumn get restSamples => integer()();
+  RealColumn get restSpreadMv => real().nullable()();
+
+  /// То же при заряде 40–80 %.
+  RealColumn get restSpreadMidMv => real().nullable()();
+
+  /// JSON: десять пар [число, медиана] по интервалам заряда.
+  TextColumn get restSpreadBySoc => text().nullable()();
+  RealColumn get batteryTempC => real().nullable()();
+
+  /// JSON: номер ячейки → сколько отсчётов она была крайней.
+  TextColumn get lowestCells => text().nullable()();
+  TextColumn get highestCells => text().nullable()();
+  RealColumn get cellMinV => real().nullable()();
+  RealColumn get cellMaxV => real().nullable()();
+
+  /// Изоляция без быстрой зарядки.
+  RealColumn get insulationMohm => real().nullable()();
+  RealColumn get insulationMinMohm => real().nullable()();
+  IntColumn get insulationSamples => integer()();
+  RealColumn get odometerKm => real().nullable()();
+
+  /// Первая строка hal_samples этого дня: с неё следующий запуск
+  /// продолжает счёт. null — день пришёл из облака.
+  IntColumn get firstId => integer().nullable()();
+
+  /// Менялась после последней отправки.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  /// Сервер такой день не берёт (rejected_days): не повторять.
+  BoolColumn get rejected => boolean().withDefault(const Constant(false))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {day}
+      ];
+}
+
 @DriftDatabase(tables: [
   Samples, Trips, Snapshots,
   SweepRuns, SweepResults,
@@ -641,6 +695,7 @@ class Charges extends Table {
   AtlasSnapshots,
   AtlasReveals,
   Charges,
+  BatteryDays,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -651,7 +706,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor e) : super(e);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -881,6 +936,11 @@ class AppDatabase extends _$AppDatabase {
           // не меняются.
           if (from < 21) {
             await _createTableIfAbsent(m, charges);
+          }
+          // v21 → v22 (v0.2.54+253): дневные итоги батареи. Новая таблица,
+          // старые не меняются.
+          if (from < 22) {
+            await _createTableIfAbsent(m, batteryDays);
           }
           debugPrint('DB migrate: $from → $to complete');
         },
@@ -1380,6 +1440,51 @@ class AppDatabase extends _$AppDatabase {
       .watch()
       .map((rows) =>
           [for (final t in rows) (km: t.distanceKm!, kwh: t.energyUsedKwh!)]);
+
+  /// v0.2.54+253: закрытые поездки до [t] с известным расходом, новые
+  /// первыми. С запасом на 100 км коротких поездок, как у запаса хода.
+  Future<List<Trip>> closedTripsBefore(DateTime t) => (select(trips)
+        ..where((x) =>
+            x.endedAt.isNotNull() &
+            x.startedAt.isSmallerThanValue(t) &
+            x.distanceKm.isBiggerThanValue(0) &
+            x.energyUsedKwh.isBiggerThanValue(0))
+        ..orderBy([(x) => OrderingTerm.desc(x.startedAt)])
+        ..limit(80))
+      .get();
+
+  /// Расход атласа по полосам скорости за всё время, кВт·ч/100 км: среднее
+  /// с весом времени, как в клетке атласа.
+  Future<Map<int, double>> atlasMeanByBand() async {
+    final a = atlasSnapshots;
+    final sum = <int, (double, double)>{};
+    for (final r in await (selectOnly(a)
+          ..addColumns([a.bandKmh, a.kwh100, a.steadySeconds]))
+        .get()) {
+      final b = r.read(a.bandKmh)!, s = r.read(a.steadySeconds)!;
+      final o = sum[b] ?? (0.0, 0.0);
+      sum[b] = (o.$1 + r.read(a.kwh100)! * s, o.$2 + s);
+    }
+    return {
+      for (final e in sum.entries)
+        if (e.value.$2 > 0) e.key: e.value.$1 / e.value.$2
+    };
+  }
+
+  /// Средняя мощность климата в движении, кВт, по поездкам с разбивкой
+  /// энергии. Меньше пяти таких поездок — 0.
+  Future<double> averageClimateKw() async {
+    final t = trips;
+    final kwh = t.energyClimateKwh.sum(), sec = t.movingSeconds.sum();
+    final n = t.id.count();
+    final r = await (selectOnly(t)
+          ..addColumns([kwh, sec, n])
+          ..where(t.energyClimateKwh.isNotNull() &
+              t.movingSeconds.isBiggerThanValue(0)))
+        .getSingle();
+    final s = r.read(sec) ?? 0;
+    return (r.read(n) ?? 0) < 5 || s <= 0 ? 0 : r.read(kwh)! / s * 3600;
+  }
 
   Future<DateTime?> earliestHalSampleAt() async {
     final expr = halSamples.timestamp.min();
@@ -3057,6 +3162,23 @@ class AppDatabase extends _$AppDatabase {
     ];
   }
 
+  /// v0.2.54+253: мощность зарядки из снимков, не меньше [minKw], по
+  /// времени.
+  Future<List<PowerPoint>> chargingPowerPoints(double minKw) async {
+    final rows = await (selectOnly(snapshots)
+          ..addColumns([snapshots.capturedAt, snapshots.chargingPowerKw])
+          ..where(snapshots.chargingPowerKw.isBiggerOrEqualValue(minKw))
+          ..orderBy([OrderingTerm(expression: snapshots.capturedAt)]))
+        .get();
+    return [
+      for (final r in rows)
+        (
+          ts: r.read(snapshots.capturedAt)!,
+          kw: r.read(snapshots.chargingPowerKw)!
+        )
+    ];
+  }
+
   Future<Charge?> getCharge(int id) =>
       (select(charges)..where((x) => x.id.equals(id))).getSingleOrNull();
 
@@ -3072,6 +3194,98 @@ class AppDatabase extends _$AppDatabase {
   /// неизвестно, пока не пришёл его список.
   Future<void> forgetChargesOnServer() => update(charges)
       .write(const ChargesCompanion(onServer: Value(false)));
+
+  // ── v0.2.54+253 — ПАСПОРТ БАТАРЕИ ──
+
+  /// Снимки для паспорта, по времени: только нужные поля.
+  Future<List<PassportSnapshot>> passportSnapshots() async {
+    final s = snapshots;
+    final rows = await (selectOnly(s)
+          ..addColumns([
+            s.capturedAt, s.soc, s.soh, s.odometer, //
+            s.cellSpread, s.batteryTempC, s.chargingPowerKw, s.tripId,
+          ])
+          ..orderBy([OrderingTerm(expression: s.capturedAt)]))
+        .get();
+    return [
+      for (final r in rows)
+        (
+          ts: r.read(s.capturedAt)!,
+          soc: r.read(s.soc),
+          soh: r.read(s.soh),
+          odometerKm: r.read(s.odometer),
+          spreadMv: r.read(s.cellSpread),
+          tempC: r.read(s.batteryTempC),
+          chargeKw: r.read(s.chargingPowerKw),
+          inTrip: r.read(s.tripId) != null,
+        )
+    ];
+  }
+
+  /// Закрытые поездки для паспорта.
+  Future<List<PassportTrip>> passportTrips() async {
+    final t = trips;
+    final rows = await (selectOnly(t)
+          ..addColumns([
+            t.startedAt, t.distanceKm, t.energyUsedKwh, //
+            t.minBatteryTempC, t.maxBatteryTempC,
+          ])
+          ..where(t.endedAt.isNotNull()))
+        .get();
+    return [
+      for (final r in rows)
+        (
+          ts: r.read(t.startedAt)!,
+          km: r.read(t.distanceKm),
+          kwh: r.read(t.energyUsedKwh),
+          minTempC: r.read(t.minBatteryTempC),
+          maxTempC: r.read(t.maxBatteryTempC),
+        )
+    ];
+  }
+
+  // ── v0.2.54+253 — ДНЕВНЫЕ ИТОГИ БАТАРЕИ ──
+
+  /// Все дни, старые первыми.
+  Future<List<BatteryDay>> getBatteryDays() => (select(batteryDays)
+        ..orderBy([(d) => OrderingTerm(expression: d.day)]))
+      .get();
+
+  Future<BatteryDay?> getBatteryDay(String day) =>
+      (select(batteryDays)..where((d) => d.day.equals(day)))
+          .getSingleOrNull();
+
+  /// Новая строка ([id] null) или правка существующей.
+  Future<void> putBatteryDay(int? id, BatteryDaysCompanion c) async {
+    if (id == null) {
+      await into(batteryDays).insert(c);
+    } else {
+      await (update(batteryDays)..where((d) => d.id.equals(id))).write(c);
+    }
+  }
+
+  Future<void> deleteBatteryDay(int id) =>
+      (delete(batteryDays)..where((d) => d.id.equals(id))).go();
+
+  /// Дни, пришедшие из облака (своего счёта у них нет).
+  Future<void> dropCloudBatteryDays() =>
+      (delete(batteryDays)..where((d) => d.firstId.isNull())).go();
+
+  /// Оставить [keep] последних дней.
+  Future<void> trimBatteryDays(int keep) async {
+    final edge = await (select(batteryDays)
+          ..orderBy([(d) => OrderingTerm.desc(d.day)])
+          ..limit(1, offset: keep))
+        .getSingleOrNull();
+    if (edge == null) return;
+    await (delete(batteryDays)
+          ..where((d) => d.day.isSmallerOrEqualValue(edge.day)))
+        .go();
+  }
+
+  /// Устройство привязано к другой записи в облаке: отправить всё заново.
+  Future<void> markBatteryDaysUnsent() => update(batteryDays).write(
+      const BatteryDaysCompanion(dirty: Value(true), rejected: Value(false)));
 
   /// Сигналы HAL с id больше [afterId], по порядку записи. Порядок по id,
   /// а не по времени: после пробуждения часы головы бывают старыми.

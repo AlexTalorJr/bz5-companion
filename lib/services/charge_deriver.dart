@@ -320,6 +320,47 @@ String chargeKind(Iterable<double> types) {
   return dc >= ac ? 'dc' : 'ac';
 }
 
+/// Мощность зарядки, записанная в снимок состояния.
+typedef PowerPoint = ({DateTime ts, double kw});
+
+/// Выше — только быстрая станция: бортовое зарядное устройство BZ5 и BZ3
+/// больше 11 кВт не берёт. От 0,5 кВт — медленная, ниже — шум.
+const double kDcMinKw = 11;
+const double kAcMinKw = 0.5;
+
+/// v0.2.54+253: вид зарядки, о которой машина ничего не сказала (замеры
+/// вычищены или голова спала). Средняя мощность по границам времени может
+/// быть только занижена, поэтому больше [kDcMinKw] — точно быстрая. Дальше —
+/// точки мощности из снимков ([points], по времени). Своя точка — та, что
+/// внутри границ. Нет ни одной — берётся соседняя: не раньше 5 минут до
+/// начала и не позже минуты после конца, и не лежащая внутри другой
+/// зарядки ([others]): вечером 06.08, 30.10 и 02.12 ночная зарядка
+/// начиналась сразу после быстрой и забрала бы её мощность.
+String chargeKindByPower({
+  required DateTime from,
+  required DateTime to,
+  required double kwh,
+  required List<PowerPoint> points,
+  required List<({DateTime from, DateTime to})> others,
+}) {
+  final hours = to.difference(from).inSeconds / 3600;
+  if (hours > 0 && kwh / hours > kDcMinKw) return 'dc';
+  bool within(DateTime t, DateTime a, DateTime b) =>
+      !t.isBefore(a) && !t.isAfter(b);
+  double best(Iterable<PowerPoint> p) =>
+      p.fold(0.0, (m, x) => x.kw > m ? x.kw : m);
+  var kw = best(points.where((p) => within(p.ts, from, to)));
+  if (kw < kAcMinKw) {
+    final a = from.subtract(const Duration(minutes: 5));
+    final b = to.add(const Duration(minutes: 1));
+    kw = best(points.where((p) =>
+        within(p.ts, a, b) &&
+        !others.any((o) => within(p.ts, o.from, o.to))));
+  }
+  if (kw > kDcMinKw) return 'dc';
+  return kw >= kAcMinKw ? 'ac' : 'unknown';
+}
+
 /// Пиковая мощность в батарею, кВт: ток (заряд отрицательный) на последнее
 /// напряжение. Строки — по порядку записи.
 double? chargePeakKw(Iterable<({String name, double v})> rows) {

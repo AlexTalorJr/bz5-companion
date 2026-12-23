@@ -29,12 +29,19 @@ class DbMaintenance {
   /// прочитанное до старта потока HAL; null — замеров не было.
   DbMaintenance(this._db,
       {required bool Function() canCompact,
-      required DateTime? lastSampleBefore})
+      required DateTime? lastSampleBefore,
+      Future<bool> Function()? beforeClean})
       : _canCompact = canCompact,
+        _beforeClean = beforeClean,
         _lastSampleBefore = lastSampleBefore;
 
   final AppDatabase _db;
   final bool Function() _canCompact;
+
+  /// v0.2.54+253: свести замеры, пока их не стёрли (дневные итоги батареи).
+  /// false — не сведены: тогда граница отодвигается на [seriesGrace], и
+  /// день не пропадает, а база при постоянном сбое всё же не растёт вечно.
+  final Future<bool> Function()? _beforeClean;
   final DateTime? _lastSampleBefore;
   final Stopwatch _alive = Stopwatch()..start();
 
@@ -137,9 +144,13 @@ class DbMaintenance {
       final now = DateTime.now();
       final known = before.add(_alive.elapsed);
       final from = known.isBefore(now) ? known : now;
-      final n = await _db.rotateHalSamples(
-          await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs),
-          now: from);
+      var cutoff =
+          await _keepUnsentSeries(from.subtract(Duration(days: days)), prefs);
+      if (!(await _beforeClean?.call() ?? true)) {
+        debugPrint('DbMaint: battery days not ready, keeping samples longer');
+        cutoff = cutoff.subtract(seriesGrace);
+      }
+      final n = await _db.rotateHalSamples(cutoff, now: from);
       _sinceClean
         ..reset()
         ..start();

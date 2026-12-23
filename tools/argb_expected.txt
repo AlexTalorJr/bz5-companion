@@ -20,3 +20,4 @@
 0.2.53+252 lib/screens/status.dart - 0xFFFFAB40 x2
 0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFF9800.withValues(alpha:0.15)
 0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFFAB40
+0.2.54+253 lib/widgets/vehicle_descriptor_picker.dart - 0xFF9E9E9E

@@ -497,6 +497,29 @@ class ExportService {
     );
   }
 
+  /// v0.2.54+253: a ready file (battery passport) into the same folder as
+  /// the archive. Returns the full path. The size is read back: the head
+  /// unit's USB and shared storage have cut files short before.
+  Future<String> saveToDownloads(String name, List<int> bytes) async {
+    final dir = await _resolveDownloadsDir();
+    final file = File(p.join(dir.path, name));
+    await file.writeAsBytes(bytes, flush: true);
+    if (await file.length() != bytes.length) {
+      throw FileSystemException('short write', file.path);
+    }
+    return file.path;
+  }
+
+  /// v0.2.54+253: the same file through the system share sheet (phone).
+  Future<void> shareFile(String name, List<int> bytes,
+      {required String mimeType}) async {
+    final dir = await getTemporaryDirectory();
+    final file = File(p.join(dir.path, name));
+    await file.writeAsBytes(bytes, flush: true);
+    // ignore: deprecated_member_use
+    await Share.shareXFiles([XFile(file.path, mimeType: mimeType, name: name)]);
+  }
+
   /// Resolve the best directory for "save to Downloads" — public Downloads
   /// if writable, else app's external Downloads dir as fallback.
   Future<Directory> _resolveDownloadsDir() async {

@@ -7,6 +7,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
+import 'battery_passport.dart';
 
 /// v0.1.2: Cells screen теперь имеет два режима — CELLS и THERMAL.
 /// Переключатель в AppBar; данные общие из ConnectionService.
@@ -282,6 +283,18 @@ class _HalCumulativeView extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // v0.2.54+253: паспорт батареи.
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: Text(S.of('pass.title')),
+            subtitle: Text(S.of('pass.entry_sub')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const BatteryPassportScreen())),
           ),
         ),
       ],

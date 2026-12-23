@@ -101,6 +101,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart';
 import '../data/uuid_v7.dart';
+import 'battery_day_sync.dart';
 import 'charge_sync.dart';
 import 'native_car_channel.dart';
 
@@ -670,21 +671,38 @@ class CloudSyncService extends ChangeNotifier {
   late final ChargeSync charges = ChargeSync(
     _db,
     post: (body) => _postIngest('/v1/data/ingest/charges', body),
-    pull: (since) async {
-      try {
-        return await _getJson('/v2/sync/pull',
-            query: {
-              if (_vehicleId != null) 'vehicle': _vehicleId!,
-              'entity': 'charges',
-              'since': '$since',
-              'limit': '500',
-            },
-            v2Probe: true);
-      } on _EndpointNotDeployedException {
-        return null;
-      }
-    },
+    pull: (since) => _pullEntity('charges', since),
   );
+
+  /// v0.2.54+253: дневные итоги батареи — то же устройство обмена.
+  late final BatteryDaySync batteryDays = BatteryDaySync(
+    _db,
+    post: (body) => _postIngest('/v1/data/ingest/battery_days', body),
+    pull: (since) => _pullEntity('battery_days', since),
+  );
+
+  /// Приём одной сущности со своим курсором; null — сервер её не знает.
+  Future<Map<String, dynamic>?> _pullEntity(String entity, int since) async {
+    try {
+      return await _getJson('/v2/sync/pull',
+          query: {
+            if (_vehicleId != null) 'vehicle': _vehicleId!,
+            'entity': entity,
+            'since': '$since',
+            'limit': '500',
+          },
+          v2Probe: true);
+    } on _EndpointNotDeployedException {
+      return null;
+    }
+  }
+
+  /// Курсоры отдельных приёмов: запись в облаке сменилась.
+  Future<void> _resetEntitySync() async {
+    await charges.reset();
+    await batteryDays.reset(
+        phone: (platformKnownCheck?.call() ?? false) && !_onHeadUnit);
+  }
 
   /// Проба платформы закончена. До неё журнал зарядок не обменивается:
   /// голова, принятая за телефон, уступила бы облаку свои измерения.
@@ -2018,7 +2036,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
-    await charges.reset();
+    await _resetEntitySync();
     // v0.1.29+117 (C1): uuid-mapping watermarks are identity-scoped too — a
     // fresh device_id means the server has no rows for this device yet, so
     // the mapping must replay after the data re-uploads (mapping runs at the
@@ -2087,7 +2105,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
-    await charges.reset();
+    await _resetEntitySync();
     await prefs.remove(_kLastSuccessAt);
     await prefs.remove(_kLastError);
     await prefs.setBool(_kEnabled, false);
@@ -2135,7 +2153,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
-    await charges.reset();
+    await _resetEntitySync();
     // v0.1.29+126: uuid-map watermarks are deliberately NOT reset here
     // anymore (they were in +117, when "replay everything" was assumed
     // idempotent — mapping replay answered `already_set`). That
@@ -2259,6 +2277,13 @@ class CloudSyncService extends ChangeNotifier {
           guarded.add('charges pull: ${e.message}');
         }
         await guardEntity('charges', () => charges.push(headUnit: hu));
+        try {
+          await batteryDays.pull();
+        } on _BridgeException catch (e) {
+          guarded.add('battery_days pull: ${e.message}');
+        }
+        // Считает дни только голова: второй источник заменял бы её строки.
+        if (hu) await guardEntity('battery_days', batteryDays.push);
       }
       // v0.1.29+117 (C1): uuid-mapping delta push, deliberately LAST — after
       // the ingest pushes above, so freshly-uploaded rows exist server-side
@@ -3879,7 +3904,7 @@ class CloudSyncService extends ChangeNotifier {
     }
     // v0.2.53+252: запись в облаке могла стать другой — журнал зарядок
     // спросит всё заново.
-    await charges.reset();
+    await _resetEntitySync();
   }
 
   Future<void> _saveRestoreIssue(CloudRestoreIssue? issue) async {
@@ -6046,7 +6071,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.53+252';
+  Future<String> _readAppVersion() async => '0.2.54+253';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────
