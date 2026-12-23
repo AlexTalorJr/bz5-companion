@@ -40,9 +40,11 @@
 # ОЖИДАЕМЫЕ ИЗМЕНЕНИЯ ТЁМНЫХ СНИМКОВ. Патч, который намеренно меняет
 # экран (в +249 у настроек появилась строка «Внешний вид»), перечисляет
 # цели в test/golden/expected_changes.txt строкой «<версия pubspec> <цель>».
-# Строка действует только в своей версии: эталон этой цели берётся с
-# текущего кода (родительский остаётся в golden-out/parent для глаз), а
-# следующий патч с другой версией эту строку уже не читает.
+# Эталон этой цели берётся с текущего кода (родительский остаётся в
+# golden-out/parent для глаз), а следующий патч эту строку уже не читает.
+# v0.2.53+252: действуют строки всех версий ПОСЛЕ родительской — ручное
+# сравнение через несколько патчей видит намеренные изменения каждого.
+# Цвета объявляются так же, в tools/argb_expected.txt.
 #
 # Шрифты в снимках настоящие (Roboto и MaterialIcons из кэша SDK,
 # test/golden/support/golden_harness.dart); шаг ниже печатает каталог,
@@ -124,6 +126,17 @@ jobs:
           rm -rf "$PARENT_DIR/test/golden"
           cp -r test/golden "$PARENT_DIR/test/golden"
           rm -rf "$PARENT_DIR/test/golden/goldens" "$PARENT_DIR/test/golden/failures"
+          # +252: сцены new_<сборка>_test.dart родителю старше этой сборки
+          # не годятся (нет экранов или известный дефект раскладки).
+          PARENT_VERSION="$(grep '^version:' "$PARENT_DIR/pubspec.yaml" | awk '{print $2}')"
+          for f in "$PARENT_DIR"/test/golden/new_*_test.dart; do
+            [ -e "$f" ] || continue
+            n="$(basename "$f" _test.dart)"
+            if [ "${n#new_}" -gt "${PARENT_VERSION##*+}" ]; then
+              echo "parent is older than ${n#new_}: skip $(basename "$f")"
+              rm "$f"
+            fi
+          done
           # +249: у родителя без светлой темы — заглушка вместо theme_compat.
           if ! grep -q 'buildLightTheme' "$PARENT_DIR/lib/theme/app_theme.dart"; then
             echo "parent has no light theme: theme_compat_pre249.dart"
@@ -164,16 +177,17 @@ jobs:
           cp test/golden/goldens/*.png golden-out/parent/
 
       # Цели, которые этот патч меняет намеренно (expected_changes.txt,
-      # только строки текущей версии pubspec): их эталон — снимок текущего
+      # строки версий после родительской): их эталон — снимок текущего
       # кода. Остальные цели сравниваются с родителем без исключений.
       - name: Expected changes of this version
         run: |
           VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
-          echo "version: $VERSION"
+          PARENT_VERSION="$(grep '^version:' "$PARENT_DIR/pubspec.yaml" | awk '{print $2}')"
+          echo "version: $PARENT_VERSION -> $VERSION"
           touch test/golden/expected_changes.txt
           # «|| true»: файл из одних комментариев — grep без строк, код 1.
           { grep -v '^#' test/golden/expected_changes.txt || true; } | while read -r v target; do
-            if [ "$v" = "$VERSION" ] && [ -n "$target" ]; then
+            if [ -n "$target" ] && [ "${v##*+}" -gt "${PARENT_VERSION##*+}" ] && [ "${v##*+}" -le "${VERSION##*+}" ]; then
               echo "expected change: $target"
               flutter test --tags golden --update-goldens \
                 --plain-name "$target" --reporter compact --timeout 120s test/golden

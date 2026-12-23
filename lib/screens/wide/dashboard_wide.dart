@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/car_issues.dart';
 import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/hal_telemetry_service.dart';
@@ -386,8 +387,7 @@ class _SocHero extends StatelessWidget {
             // as the phone dashboard (+129, dashboard.dart): 14.4 is a
             // WLTP marketing figure not matching observed reality
             // (16-18 kWh/100km on this car), and the 65.28 kWh capacity
-            // is BZ5-specific (BZ3 has 49.92 kWh) — wrong on a multi-model
-            // app. The phone screen dropped it two waves ago; the wide/
+            // repeats a constant nobody needs at a glance. The phone screen dropped it two waves ago; the wide/
             // head-unit twin was missed until now.
           ],
         ),
@@ -1341,7 +1341,7 @@ class _RightColumn extends StatelessWidget {
         // glance (no errors / N errors / —). Reads the car_status provider
         // itself (head-unit only); on a phone the card simply hides. Fixed
         // height so it doesn't steal flex from the modules list.
-        const _StatusEntryCard(),
+        const StatusEntryCard(),
       ],
     );
   }
@@ -1350,17 +1350,19 @@ class _RightColumn extends StatelessWidget {
 /// v0.1.29+100: compact head-unit health glance + tap-through to the
 /// Status screen. Owns a [CarStatusService] (fetch on build and once a
 /// minute) because the card lives permanently on the dashboard while the
-/// full Status screen owns its own service instance. Head-unit only —
-/// dashboard_wide is only rendered on the HU; if the provider is absent
-/// the card renders nothing (shrinks to zero height).
-class _StatusEntryCard extends StatefulWidget {
-  const _StatusEntryCard();
+/// full Status screen owns its own service instance. Head-unit only (BZ5
+/// here, BZ3 in driver_view_tall.dart since v0.2.53+252); if the provider
+/// is absent the card renders nothing (shrinks to zero height).
+///
+/// v0.2.53+252: новые неисправности названы словами, а не числом.
+class StatusEntryCard extends StatefulWidget {
+  const StatusEntryCard({super.key});
 
   @override
-  State<_StatusEntryCard> createState() => _StatusEntryCardState();
+  State<StatusEntryCard> createState() => _StatusEntryCardState();
 }
 
-class _StatusEntryCardState extends State<_StatusEntryCard> {
+class _StatusEntryCardState extends State<StatusEntryCard> {
   final CarStatusService _service = CarStatusService();
   Timer? _poll;
 
@@ -1394,7 +1396,7 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
 
         final healthy = st.isHealthy;
         final unknown = !st.hasHealthSignal;
-        final n = st.issueNum;
+        final n = st.faultCount;
 
         final Color bg;
         final Color fg;
@@ -1418,6 +1420,17 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
           sub = remTxt == null
               ? S.of('status.health.ok')
               : '${S.of('status.health.ok')} · $remTxt';
+        } else if (!st.tableApplies && !st.allIssuesKnown) {
+          // Без таблицы (BZ3) неизвестно, дверь это или тормоза: видно, но без
+          // красного.
+          bg = context.colors.bg.orange.withValues(alpha: 0.15);
+          fg = context.colors.fg.orangeAccent;
+          icon = Icons.info_outline;
+          title = S.of('status.health.codes');
+          sub = [
+            for (final i in st.newFaults)
+              carIssueShort(i.id, tableApplies: false)
+          ].join('; ');
         } else if (st.allIssuesKnown) {
           bg = context.colors.bg.orange.withValues(alpha: 0.15);
           fg = context.colors.fg.orangeAccent;
@@ -1429,9 +1442,15 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
           fg = context.colors.fg.redAccent;
           icon = Icons.error;
           title = S.of('status.entry.title');
-          sub = S
-              .of('status.health.fault_sub')
-              .replaceFirst('{n}', '${n ?? '?'}');
+          final names = [
+            for (final i in st.newFaults)
+              carIssueShort(i.id, tableApplies: st.tableApplies)
+          ];
+          sub = names.isEmpty
+              ? S
+                  .of('status.health.fault_sub')
+                  .replaceFirst('{n}', '${n ?? '?'}')
+              : names.join('; ');
         }
 
         return Card(
@@ -1466,7 +1485,7 @@ class _StatusEntryCardState extends State<_StatusEntryCard> {
                                 color: fg)),
                         const SizedBox(height: 1),
                         Text(sub,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 12,

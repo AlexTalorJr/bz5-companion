@@ -1,3 +1,8 @@
 # Цели golden, чей ТЁМНЫЙ снимок патч меняет намеренно: «<версия pubspec> <цель>».
-# Строка действует только в своей версии (.github/workflows/golden.yml).
+# Действуют строки версий после родительской (.github/workflows/golden.yml).
 0.2.50+249 settings_screen
+0.2.53+252 settings_screen
+0.2.53+252 dashboard_wide
+0.2.53+252 driver_trip
+0.2.53+252 status_faults
+0.2.53+252 charges_list

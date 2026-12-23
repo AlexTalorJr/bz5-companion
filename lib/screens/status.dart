@@ -1,7 +1,7 @@
 /// v0.1.29+100: Status screen — vehicle service health.
 ///
 /// Reads the byd `car_status` ContentProvider (via [CarStatusService]):
-/// health/issue flag, maintenance threshold, fluid reminder flags.
+/// health/issue flag, maintenance threshold.
 /// NO HAL, NO UDS, NO dongle for the provider data itself — but the
 /// "remaining km to service" line needs a live odometer, which we resolve
 /// from HAL (preferred) or OBD2, exactly like the wide dashboard.
@@ -13,7 +13,7 @@
 /// honest "data unavailable" state.
 ///
 /// Layout adapts: narrow (phone-width window) → stacked cards; wide (head
-/// unit landscape) → the three summary blocks sit in a row.
+/// unit landscape) → the summary blocks sit in a row.
 library;
 
 import 'dart:async';
@@ -21,6 +21,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/car_issues.dart';
 import '../l10n/strings.dart';
 import '../services/car_status_service.dart';
 import '../services/connection.dart';
@@ -145,8 +146,6 @@ class _NarrowBody extends StatelessWidget {
         _HealthCard(status: status, onKnown: onKnown),
         const SizedBox(height: 12),
         _MaintenanceCard(status: status, odometerKm: odometerKm),
-        const SizedBox(height: 12),
-        _FluidsCard(status: status),
       ],
     );
   }
@@ -171,8 +170,6 @@ class _WideBody extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
               child: _MaintenanceCard(status: status, odometerKm: odometerKm)),
-          const SizedBox(width: 12),
-          Expanded(child: _FluidsCard(status: status)),
         ],
       ),
     );
@@ -190,7 +187,7 @@ class _HealthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final healthy = status.isHealthy;
     final unknown = !status.hasHealthSignal;
-    final n = status.issueNum;
+    final n = status.faultCount;
 
     final Color bg;
     final Color fg;
@@ -210,6 +207,14 @@ class _HealthCard extends StatelessWidget {
       icon = Icons.check_circle;
       title = S.of('status.health.ok');
       sub = S.of('status.health.ok_sub');
+    } else if (!status.tableApplies && !status.allIssuesKnown) {
+      // Без таблицы (BZ3) неизвестно, дверь это или тормоза: видно, но без
+      // красного.
+      bg = context.colors.bg.orange.withValues(alpha: 0.15);
+      fg = context.colors.fg.orangeAccent;
+      icon = Icons.info_outline;
+      title = S.of('status.health.codes');
+      sub = S.of('status.health.codes_sub');
     } else if (status.allIssuesKnown) {
       bg = context.colors.bg.orange.withValues(alpha: 0.15);
       fg = context.colors.fg.orangeAccent;
@@ -248,16 +253,14 @@ class _HealthCard extends StatelessWidget {
                   Text(sub,
                       style: TextStyle(
                           fontSize: 13, color: fg.withValues(alpha: 0.85))),
-                  // v0.2.11+210: таблицы расшифровки mIssueId пока нет —
-                  // честный номер без выдуманных названий. Сырая строка —
-                  // только когда список не разобрался.
+                  // Сырая строка — только когда список не разобрался.
                   if (!healthy && !unknown) ...[
                     const SizedBox(height: 8),
-                    if (status.issues?.isNotEmpty ?? false)
-                      for (final i in status.issues!)
+                    if (status.faults?.isNotEmpty ?? false)
+                      for (final i in status.faults!)
                         _IssueRow(
+                            status: status,
                             issue: i,
-                            known: status.knownIds.contains(i.id),
                             fg: fg,
                             onKnown: (v) => onKnown(i.id, v))
                     else if (status.issueRaw != null)
@@ -266,6 +269,18 @@ class _HealthCard extends StatelessWidget {
                               fontSize: 12,
                               color: fg,
                               fontFamily: 'monospace')),
+                  ],
+                  // v0.2.53+252: сообщения машины — ниже и без тревоги.
+                  if (status.notices.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(S.of('status.notices'),
+                        style: TextStyle(
+                            fontSize: 12, color: context.colors.fg.grey)),
+                    for (final i in status.notices)
+                      _IssueRow(
+                          status: status,
+                          issue: i,
+                          fg: context.colors.fg.white70),
                   ],
                 ],
               ),
@@ -392,119 +407,6 @@ class _MaintenanceCard extends StatelessWidget {
       buf.write(s[i]);
     }
     return buf.toString();
-  }
-}
-
-class _FluidsCard extends StatelessWidget {
-  final CarStatus status;
-  const _FluidsCard({required this.status});
-
-  // Map provider keys → localized labels. Kept here (UI layer) so the
-  // service stays l10n-free. v0.1.29+101: engine_oil/at_fluid dropped —
-  // the BZ5 is a BEV (see CarStatusService.fluidKeys).
-  static const Map<String, String> _labelKeys = {
-    'dicare_brake_fluid_no_prompt': 'status.fluid.brake_fluid',
-    'dicare_battery_coolant_no_prompt': 'status.fluid.battery_coolant',
-    'dicare_motor_coolant_no_prompt': 'status.fluid.motor_coolant',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final fluids = status.fluids;
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.water_drop,
-                    size: 18, color: Theme.of(context).hintColor),
-                const SizedBox(width: 8),
-                Text(S.of('status.fluids.header'),
-                    style: TextStyle(
-                        fontSize: 13, color: Theme.of(context).hintColor)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (fluids.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(S.of('status.fluids.none'),
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).disabledColor)),
-              )
-            else
-              ...fluids.map((f) => _fluidRow(context, f)),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline,
-                      size: 14, color: Theme.of(context).disabledColor),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(S.of('status.fluids.note'),
-                        style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: Theme.of(context).disabledColor)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _fluidRow(BuildContext context, FluidFlag f) {
-    final ok = f.isOk;
-    final labelKey = _labelKeys[f.key] ?? f.key;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(S.of(labelKey), style: const TextStyle(fontSize: 15)),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(ok ? Icons.check : Icons.warning_amber,
-                  size: 16,
-                  color: ok ? context.colors.fg.green : context.colors.fg.orangeAccent),
-              const SizedBox(width: 5),
-              Text(
-                  ok
-                      ? S.of('status.fluid.ok')
-                      : S.of('status.fluid.attention'),
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: ok ? context.colors.fg.green : context.colors.fg.orangeAccent)),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -675,44 +577,56 @@ class _PlatformCardState extends State<_PlatformCard> {
   }
 }
 
-/// Строка неисправности: номер, время, уровень и отметка «известная».
-/// Номер виден всегда — отметка меняет только тревогу, не показ.
+/// Строка: название, под ним номер и время. Время машина ставит при каждом
+/// включении, поэтому «замечено», а не «впервые». Кнопка отметки — только
+/// где она разрешена (car_issues.dart).
 class _IssueRow extends StatelessWidget {
+  final CarStatus status;
   final CarIssue issue;
-  final bool known;
   final Color fg;
-  final ValueChanged<bool> onKnown;
+  final ValueChanged<bool>? onKnown;
   const _IssueRow(
-      {required this.issue,
-      required this.known,
+      {required this.status,
+      required this.issue,
       required this.fg,
-      required this.onKnown});
+      this.onKnown});
 
   @override
   Widget build(BuildContext context) {
+    final info = carIssueInfo(issue.id, tableApplies: status.tableApplies);
+    final known = status.isKnown(issue);
+    final mark = onKnown;
     String two(int x) => x.toString().padLeft(2, '0');
+    final code = S.of('status.issue.code').replaceFirst('{id}', issue.id);
     final t = issue.since;
-    final when = t == null
-        ? '—'
-        : '${two(t.day)}.${two(t.month)}.${t.year} '
-            '${two(t.hour)}:${two(t.minute)}';
+    final seen = t == null
+        ? null
+        : S.of('status.issue.seen').replaceFirst('{time}',
+            '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}');
+    final sub = [if (info.name != null) code, if (seen != null) seen];
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              '${S.of('status.issue.line').replaceFirst('{id}', issue.id).replaceFirst('{time}', when)}'
-              ' · ${S.of('status.issue.color').replaceFirst('{c}', issue.color ?? '—')}',
-              style: TextStyle(fontSize: 13, color: fg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(info.name ?? code,
+                    style: TextStyle(fontSize: 14, color: fg)),
+                if (sub.isNotEmpty)
+                  Text(sub.join(' · '),
+                      style: TextStyle(
+                          fontSize: 12, color: fg.withValues(alpha: 0.85))),
+              ],
             ),
           ),
-          TextButton(
-            onPressed: () => onKnown(!known),
-            child: Text(S.of(known
-                ? 'status.issue.unmark'
-                : 'status.issue.mark')),
-          ),
+          if (mark != null && info.canBeKnown)
+            TextButton(
+              onPressed: () => mark(!known),
+              child: Text(S.of(
+                  known ? 'status.issue.unmark' : 'status.issue.mark')),
+            ),
         ],
       ),
     );

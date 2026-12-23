@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../services/account_auth_service.dart';
 import '../services/cloud_sync_service.dart';
+import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
 import '../widgets/vehicle_descriptor_picker.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +24,11 @@ import '../theme/app_colors.dart';
 ///   * 403 not_allowed / 503 auth_not_configured → clear human wording.
 ///   * refresh_reused (session revoked server-side) surfaces as a
 ///     "please sign in again" banner, never a crash loop (C6).
+///
+/// v0.2.53+252: this device connects itself here. Signed in and not yet
+/// registered — the screen pairs it with the account in one tap, and right
+/// after the code from the letter without any tap when the car is known.
+/// On the head unit typing works only while parked.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
@@ -37,6 +43,50 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _claiming = false;
   Timer? _ticker;
   bool _devicesRequested = false;
+
+  // v0.2.53+252: своя привязка. Сама начинается только сразу после входа:
+  // кто отключил устройство нарочно и зашёл посмотреть список, не должен
+  // оказаться подключённым снова.
+  bool _connecting = false;
+  String? _connectError;
+
+  Future<void> _connectThisDevice() async {
+    if (_connecting) return;
+    final cs = context.read<CloudSyncService>();
+    final auth = context.read<AccountAuthService>();
+    final head = context.read<HalTelemetryService>().canUseHal;
+    setState(() {
+      _connecting = true;
+      _connectError = null;
+    });
+    final err = await cs.pairWithOwnAccount(
+        kind: head ? 'headunit' : 'phone', claim: auth.claimPairing);
+    if (!mounted) return;
+    setState(() {
+      _connecting = false;
+      _connectError = err == null ? null : _claimError(err);
+    });
+    if (err == null) unawaited(auth.fetchDevices());
+  }
+
+  String _claimError(String err) => switch (err) {
+        'pairing_invalid' => S.of('account.claim_invalid'),
+        'no_vehicle' => S.of('account.claim_no_vehicle'),
+        'account_limit' => S.of('account.claim_devices_limit'),
+        'network' => S.of('account.err_network'),
+        _ when err.startsWith('network') => S.of('account.err_network'),
+        _ => '${S.of('account.err_generic')} ($err)',
+      };
+
+  Future<void> _verify() async {
+    final auth = context.read<AccountAuthService>();
+    await auth.verifyOtp(_codeCtrl.text);
+    if (!mounted || !auth.isSignedIn) return;
+    final cs = context.read<CloudSyncService>();
+    // Машина ещё не выбрана — её выбирают в карточке ниже, там же кнопка.
+    if (cs.isRegistered || !cs.hasVehicleDescriptor) return;
+    await _connectThisDevice();
+  }
 
   // v0.1.29+127 (C3): approve a pairing request by user_code.
   Future<void> _claim() async {
@@ -53,13 +103,8 @@ class _AccountScreenState extends State<AccountScreen> {
         SnackBar(content: Text(S.of('account.claim_ok'))),
       );
     } else {
-      final msg = err == 'pairing_invalid'
-          ? S.of('account.claim_invalid')
-          : err == 'no_vehicle'
-              ? S.of('account.claim_no_vehicle')
-              : '${S.of('account.err_generic')} ($err)';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
+        SnackBar(content: Text(_claimError(err))),
       );
     }
   }
@@ -95,6 +140,8 @@ class _AccountScreenState extends State<AccountScreen> {
         return S.of('account.err_not_allowed');
       case 'rate_limited':
         return S.of('account.err_rate_limited');
+      case 'account_limit':
+        return S.of('account.err_new_accounts');
       case 'auth_not_configured':
         return S.of('account.err_not_configured');
       case 'refresh_reused':
@@ -113,6 +160,9 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) {
     context.watch<LocaleService>();
     final auth = context.watch<AccountAuthService>();
+    // Без HAL в дереве (телефонные тесты) ввод разрешён.
+    final canType =
+        context.watch<HalTelemetryService?>()?.halInputAllowed ?? true;
 
     // Auto-load devices once per signed-in visit.
     if (auth.isSignedIn && !_devicesRequested && !auth.devicesLoading) {
@@ -127,6 +177,11 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!auth.isInitialized) {
       body = [
         Text(S.of('common.loading'),
+            style: TextStyle(color: context.colors.fg.grey)),
+      ];
+    } else if (!canType) {
+      body = [
+        Text(S.of('common.when_parked'),
             style: TextStyle(color: context.colors.fg.grey)),
       ];
     } else if (auth.status == AccountAuthStatus.codeSent) {
@@ -212,8 +267,7 @@ class _AccountScreenState extends State<AccountScreen> {
       FilledButton(
         onPressed: auth.busy
             ? null
-            : () =>
-                context.read<AccountAuthService>().verifyOtp(_codeCtrl.text),
+            : _verify,
         child: Text(S.of('account.verify')),
       ),
       const SizedBox(height: 8),
@@ -282,6 +336,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
       if (err.isNotEmpty)
         Text(err, style: TextStyle(color: context.colors.fg.orangeAccent)),
+      ..._connectSection(),
       // v0.1.35+134: user-declared vehicle (sent on pair/start as the
       // self-service provisioning descriptor). Editable here so a wrong
       // pick at pairing time is fixable without re-pairing.
@@ -365,6 +420,59 @@ class _AccountScreenState extends State<AccountScreen> {
         Text(S.of('account.devices_empty'),
             style: TextStyle(color: context.colors.fg.grey)),
       for (final d in auth.devices) _deviceTile(d),
+    ];
+  }
+
+  /// v0.2.53+252: «Подключить это устройство» — пока оно не подключено.
+  List<Widget> _connectSection() {
+    final cs = context.watch<CloudSyncService>();
+    // Только что привязанное: токен уже получен, идёт загрузка истории.
+    final joined = cs.pairingStatus == CloudPairingStatus.paired &&
+        (cs.isRestoring || cs.restorePending);
+    if (joined) {
+      final issue = cs.isRestoring ? null : cs.restoreIssueKey;
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(S.of(issue ?? 'account.connect.done')),
+        ),
+      ];
+    }
+    if (cs.isRegistered) return const [];
+    return [
+      Card(
+        margin: const EdgeInsets.symmetric(vertical: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(S.of('account.connect.title'),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(S.of('account.connect.body'),
+                  style:
+                      TextStyle(color: context.colors.fg.grey, fontSize: 13)),
+              const SizedBox(height: 8),
+              const VehicleDescriptorPicker(),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _connecting || !cs.hasVehicleDescriptor
+                    ? null
+                    : _connectThisDevice,
+                child: Text(S.of(_connecting
+                    ? 'account.connect.busy'
+                    : 'account.connect.button')),
+              ),
+              if (_connectError != null) ...[
+                const SizedBox(height: 8),
+                Text(_connectError!,
+                    style: TextStyle(color: context.colors.fg.orangeAccent)),
+              ],
+            ],
+          ),
+        ),
+      ),
     ];
   }
 

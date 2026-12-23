@@ -772,9 +772,9 @@ class HalTelemetryService extends ChangeNotifier
   static const Duration _kHalEnergyRiseWindow = Duration(seconds: 180);
   static const double _kHalEnergyRiseEpsKwh = 0.001; // counter LSB noise floor
   // v0.1.46+145 (K2): self-calibrated series cell count for the cells→pack-V
-  // fallback. NOT a per-model const (BZ3 has a different topology — a
-  // hard-coded 136 would render ~453 V on a ~280 V pack and sail through any
-  // sanity window): while pack_voltage AND the cell extremes are fresh
+  // fallback. NOT a per-model const (BZ5 and BZ3 both have 136 cells, but a
+  // hard-coded count on another car would sail through any sanity
+  // window): while pack_voltage AND the cell extremes are fresh
   // together (driving; first ~90 s of a charge), latch
   // round(pack_voltage / cell_avg). The fallback is armed only after a
   // successful latch in THIS run — never calibrated → null → the card keeps
@@ -1062,6 +1062,17 @@ class HalTelemetryService extends ChangeNotifier
       halGear == 1 &&
       (halValue('speed') ?? 0) == 0 &&
       !halChargingActive;
+
+  /// v0.2.53+252: на голове вводить текст можно только на стоянке. Телефон —
+  /// всегда. Передача и скорость приходят событиями: P бывает старым
+  /// (тогда выдаёт скорость), а последняя скорость перед P — 1–7 км/ч
+  /// вместо нуля (поле 13.11), поэтому в P порог 10. Передачи ещё нет —
+  /// решает скорость.
+  bool get halInputAllowed {
+    if (!canUseHal) return true;
+    final v = halValue('speed') ?? 0;
+    return halGear == null ? v < 1 : halGear?.toInt() == 1 && v < 10;
+  }
 
   /// Refresh the cached cumulative drive energy from the DB (best-effort).
   /// Cheap single-row SUM; notifies listeners on change so the cell repaints.
@@ -2195,7 +2206,7 @@ class HalTelemetryService extends ChangeNotifier
     final avg = (lo + hi) / 2.0;
     if (avg < 2.5 || avg > 3.7) return null; // LFP physical envelope
     final packV = avg * n;
-    if (packV < 150 || packV > 500) return null; // BZ3 ~280 V … BZ5 ~460 V
+    if (packV < 150 || packV > 500) return null; // BZ5 и BZ3 ~360–480 V
     return packV;
   }
 
@@ -2225,7 +2236,7 @@ class HalTelemetryService extends ChangeNotifier
     final avg = (lo + hi) / 2.0;
     if (avg < 2.5 || avg > 3.7) return;
     final n = (v / avg).round();
-    if (n < 60 || n > 220) return; // sanity: BZ3 ~85 … BZ5 136 … margin
+    if (n < 60 || n > 220) return; // sanity: BZ5 and BZ3 have 136
     _seriesCellCandidates.add(n);
     if (_seriesCellCandidates.length < _kSeriesLatchWindow) return;
     // Mode of the window — at rest pack_voltage ticks ~1-2 Hz, so a full

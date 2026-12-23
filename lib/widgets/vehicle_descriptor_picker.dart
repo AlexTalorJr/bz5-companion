@@ -20,9 +20,10 @@ import '../theme/app_colors.dart';
 ///     owner's approval bot.
 ///   * "Other" opens free-form make + model fields — the catalog is a
 ///     convenience, never a gate (multi-make server rule).
-///   * Best-effort VIN prefill of the MAKE only (WMI map, head unit
-///     only), and only when nothing was saved before. The user always
-///     sees and confirms — nothing is sent silently.
+///   * Best-effort VIN prefill of the MAKE (WMI map, head unit only), and
+///     only when nothing was saved before. v0.2.53+252: the model too, when
+///     the HAL platform names it (BZ5/BZ3). The user always sees and
+///     confirms — nothing is sent silently.
 ///   * Every complete selection is persisted immediately via
 ///     [CloudSyncService.setVehicleDescriptor]; partial states are not.
 class VehicleDescriptorPicker extends StatefulWidget {
@@ -87,7 +88,7 @@ class _VehicleDescriptorPickerState extends State<VehicleDescriptorPicker> {
     }
   }
 
-  /// Head-unit only, best-effort, MAKE only. Any failure or timeout
+  /// Head-unit only, best-effort. Any failure or timeout
   /// degrades to "no prefill" — never blocks the UI.
   Future<void> _tryVinPrefill() async {
     String? vin;
@@ -98,9 +99,30 @@ class _VehicleDescriptorPickerState extends State<VehicleDescriptorPicker> {
     } catch (_) {
       vin = null;
     }
-    final make = makeFromVin(vin);
-    if (!mounted || make == null || _make != null) return;
-    setState(() => _make = make);
+    var make = makeFromVin(vin);
+    String? model;
+    try {
+      final p = await NativeCarChannel.instance
+          .halActivePlatform()
+          .timeout(const Duration(seconds: 2));
+      model = switch (p['platformId']) {
+        'BZ5' => 'bZ5',
+        'BZ3' => 'bZ3',
+        _ => null,
+      };
+    } catch (_) {
+      model = null;
+    }
+    if (!mounted || _make != null) return;
+    if (model != null) make ??= 'Toyota';
+    if (make == null) return;
+    final known =
+        context.read<VehicleCatalogService>().modelsFor(make).contains(model);
+    setState(() {
+      _make = make;
+      if (known) _model = model;
+    });
+    if (known) _commit();
   }
 
   @override

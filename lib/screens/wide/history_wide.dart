@@ -11,6 +11,7 @@ import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/hal_telemetry_service.dart';
 import '../../services/locale_service.dart';
+import '../charges.dart';
 import '../trends.dart';
 import '../trip_detail.dart';
 import '../../theme/app_colors.dart';
@@ -35,7 +36,8 @@ class HistoryWideScreen extends StatefulWidget {
 
 // v0.1.59+158 (навигация вариант B): «Замеры» promoted out of History
 // into its own rail section — the enum is back to two panes.
-enum _Tab { trips, trends }
+// v0.2.53+252: и «Зарядки».
+enum _Tab { trips, trends, charges }
 
 class _HistoryWideScreenState extends State<HistoryWideScreen> {
   _Tab _tab = _Tab.trips;
@@ -70,6 +72,10 @@ class _HistoryWideScreenState extends State<HistoryWideScreen> {
                       value: _Tab.trends,
                       label: Text(S.of('hist.tab_trends')),
                       icon: const Icon(Icons.show_chart, size: 16)),
+                  ButtonSegment(
+                      value: _Tab.charges,
+                      label: Text(S.of('charges.title')),
+                      icon: const Icon(Icons.ev_station, size: 16)),
                 ],
                 selected: {_tab},
                 onSelectionChanged: (s) =>
@@ -87,6 +93,7 @@ class _HistoryWideScreenState extends State<HistoryWideScreen> {
                       setState(() => _selectedTripId = id),
                 ),
               _Tab.trends => const TrendsScreen(),
+              _Tab.charges => const ChargesView(),
             },
           ),
         ],

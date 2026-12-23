@@ -61,6 +61,9 @@ class _Server {
   http.Response Function()? probe;
   Future<void> Function()? beforeProbe;
   int? maxCtid; // v0.2.52+251: vehicle.max_client_trip_id
+  // v0.2.53+252: ответ приёма по имени сущности (лимит аккаунта).
+  http.Response? Function(String entity)? ingest;
+  int ingestCalls = 0;
   final List<String> since = [];
   final Map<String, List<Object?>> pushed = {};
 
@@ -111,6 +114,9 @@ class _Server {
           });
     }
     if (r.method == 'POST' && path.startsWith('/v1/data/ingest/')) {
+      ingestCalls++;
+      final said = ingest?.call(path.split('/').last);
+      if (said != null) return said;
       final items = (jsonDecode(r.body) as Map)['items'] as List;
       pushed.putIfAbsent(path.split('/').last, () => []).addAll(items);
       return json({'received': items.length});
@@ -179,6 +185,75 @@ void main() {
   // v0.2.52+251: наибольший номер машины на сервере.
   Future<int> nextTrip() => db.into(db.trips).insert(TripsCompanion.insert(
       startedAt: DateTime(2026, 12, 23), clientUuid: Value(_uuid(9))));
+
+  // v0.2.53+252 — лимит аккаунта и привязка на этом же экране.
+  http.Response limit(String name) => http.Response(
+          jsonEncode({
+            'detail': {
+              'error': {
+                'code': 'account_limit', 'limit': name, 'max': 3000, //
+                'resets_at': '2026-12-24T00:00:00Z',
+              }
+            }
+          }),
+          429,
+          headers: {'content-type': 'application/json', 'retry-after': '7200'});
+
+  test('лимит поездок: один запрос, пауза, не ошибка', () async {
+    SharedPreferences.setMockInitialValues({
+      'cloud_sync_uuid_map_initial_done': true,
+      'trip_end_anchor_backfill_147': true,
+      'cloud_sync_enabled': true,
+      'cloud_sync_device_id': 'd1',
+    });
+    FlutterSecureStorage.setMockInitialValues(
+        {'cloud_sync_client_token': _token});
+    await db.into(db.trips).insert(TripsCompanion.insert(
+        startedAt: DateTime(2026, 12, 23, 10),
+        endedAt: Value(DateTime(2026, 12, 23, 11)),
+        clientUuid: Value(_uuid(9))));
+    server.ingest = (e) => e == 'trips' ? limit('daily_rows') : null;
+    final c = make();
+    await c.init();
+    await until(() =>
+        c.accountLimit != null && c.status != CloudSyncStatus.syncing);
+    expect(c.accountLimit!.name, 'daily_rows');
+    expect(c.lastError, isNull);
+    expect(c.status, CloudSyncStatus.idle);
+    expect(c.lastSuccessAt, isNull);
+    final n = server.ingestCalls;
+    server.ingest = null;
+    await c.syncOnce(reason: 'test');
+    expect(server.pushed.containsKey('trips'), isFalse);
+    expect(server.ingestCalls, n);
+  });
+
+  test('привязка своим аккаунтом: код подтверждается без ввода', () async {
+    final c = make();
+    await c.init();
+    String? seen;
+    final err = await c.pairWithOwnAccount(
+        kind: 'headunit',
+        claim: (code) async {
+          seen = code;
+          return null;
+        });
+    expect((err, seen), (null, '123'));
+    expect(c.pairingStatus, CloudPairingStatus.paired);
+    await until(() => c.enabled);
+    expect(lines.any((l) => l.contains('123') && l.contains('pair')), isFalse);
+  });
+
+  test('привязка своим аккаунтом: отказ возвращает код и закрывает попытку',
+      () async {
+    final c = make();
+    await c.init();
+    final err = await c.pairWithOwnAccount(
+        kind: 'headunit', claim: (_) async => 'account_limit');
+    expect(err, 'account_limit');
+    expect(c.pairingStatus, CloudPairingStatus.idle);
+    expect(c.isRegistered, isFalse);
+  });
 
   test('номер из device/me: без восстановления действует сразу', () async {
     server.maxCtid = 900;

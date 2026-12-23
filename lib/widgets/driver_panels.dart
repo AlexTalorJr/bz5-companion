@@ -356,7 +356,7 @@ class TripMetricsPanel extends StatelessWidget {
     // establishes itself.
     final showCost = cost.isConfigured && energyUsed != null;
     final tripCostStr = showCost
-        ? cost.formatAmount(energyUsed * cost.costPerKwh)
+        ? cost.formatAmount(energyUsed * cost.priceAt(DateTime.now()))
         : null;
 
     // v0.1.29+13: compact font bumps per BZ3 owner field feedback
@@ -456,7 +456,13 @@ class TripMetricsPanel extends StatelessWidget {
     return Card(
       child: Padding(
         padding: padding,
-        child: Column(
+        // v0.2.53+252: на BZ3 панель стоит прямо в списке, высоты у неё
+        // нет, и ряды в Expanded там недопустимы (отладочная сборка
+        // падает). Ряды растягиваются, только когда высота задана.
+        child: LayoutBuilder(builder: (context, box) {
+          Widget fill(Widget row) =>
+              box.hasBoundedHeight ? Expanded(child: row) : row;
+          return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -503,16 +509,17 @@ class TripMetricsPanel extends StatelessWidget {
             // ~80dp per row with the divider acting as a clear
             // separator. Wide mode (driver_view_wide.dart) already
             // had Expanded — unchanged.
-            Expanded(child: row1),
+            fill(row1),
             Divider(height: compact ? 16 : 16, color: context.colors.line.white24),
-            Expanded(child: row2),
+            fill(row2),
             // v0.2.26+225: живое накопленное разделение энергии — одна
             // строка снизу. Ряды выше в Expanded и уступают ей высоту.
             _LiveEnergySplitRow(tripId: tripDbId, compact: compact),
             // v0.2.31+230: климат и подогревы на стоянке.
             ParkedClimateRow(compact: compact),
           ],
-        ),
+          );
+        }),
       ),
     );
   }

@@ -1,0 +1,22 @@
+# Намеренные изменения цветовых ссылок: «<версия> <файл> <+|-> <ARGB><цепочка> [xN]».
+# Читает tools/argb_diff_check.py; строки печатает его ключ --suggest.
+0.2.52+251 lib/screens/settings.dart + 0xFF9E9E9E
+0.2.52+251 lib/screens/status.dart + 0xFFFF9800.withValues(alpha:0.15)
+0.2.52+251 lib/screens/status.dart + 0xFFFFAB40 x2
+0.2.52+251 lib/screens/wide/dashboard_wide.dart + 0xB3FFFFFF
+0.2.52+251 lib/screens/wide/dashboard_wide.dart + 0xFFFF9800.withValues(alpha:0.15)
+0.2.52+251 lib/screens/wide/dashboard_wide.dart + 0xFFFFAB40
+0.2.53+252 lib/screens/account.dart + 0xFF9E9E9E x2
+0.2.53+252 lib/screens/account.dart + 0xFFFFAB40
+0.2.53+252 lib/screens/settings.dart + 0xFF40C4FF
+0.2.53+252 lib/screens/settings.dart + 0xFF9E9E9E
+0.2.53+252 lib/screens/settings.dart + 0xFFFF9800.withOpacity(0.15)
+0.2.53+252 lib/screens/settings.dart + 0xFFFFAB40
+0.2.53+252 lib/screens/status.dart + 0xB3FFFFFF
+0.2.53+252 lib/screens/status.dart + 0xFF9E9E9E
+0.2.53+252 lib/screens/status.dart + 0xFFFF9800.withValues(alpha:0.15)
+0.2.53+252 lib/screens/status.dart + 0xFFFFAB40
+0.2.53+252 lib/screens/status.dart - 0xFF4CAF50 x2
+0.2.53+252 lib/screens/status.dart - 0xFFFFAB40 x2
+0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFF9800.withValues(alpha:0.15)
+0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFFAB40

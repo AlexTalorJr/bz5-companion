@@ -101,6 +101,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart';
 import '../data/uuid_v7.dart';
+import 'charge_sync.dart';
 import 'native_car_channel.dart';
 
 // ─── Public enums / value objects ──────────────────────────────────
@@ -388,6 +389,7 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> Function(Map<String, dynamic> session)? onAccountSession;
 
   void _announceClientToken(String why) {
+    _limits.clear(); // v0.2.53+252: лимит был у прежней записи
     final cb = onClientTokenChanged;
     debugPrint('CloudSync: client token changed ($why) — '
         '${cb == null ? 'no bridge listener wired' : 'bridge notified'}');
@@ -664,6 +666,60 @@ class CloudSyncService extends ChangeNotifier {
   /// main.dart перечитывает показ ёмкости (HAL и UDS). AA2: колбэк.
   void Function()? onSohHistoryApplied;
 
+  /// v0.2.53+252: журнал зарядок — свой приём и своя отправка.
+  late final ChargeSync charges = ChargeSync(
+    _db,
+    post: (body) => _postIngest('/v1/data/ingest/charges', body),
+    pull: (since) async {
+      try {
+        return await _getJson('/v2/sync/pull',
+            query: {
+              if (_vehicleId != null) 'vehicle': _vehicleId!,
+              'entity': 'charges',
+              'since': '$since',
+              'limit': '500',
+            },
+            v2Probe: true);
+      } on _EndpointNotDeployedException {
+        return null;
+      }
+    },
+  );
+
+  /// Проба платформы закончена. До неё журнал зарядок не обменивается:
+  /// голова, принятая за телефон, уступила бы облаку свои измерения.
+  bool Function()? platformKnownCheck;
+
+  /// Голова ли это.
+  bool get _onHeadUnit {
+    try {
+      return isHeadUnitCheck?.call() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ── v0.2.53+252 — ЛИМИТЫ АККАУНТА (§9) ──
+  //
+  // `account_limit` — не сбой: сервер сам говорит, когда продолжить.
+  // Общий повтор 429 (до 5 минут ожидания на каждый запрос) для него
+  // бессмыслен. Группы независимы: исчерпанный лимит диагностики поездкам
+  // не мешает. Отсчёт — монотонные часы: дата головы бывает неверной.
+  static const Set<String> _diagEntities = {'sweeps', 'livelogs', 'canmonitors'};
+  final Map<bool, ({AccountLimit limit, Stopwatch since})> _limits = {};
+
+  AccountLimit? _limitFor({required bool diag}) {
+    final l = _limits[diag];
+    if (l == null) return null;
+    if (l.since.elapsed < l.limit.wait) return l.limit;
+    _limits.remove(diag);
+    return null;
+  }
+
+  /// Для экрана: действующий лимит, сперва тот, что держит поездки.
+  AccountLimit? get accountLimit =>
+      _limitFor(diag: false) ?? _limitFor(diag: true);
+
   // v0.2.26+225: см. _kRepushTripIds.
   final Set<int> _repushTripIds = <int>{};
 
@@ -816,6 +872,14 @@ class CloudSyncService extends ChangeNotifier {
   String? get restoreError => _restoreError;
 
   bool get restorePending => _restorePending;
+
+  /// v0.2.53+252: не закончено и ещё продолжится само. Отказ сервера, сбой
+  /// и остановка владельцем ждать не дают: журнал зарядок стоял бы вечно.
+  bool get restoreWillContinue =>
+      _restorePending &&
+      (_restoreIssue == null ||
+          _restoreIssue == CloudRestoreIssue.noNetwork ||
+          _restoreIssue == CloudRestoreIssue.accountHold);
   int get restoreSince => _restoreSince;
   CloudRestoreIssue? get restoreIssue => _restoreIssue;
 
@@ -1619,6 +1683,33 @@ class CloudSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// v0.2.53+252 — ПРИВЯЗКА БЕЗ ВТОРОГО УСТРОЙСТВА. Владелец уже вошёл
+  /// на этом же экране, и код привязки приложение подтверждает само
+  /// ([claim] — AccountAuthService.claimPairing). Сервер это разрешает
+  /// (Друг 2, 22.12). Возвращает null или код ошибки; дальше — тот же
+  /// путь, что у привязки с телефона.
+  Future<String?> pairWithOwnAccount({
+    required String kind,
+    required Future<String?> Function(String userCode) claim,
+  }) async {
+    // Прежняя попытка могла остаться открытой: код у неё старый.
+    if (_pairingStatus == CloudPairingStatus.starting) return 'busy';
+    cancelPairing();
+    await startPairing(kind: kind);
+    final code = _pairUserCode;
+    if (_pairingStatus != CloudPairingStatus.waitingForClaim || code == null) {
+      return _pairError ?? 'pairing';
+    }
+    final err = await claim(code);
+    if (err != null) {
+      cancelPairing();
+      debugPrint('CloudSync: own claim refused ($err)');
+      return err;
+    }
+    await _pollPairStatus();
+    return null;
+  }
+
   Future<void> _pollPairStatus() async {
     if (_pairPollInFlight) return;
     final code = _pairDeviceCode;
@@ -1927,6 +2018,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
+    await charges.reset();
     // v0.1.29+117 (C1): uuid-mapping watermarks are identity-scoped too — a
     // fresh device_id means the server has no rows for this device yet, so
     // the mapping must replay after the data re-uploads (mapping runs at the
@@ -1995,6 +2087,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
+    await charges.reset();
     await prefs.remove(_kLastSuccessAt);
     await prefs.remove(_kLastError);
     await prefs.setBool(_kEnabled, false);
@@ -2042,6 +2135,7 @@ class CloudSyncService extends ChangeNotifier {
     await prefs.remove(_kPushedTripIds);
     await prefs.remove(_kPushedSohUuids);
     _pushedSohUuids.clear();
+    await charges.reset();
     // v0.1.29+126: uuid-map watermarks are deliberately NOT reset here
     // anymore (they were in +117, when "replay everything" was assumed
     // idempotent — mapping replay answered `already_set`). That
@@ -2108,10 +2202,21 @@ class CloudSyncService extends ChangeNotifier {
       // not advance (its own code already guarantees that), so the next
       // tick re-attempts it naturally.
       final guarded = <String>[];
+      var limited = false; // v0.2.53+252
       Future<void> guardEntity(
           String name, Future<void> Function() fn) async {
+        final diag = _diagEntities.contains(name);
+        if (_limitFor(diag: diag) != null) {
+          limited = true;
+          return;
+        }
         try {
           await fn();
+        } on _AccountLimitException catch (e) {
+          limited = true;
+          _limits[diag] = (limit: e.limit, since: Stopwatch()..start());
+          debugPrint('CloudSync: account limit ${e.limit.name} on $name, '
+              'paused for ${e.limit.wait.inMinutes} min');
         } on _BridgeException catch (e) {
           guarded.add('$name: ${e.message}');
           debugPrint('CloudSync: $name push failed permanently '
@@ -2145,6 +2250,16 @@ class CloudSyncService extends ChangeNotifier {
       // related livelog (rarely co-located on the same drive, but
       // we keep the convention).
       await guardEntity('canmonitors', _syncCanMonitors);
+      // v0.2.53+252: приём — мимо лимита, чтение он не ограничивает.
+      if (platformKnownCheck?.call() ?? true) {
+        final hu = _onHeadUnit;
+        try {
+          await charges.pull(headUnit: hu);
+        } on _BridgeException catch (e) {
+          guarded.add('charges pull: ${e.message}');
+        }
+        await guardEntity('charges', () => charges.push(headUnit: hu));
+      }
       // v0.1.29+117 (C1): uuid-mapping delta push, deliberately LAST — after
       // the ingest pushes above, so freshly-uploaded rows exist server-side
       // by the time their mapping arrives and land in `matched` rather than
@@ -2161,7 +2276,12 @@ class CloudSyncService extends ChangeNotifier {
       // a uuid-hit skip) by the time the pull echoes it back. Pull errors
       // never taint the push status (own _lastPullError; see the method).
       await _syncPull();
-      if (guarded.isEmpty) {
+      if (guarded.isEmpty && limited) {
+        // Не ошибка и не полный успех: причину экран берёт из accountLimit.
+        _lastError = null;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_kLastError);
+      } else if (guarded.isEmpty) {
         _lastSuccessAt = DateTime.now();
         _lastError = null;
         final prefs = await SharedPreferences.getInstance();
@@ -3757,6 +3877,9 @@ class CloudSyncService extends ChangeNotifier {
     } catch (e) {
       debugPrint('CloudSync: could not persist restore state ($e)');
     }
+    // v0.2.53+252: запись в облаке могла стать другой — журнал зарядок
+    // спросит всё заново.
+    await charges.reset();
   }
 
   Future<void> _saveRestoreIssue(CloudRestoreIssue? issue) async {
@@ -5519,6 +5642,10 @@ class CloudSyncService extends ChangeNotifier {
       // already_finished / not_cancellable apply to command endpoints
       // (Plane A, BridgeDiagService — not us); for safety we still
       // surface them as _BridgeException rather than _AuthException.
+      if (code == 429 || code == 409) {
+        final limit = AccountLimit.parse(resp.body, resp.headers['retry-after']);
+        if (limit != null) throw _AccountLimitException(limit);
+      }
       if (code == 409) {
         final errCode = _parseErrorCode(resp.body);
         if (errCode == 'already_revoked' || errCode == 'device_revoked') {
@@ -5919,10 +6046,49 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.52+251';
+  Future<String> _readAppVersion() async => '0.2.53+252';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────
+
+/// v0.2.53+252: лимит аккаунта из ответа `account_limit`.
+class AccountLimit {
+  /// `daily_rows`, `initial_rows`, `daily_diag_rows`, …
+  final String name;
+  final int? max;
+
+  /// Сколько ждать: Retry-After, сервер считает его сам. Нет — час.
+  final Duration wait;
+  final DateTime? resetsAt;
+  const AccountLimit(this.name, this.max, this.wait, this.resetsAt);
+
+  static AccountLimit? parse(String body, String? retryAfter) {
+    try {
+      dynamic j = jsonDecode(body);
+      if (j is Map && j['detail'] != null) j = j['detail'];
+      final e = j is Map ? j['error'] : null;
+      if (e is! Map || e['code'] != 'account_limit') return null;
+      final sec = int.tryParse((retryAfter ?? '').trim());
+      final max = e['max'];
+      return AccountLimit(
+          '${e['limit']}',
+          max is int ? max : null,
+          sec != null && sec > 0
+              ? Duration(seconds: sec)
+              : const Duration(hours: 1),
+          DateTime.tryParse('${e['resets_at']}')?.toLocal());
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Потомок [_BridgeException]: где лимит не разобран отдельно, он
+/// остаётся отказом без повтора.
+class _AccountLimitException extends _BridgeException {
+  final AccountLimit limit;
+  _AccountLimitException(this.limit) : super('account limit: ${limit.name}');
+}
 
 class _BridgeException implements Exception {
   final String message;

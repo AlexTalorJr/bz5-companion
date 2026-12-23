@@ -909,12 +909,10 @@ class SpeedProfileService extends ChangeNotifier {
   static const String _kIntentMsKey = 'atlas_intent_ms';
   static const int kArchiveMax = 24;
 
-  /// BZ5 pack capacity for the U1 "≈ N km per charge" line. A private
+  /// Pack capacity (BZ5 and BZ3 have the same pack) for the U1 "≈ N km per charge" line. A private
   /// copy on purpose — importing ConnectionService here would break the
   /// AA2 one-way rule (same pattern as _halPackCapacityKwh in the HAL
-  /// service). Known limitation, out of +151 scope: BZ3 (49.92 kWh)
-  /// would overstate the range; the tab is HU-only and this vehicle is
-  /// a BZ5 (the +144/+129 plaque history).
+  /// service).
   static const double _kPackCapacityKwh = 65.28;
   static double get packCapacityKwh => _kPackCapacityKwh;
 

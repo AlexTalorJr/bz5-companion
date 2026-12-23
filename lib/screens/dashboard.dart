@@ -1148,9 +1148,8 @@ class _SocCard extends StatelessWidget {
             // v0.1.29: removed the factory-spec consumption + capacity
             // footer that lived here. The 14.4 kWh/100km number was a
             // WLTP marketing figure not matching observed reality
-            // (16-18 kWh/100km on this car), and the 65.28 kWh
-            // capacity is BZ5-specific (BZ3 has 49.92 kWh). Capacity
-            // remains documented in the CALIBRATION card at the
+            // (16-18 kWh/100km on this car). Capacity (65.28 kWh on both
+            // BZ5 and BZ3, confirmed 23.12) remains documented in the CALIBRATION card at the
             // bottom of the dashboard for diagnostic reference.
           ],
         ),
@@ -1525,7 +1524,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.52+251';
+const String _kDiagVersion = 'v0.2.53+252';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the

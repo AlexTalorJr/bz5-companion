@@ -224,8 +224,8 @@ const vcuEcu = EcuSpec(
 //   - Same byte values across two sweeps 2 hours apart, including driving
 //     in between: 0x0014=4671, 0x0022=4650, 0x0023=C64F, 0x0024 80-byte
 //     struct all byte-identical → static configuration
-//   - On BZ3 the same DIDs return ~450V despite that pack physically being
-//     ~85S/280V → confirms platform constant, not pack measurement
+//   - On BZ3 the same DIDs return the same ~450V (the pack is the same as
+//     in BZ5: 136 cells, 65.28 kWh)
 //
 //   For live pack voltage under load use 790/0x0015 (HV bus, ×0.025) which
 //   has a 46V swing during driving and is the only genuinely live V source.

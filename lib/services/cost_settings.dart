@@ -34,6 +34,12 @@
 /// — сколько» (`cost_history`), и поездка считается по цене дня своего
 /// начала ([priceAt]). Поездки в базе не меняются. `cost_per_kwh` — цена
 /// последней записи: его читают прежние версии и архивы.
+///
+/// v0.2.53+252 — ТАРИФЫ И ЦЕНА ЭНЕРГИИ В БАТАРЕЕ. Цена выше — «домашняя»
+/// ([homePriceAt]); рядом список других тарифов с названиями ([tariffs]),
+/// из него выбирают цену отдельной зарядки. Поездки, месяцы и панель
+/// водителя спрашивают [priceAt] — среднюю цену энергии в батарее
+/// (charge_cost.dart); записи журнала отдаёт [setCharges].
 library;
 
 import 'dart:convert';
@@ -41,13 +47,25 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/database.dart' show Charge;
+import 'charge_cost.dart';
+
 /// Цена [price] действует с [from] (начало местных суток).
 typedef CostEntry = ({DateTime from, double price});
+
+/// Тариф: название и цена 1 кВт·ч.
+typedef Tariff = ({String name, double price});
 
 class CostSettings extends ChangeNotifier {
   static const String _kCostPerKwh = 'cost_per_kwh';
   static const String _kCostHistory = 'cost_history';
   static const String _kCurrencySymbol = 'currency_symbol';
+  static const String _kTariffs = 'tariffs';
+
+  /// Кроме домашнего.
+  List<Tariff> _tariffs = const [];
+  List<Charge> _charges = const [];
+  BatteryPrice? _battery;
 
   /// По возрастанию даты; пусто — цена не задана. Цена первой записи
   /// действует и до её даты.
@@ -61,8 +79,51 @@ class CostSettings extends ChangeNotifier {
 
   List<CostEntry> get history => _history;
 
-  /// Цена, действовавшая в момент [t].
-  double priceAt(DateTime t) {
+  List<Tariff> get tariffs => _tariffs;
+
+  /// Цена 1 кВт·ч для поездки, начатой в [t]: средняя по батарее.
+  double priceAt(DateTime t) => (_battery ??=
+          BatteryPrice(_charges, homePriceAt, _currencySymbol))
+      .at(t);
+
+  /// Записи журнала без скрытых.
+  void setCharges(List<Charge> list) {
+    _charges = list;
+    _changed();
+  }
+
+  void _changed() {
+    _battery = null;
+    notifyListeners();
+  }
+
+  Future<void> setTariffs(List<Tariff> list) async {
+    _tariffs = [
+      for (final t in list)
+        if (t.name.trim().isNotEmpty && t.price >= 0)
+          (name: t.name.trim(), price: t.price)
+    ];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTariffs,
+        jsonEncode([for (final t in _tariffs) [t.name, t.price]]));
+    _changed();
+  }
+
+  static List<Tariff> _decodeTariffs(String? raw) {
+    if (raw == null) return const [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List)
+          (name: (e as List)[0] as String, price: (e[1] as num).toDouble())
+      ];
+    } catch (e) {
+      debugPrint('Cost: tariffs unreadable — $e');
+      return const [];
+    }
+  }
+
+  /// Домашняя цена, действовавшая в момент [t].
+  double homePriceAt(DateTime t) {
     if (_history.isEmpty) return 0.0;
     return _history
         .lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)
@@ -88,8 +149,9 @@ class CostSettings extends ChangeNotifier {
     _history = _decode(prefs.getString(_kCostHistory),
         prefs.getDouble(_kCostPerKwh) ?? 0.0);
     _currencySymbol = prefs.getString(_kCurrencySymbol) ?? '\$';
+    _tariffs = _decodeTariffs(prefs.getString(_kTariffs));
     _loaded = true;
-    notifyListeners();
+    _changed();
   }
 
   static final DateTime _always = DateTime(2000);
@@ -142,7 +204,7 @@ class CostSettings extends ChangeNotifier {
         jsonEncode([
           for (final e in next) [e.from.millisecondsSinceEpoch, e.price]
         ]));
-    notifyListeners();
+    _changed();
   }
 
   /// Update currency symbol and persist. Empty → falls back to '$'.
@@ -156,7 +218,7 @@ class CostSettings extends ChangeNotifier {
     _currencySymbol = normalized;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kCurrencySymbol, normalized);
-    notifyListeners();
+    _changed();
   }
 
   /// Format a monetary amount using the current symbol.
@@ -167,12 +229,13 @@ class CostSettings extends ChangeNotifier {
   /// go after with a space. Tweak if needed — kept here so the
   /// formatting is consistent across all three UIs that display
   /// cost (Driver wide, trip_detail, future history aggregates).
-  String formatAmount(double value) {
-    final s = value < 10 ? value.toStringAsFixed(2) : value.toStringAsFixed(1);
+  String formatAmount(double value) => formatIn(value, _currencySymbol);
+
+  /// Сумма в валюте [symbol]: у зарядки она может быть своей.
+  /// [cents] — всегда две цифры: сумма, которую сверяют с чеком.
+  static String formatIn(double value, String symbol, {bool cents = false}) {
+    final s = value.toStringAsFixed(cents || value < 10 ? 2 : 1);
     const leading = {'\$', '€', '£', '¥'};
-    if (leading.contains(_currencySymbol)) {
-      return '$_currencySymbol$s';
-    }
-    return '$s $_currencySymbol';
+    return leading.contains(symbol) ? '$symbol$s' : '$s $symbol';
   }
 }

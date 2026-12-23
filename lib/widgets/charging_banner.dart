@@ -37,6 +37,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/speed_profile_service.dart';
 import '../theme/app_colors.dart';
+import 'charge_card.dart';
 import '../screens/wide/charging_view_wide.dart';
 
 /// Wraps a scaffold body. Shows the charging banner above [child] while
@@ -128,7 +129,10 @@ class _ChargingAwareBodyState extends State<ChargingAwareBody> {
           }
         });
       }
-      return _withPlate(null);
+      // v0.2.53+252: последняя зарядка, пока её не закрыли.
+      return _withPlate(ChargeDoneCard.toShow(context) == null
+          ? null
+          : const SafeArea(bottom: false, child: ChargeDoneCard()));
     }
 
     // Charging active → maybe auto-push (once, only from the allowed tab).
@@ -160,8 +164,8 @@ class _ChargingAwareBodyState extends State<ChargingAwareBody> {
   /// колонке без отступа и уходила под часы и иконки, а экран под ней
   /// делал свой SafeArea ещё раз — пустая полоса ниже плашки (фото
   /// владельца 07.11). Теперь верх колонки занимает строку состояния
-  /// один раз: баннер зарядки делает это сам (свой SafeArea), плашка —
-  /// если она первая; экрану под ними отступ сверху снят, его SafeArea
+  /// один раз: баннер зарядки и карточка зарядки делают это сами (свой
+  /// SafeArea), плашка — если она первая; экрану под ними отступ сверху снят, его SafeArea
   /// и AppBar второго не добавят. На BZ5 строки состояния нет, отступ
   /// нулевой — раскладка не меняется.
   Widget _withPlate(Widget? banner) {

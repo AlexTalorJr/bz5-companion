@@ -525,6 +525,10 @@ class AccountAuthService extends ChangeNotifier {
   void _applyErrorResponse(http.Response resp, {required String context}) {
     final code = _errorCode(resp);
     switch (resp.statusCode) {
+      // v0.2.53+252: `account_limit` — с этого адреса сегодня уже завели
+      // несколько аккаунтов. Это не «часто нажимали»: ждать минуту зря.
+      case 429 when code == 'account_limit':
+        _lastErrorCode = code;
       case 429:
         _lastErrorCode = 'rate_limited';
         _lockedUntil = DateTime.now().add(rateLimitLock);

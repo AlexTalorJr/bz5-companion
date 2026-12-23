@@ -153,6 +153,8 @@ class ImportService {
   static const List<String> ownerKeys = <String>[
     'cost_per_kwh',
     'cost_history', // v0.2.52+251: цены с датами
+    'tariffs', // v0.2.53+252: тарифы с названиями
+    'charge_card_seen', // v0.2.53+252: карточка зарядки уже показана
     // v0.2.52+251: отметки «известная неисправность» — каждое обновление
     // головы идёт через удаление и архив.
     'car_known_issues',

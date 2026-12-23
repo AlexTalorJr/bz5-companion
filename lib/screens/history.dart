@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
+import 'charges.dart';
 import 'trip_detail.dart';
 import 'trends.dart';
 import '../theme/app_colors.dart';
@@ -29,11 +30,11 @@ class HistoryScreen extends StatelessWidget {
     // v0.1.59+158 (навигация вариант B): «Замеры» moved OUT of History
     // into its own navigation section (BZ5 rail / BZ3 bottom bar) — the
     // semantic fix: История = прошлое, Замеры = живое «сейчас». History
-    // is back to a fixed two tabs; the canHal 2↔3 controller-flip
+    // is back to fixed tabs; the canHal 2↔3 controller-flip
     // machinery (+151) and the recording-dot tab icon went with it (the
     // recording indication lives inside the Замеры screen itself).
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Text(S.of('hist.title')),
@@ -45,6 +46,10 @@ class HistoryScreen extends StatelessWidget {
               Tab(
                   text: S.of('hist.tab_trends'),
                   icon: const Icon(Icons.show_chart, size: 18)),
+              // v0.2.53+252
+              Tab(
+                  text: S.of('charges.title'),
+                  icon: const Icon(Icons.ev_station, size: 18)),
             ],
           ),
         ),
@@ -52,6 +57,7 @@ class HistoryScreen extends StatelessWidget {
           children: [
             _TripsTab(),
             TrendsScreen(),
+            ChargesView(),
           ],
         ),
       ),

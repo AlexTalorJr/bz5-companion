@@ -400,7 +400,7 @@ if int(pv) >= 37:
     # table (+104), from<12 soh_estimates.source (+105, splits UDS
     # id=1 / HAL id=2), from<13 trips.last_alive_ts (+106), from<14
     # client_uuid x5 (+117).
-    _d1_expected = 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else (16 if int(pv) >= 140 else (15 if int(pv) >= 130 else 14))))  # +193: выдуманные тройки ячеек вычищены (v19); +185: trips.source (v18); +158: atlas (v17); +140: trip_series (v16)
+    _d1_expected = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else (16 if int(pv) >= 140 else (15 if int(pv) >= 130 else 14))))  # +193: выдуманные тройки ячеек вычищены (v19); +185: trips.source (v18); +158: atlas (v17); +140: trip_series (v16)
     if f"int get schemaVersion => {_d1_expected};" in db_src:
         ok(f"D1 schemaVersion = {_d1_expected} (per-era)")
     else:
@@ -3996,7 +3996,7 @@ if int(pv) >= 140:
     _hw2 = (root / 'lib/screens/wide/history_wide.dart').read_text()
     # AM1: schema (16, or 17 from +158 — atlas era) + additive
     # migration + table registered.
-    _am1_ver = 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else 16))
+    _am1_ver = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else (18 if int(pv) >= 185 else (17 if int(pv) >= 158 else 16))
     if f'int get schemaVersion => {_am1_ver};' in _db2 and \
        '_createTableIfAbsent(m, tripSeries)' in _db2 and \
        "@DataClassName('TripSeriesRow')" in _db2:
@@ -4781,7 +4781,7 @@ if int(pv) >= 151:
         # the rail must HOST the screen — the HU entry point moved.
         hw = (root / 'lib/screens/wide/history_wide.dart').read_text()
         rail = (root / 'lib/screens/wide/head_unit_scaffold.dart').read_text()
-        if '_Tab { trips, trends }' in hw and \
+        if ('_Tab { trips, trends }' if int(pv) < 252 else '_Tab { trips, trends, charges }') in hw and \
            '_Tab.measure' not in hw and \
            "S.of('hist.tab_measure')" not in hw and \
            'SpeedProfileScreen(),' in rail and \
@@ -8927,7 +8927,7 @@ if int(pv) >= 185:
 
     # BS6: МИГРАЦИЯ АДДИТИВНА. Колонка nullable и добавляется охраной; ни
     # одна существующая поездка не переписывается.
-    _bs6_ver = 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else 18
+    _bs6_ver = 21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19 if int(pv) >= 193 else 18
     _bs6 = (f'int get schemaVersion => {_bs6_ver};' in _bs_db and
             'if (from < 18) {' in _bs_db and
             '_addColumnIfAbsent(m, trips, trips.source);' in _bs_db and
@@ -10059,7 +10059,7 @@ if int(pv) >= 193:
     # агрегат брал МАКСИМУМ по рассинхронам и по построению отбирал худший:
     # отдельный снапшот мог случайно попасть в одномоментную пару, максимум
     # не мог.
-    _bz7 = (f'int get schemaVersion => {20 if int(pv) >= 222 else 19};' in _bz_db and
+    _bz7 = (f'int get schemaVersion => {21 if int(pv) >= 252 else 20 if int(pv) >= 222 else 19};' in _bz_db and
             'if (from < 19)' in _bz_db and
             'cell_spread = NULL' in _bz_db and
             'cell_voltage_min = NULL' in _bz_db and
@@ -12031,8 +12031,8 @@ if int(pv) >= 210:
         "'status.issue.line'" in _cm_status,
         '..._issueLines(status.issueRaw!, fg),' in _cm_status,
     ] if int(pv) < 251 else [
-        "'status.issue.line'" in _cm_status,
-        re.search(r'for \(final i in status\.issues!\)\s+_IssueRow\(', _cm_status) is not None,
+        "'status.issue.line'" in _cm_status if int(pv) < 252 else "'status.issue.code'" in _cm_status and 'info.name ?? code' in _cm_status,
+        re.search(r'for \(final i in status\.' + ('issues' if int(pv) < 252 else 'faults') + r'!\)\s+_IssueRow\(', _cm_status) is not None,
         re.search(r'else if \(status\.issueRaw != null\)\s+Text\(status\.issueRaw!,', _cm_status) is not None,
     ]
     if all(_cm2_bits):
@@ -15568,7 +15568,8 @@ if int(pv) >= 246:
     # измеренной геометрией головы; семь целей на каждом устройстве;
     # сервисы через .value (dispose HAL зовёт канал, которого в тесте нет).
     _dt6_h = _dt_raw('test/golden/support/golden_harness.dart')
-    _dt6_files = sorted((root / 'test/golden').glob('*_test.dart'))
+    # +252: сцены new_<сборка>_test.dart — отдельно (DY8).
+    _dt6_files = sorted(p for p in (root / 'test/golden').glob('*_test.dart') if not p.name.startswith('new_'))
     _dt6_all = ''.join(p.read_text() for p in _dt6_files)
     _dt6_gy = _dt_raw('.github/workflows/golden.yml')
     # +249: каждая цель снимается в двух темах — путь с флагом темы.
@@ -15656,7 +15657,7 @@ if int(pv) >= 247:
         'extensions: const <ThemeExtension<dynamic>>[AppColors.dark],' in _du_theme,
         'Theme.of(context).extension<AppColors>() ?? dark;' in _du_colors and
         'AppColors get colors => AppColors.of(this);' in _du_colors,
-        len(_du2_st) == 7 and all(exp == got for _, exp, got in _du2_st),
+        len(_du2_st) == (7 if int(pv) < 252 else 12) and all(exp == got for _, exp, got in _du2_st),
         'class AtlasTokens' not in _du_atlas and 'static const Color' not in _du_atlas,
     ]
     if all(_du2_bits):
@@ -15705,7 +15706,7 @@ if int(pv) >= 247:
     # с явной ошибкой без них и без AppColors (компилируется на родителе).
     _du5_gy = _du_raw('.github/workflows/golden.yml')
     _du5_h = _du_raw('test/golden/support/golden_harness.dart')
-    _du5_files = sorted((root / 'test/golden').glob('*_test.dart'))
+    _du5_files = sorted(p for p in (root / 'test/golden').glob('*_test.dart') if not p.name.startswith('new_'))
     # +248: родитель — поле parent ручного запуска, пусто — HEAD~1; значение
     # через env, не подстановкой в команду; sha пишется в окружение шагов.
     _du5_parent = (
@@ -16057,7 +16058,8 @@ if int(pv) >= 249:
         'theme_service' not in _dt_raw('test/golden/support/theme_compat_pre249.dart') and
         "if ! grep -q 'buildLightTheme' \"$PARENT_DIR/lib/theme/app_theme.dart\"; then" in _dv_gy and
         'cp test/golden/support/theme_compat_pre249.dart \\\n              "$PARENT_DIR/test/golden/support/theme_compat.dart"' in _dv_gy,
-        'if [ "$v" = "$VERSION" ] && [ -n "$target" ]; then' in _dv_gy and
+        ('if [ "$v" = "$VERSION" ] && [ -n "$target" ]; then' if int(pv) < 252 else
+         'if [ -n "$target" ] && [ "${v##*+}" -gt "${PARENT_VERSION##*+}" ] && [ "${v##*+}" -le "${VERSION##*+}" ]; then') in _dv_gy and
         -1 < _dv_gy.find('- name: Expected changes of this version') < _dv_gy.find('- name: Current — compare with the parent (no update)') and
         'GOLDEN_LIGHT' not in _dv8_cmp.split('- name: Current — light theme snapshots')[0] and
         -1 < _dv_gy.find('- name: Current — compare with the parent (no update)') < _dv_gy.find('- name: Current — light theme snapshots') < _dv_gy.find('- name: Current snapshots for the artifact'),
@@ -16345,7 +16347,8 @@ if int(pv) >= 251:
     # DX5: НЕИСПРАВНОСТИ И ТО. Известная — жёлтая, не зелёная; новая или не
     # попавшая в список — красная; просроченное ТО — число.
     _dx5 = [
-        'if (n == null || n <= 0 || list == null || list.length < n) return false;\nreturn list.every((i) => knownIds.contains(i.id));' in _dx_st,
+        ('if (n == null || n <= 0 || list == null || list.length < n) return false;\nreturn list.every((i) => knownIds.contains(i.id));' if int(pv) < 252 else
+         'if (n == null || n <= 0 || list == null || list.length < n) return false;\nreturn list.every(isKnown);') in _dx_st,
         all('else if (status.allIssuesKnown) {\nbg = context.colors.bg.orange' in s or 'else if (st.allIssuesKnown) {\nbg = context.colors.bg.orange' in s for s in (_dx_ss, _dx_dw)),
         "'car_known_issues'," in _dx_rd('lib/services/import_service.dart') and "knownIssuesKey = 'car_known_issues';" in _dx_st,
         'if (w.elapsed >= goneAfter) gone.add(id);' in _dx_st and "debugPrint('CarStatus: issues $line');" in _dx_st and '_logIssues(_status);' in _dx_st,
@@ -16367,6 +16370,145 @@ if int(pv) >= 251:
     else: fail(f'DX6 cloud drifted: {_dx6}')
 else:
     ok(f"Part DX skipped (build +{pv}, range, storage, dated price and faults land in +251)")
+
+# ─────────────── Part DY — +252: журнал зарядок, тарифы, регистрация на голове, названия неисправностей ───────────────
+if int(pv) >= 252:
+    _dy = _dx_rd
+    _dy_de = _dy('lib/services/charge_deriver.dart')
+    _dy_jo = _dy('lib/services/charge_journal.dart')
+    _dy_sy = _dy('lib/services/charge_sync.dart')
+    _dy_co = _dy('lib/services/charge_cost.dart')
+    _dy_cs = _dy('lib/services/cost_settings.dart')
+    _dy_db = _dy('lib/data/database.dart')
+    _dy_cl = _dy('lib/services/cloud_sync_service.dart')
+    _dy_mn = _dy('lib/main.dart')
+    _dy_ac = _dy('lib/screens/account.dart')
+    _dy_se = _dy('lib/screens/settings.dart')
+    _dy_ch = _dy('lib/screens/charges.dart')
+    _dy_cc = _dy('lib/widgets/charge_card.dart')
+    _dy_ci = _dy('lib/data/car_issues.dart')
+    _dy_st = _dy('lib/services/car_status_service.dart')
+    _dy_dw = _dy('lib/screens/wide/dashboard_wide.dart')
+    _dy_ow = _dy('lib/services/import_service.dart').split('ownerKeys = <String>[')[-1].split('];')[0]
+    _dy_l10 = (root / 'lib/l10n/strings.dart').read_text()
+
+    # DY1: ВЫВОД ЗАРЯДОК. По порядку записи, а не по часам; ключ из
+    # поездки перед зарядкой; порог 1 кВт·ч; повтор ничего не плодит.
+    _dy1 = [
+        'const double kChargeMinKwh = 1.0;' in _dy_de and 'total < kChargeMinKwh) return null;' in _dy_de and 'const double kPackKwh = 65.28;' in _dy_de,
+        "uuidV5(kChargeNamespace, 'charge:${tripUuid.toLowerCase()}')" in _dy_de and "kChargeNamespace = '5b0f6a52-7c1e-4f0b-9d3a-2e8c41b7d965';" in _dy_de,
+        '..orderBy([(h) => OrderingTerm(expression: h.id)]))' in _dy_db.split('halSignalsAfterId(')[1].split('return [')[0],
+        'endedAt: t1.isBefore(t0) ? t0 : t1,' in _dy_de and 'if (b.startedAt.isBefore(end) || s1 - s0 < kChargeMinSocPct) continue;' in _dy_de,
+        'if (c.clientUuid == uuid) return c;' in _dy_jo and 'if (sameStop(c.startedAt, c.endedAt, from, to)) return c;' in _dy_jo and 'return to.difference(from) * 2 >= short;' in _dy_de,
+        "old.energySource == 'bms' &&\nr.kwh < old.energyKwh + 0.05;" in _dy_jo and _dy_jo.count('_db.transaction(() async {') == 3 and _dy_sy.count('_db.transaction(') == 2 and '{clientUuid}' in _dy_db,
+        'if (!_canMeasure()) return;' in _dy_jo,
+        "test('" in _dt_raw('test/charges_test.dart') and '@Tags' not in _dt_raw('test/charges_test.dart'),
+    ]
+    if all(_dy1): ok('DY1 charges are derived from stored frames in write order, keyed by the trip before the charge, 1 kWh threshold, a repeat never adds or shrinks a record')
+    else: fail(f'DY1 charge derivation drifted: {_dy1}')
+
+    # DY2: КОГДА ИЗМЕРЯТЬ. Голова, поток пошёл, восстановление закончено,
+    # ток не идёт. Журнал о HAL и облаке не знает.
+    _dy2 = [
+        'canMeasure: () =>\nhal.canUseHal &&\nhal.running &&\n!hal.halChargingActive &&\ncloud.isInitialized &&\n!cloud.isRestoring &&\n!cloud.restoreWillContinue);' in _dy_mn and 'platformKnownCheck =\n() => hal.platformProbed;' in _dy_mn and 'if (platformKnownCheck?.call() ?? true) {\nfinal hu = _onHeadUnit;' in _dy_cl,
+        'journal.addListener(() => cost.setCharges(journal.charges));' in _dy_mn and 'cloud.charges.onApplied = () => unawaited(journal.reload());' in _dy_mn and 'unawaited(journal.start());' in _dy_mn,
+        'hal_telemetry' not in _dy_jo and 'cloud_sync' not in _dy_jo and 'connection.dart' not in _dy_jo,
+        'if (from < 21) {\nawait _createTableIfAbsent(m, charges);' in _dy_db,
+    ]
+    if all(_dy2): ok('DY2 the journal measures only on the head unit with the stream up, no restore and no current; schema 21 adds the table only')
+    else: fail(f'DY2 journal wiring drifted: {_dy2}')
+
+    # DY3: ОБМЕН. Измерения — голова, поля владельца — только изменённые;
+    # сначала приём; отметки снимаются только с ушедшего.
+    _dy3 = [
+        'if (headUnit && (c.measuredDirty || !c.onServer)) {\nitem.addAll(_measuredJson(c));' in _dy_sy and 'if (headUnit || c.onServer) {\nfor (final f in dirty) {' in _dy_sy,
+        'if (prefs.getInt(cursorKey) == null) return;' in _dy_sy,
+        "where((f) => f.isNotEmpty && !(item.containsKey(f) && a[f] == b[f]));" in _dy_sy,
+        'dirty.contains(field) ? const Value.absent() : Value(v);' in _dy_sy,
+        "'entity': 'charges'," in _dy_cl and "_postIngest('/v1/data/ingest/charges', body)" in _dy_cl and _dy_cl.count('await charges.reset();') == 4,
+        -1 < _dy_cl.find("await guardEntity('canmonitors', _syncCanMonitors);") < _dy_cl.find('await charges.pull(headUnit: hu);') < _dy_cl.find("await guardEntity('charges', () => charges.push(headUnit: hu));") < _dy_cl.find('await _syncUuidMapping();'),
+        "c.startedAt.toUtc().toIso8601String()" in _dy_sy and '_r(c.socEnd) > _r(c.socStart) &&' in _dy_sy,
+    ]
+    if all(_dy3): ok('DY3 charges sync: pull first, measurements from the head unit only, owner edits as changed fields only, marks cleared only for what was sent')
+    else: fail(f'DY3 charges sync drifted: {_dy3}')
+
+    # DY4: ЛИМИТ АККАУНТА. Разбирается до общего повтора 429; группы
+    # раздельно; монотонные часы; на экране слова.
+    _dy4_post = _dy_cl.split('Future<Map<String, dynamic>> _postIngest(')[1]
+    _dy4 = [
+        -1 < _dy4_post.find('if (limit != null) throw _AccountLimitException(limit);') < _dy4_post.find('_retryAfterDelay(resp) ?? _retryBackoff[attempt - 1]'),
+        "_diagEntities = {'sweeps', 'livelogs', 'canmonitors'};" in _dy_cl and '_limits[diag] = (limit: e.limit, since: Stopwatch()..start());' in _dy_cl and 'if (l.since.elapsed < l.limit.wait) return l.limit;' in _dy_cl,
+        'class _AccountLimitException extends _BridgeException {' in _dy_cl and 'on _AccountLimitException catch (e) {\nlimited = true;' in _dy_cl,
+        'accountLimitText(cs.accountLimit!)' in _dy_se and all(_dy_l10.count("'cloud.limit." + k + "':") == 2 for k in ('daily', 'initial', 'diag', 'later')),
+        "case 429 when code == 'account_limit':" in _dy('lib/services/account_auth_service.dart') and "'account_limit' => S.of('account.claim_devices_limit')," in _dy_ac and "S.of('account.err_new_accounts')" in _dy_ac,
+        '_limits.clear();' in _dy_cl.split('void _announceClientToken(String why) {')[1][:200],
+    ]
+    if all(_dy4): ok('DY4 account limits: parsed before the 429 retry, core and diagnostics paused apart by the monotonic clock, words on screen')
+    else: fail(f'DY4 account limits drifted: {_dy4}')
+
+    # DY5: РЕГИСТРАЦИЯ НА ГОЛОВЕ. Код подтверждает приложение; сама
+    # привязка — только сразу после входа; ввод — на стоянке; код и
+    # секрет в журнал не попадают.
+    _dy5_pw = _dy_cl.split('Future<String?> pairWithOwnAccount({')[1].split('Future<void> _pollPairStatus() async {')[0]
+    _dy5 = [
+        'final err = await claim(code);' in _dy5_pw and 'await _pollPairStatus();' in _dy5_pw and 'cancelPairing();\nawait startPairing(kind: kind);' in _dy5_pw,
+        all('code' not in l and 'Code' not in l for l in _dy5_pw.split('\n') if 'debugPrint' in l or 'CloudSync:' in l),
+        'if (cs.isRegistered || !cs.hasVehicleDescriptor) return;\nawait _connectThisDevice();' in _dy_ac and _dy_ac.count('_connectThisDevice()') == 2,
+        'if (cs.isRegistered) return const [];' in _dy_ac and '} else if (!canType) {' in _dy_ac,
+        "S.of('cloud.register.button')" in _dy_se,
+        'return halGear == null ? v < 1 : halGear?.toInt() == 1 && v < 10;' in _dy('lib/services/hal_telemetry_service.dart'),
+    ]
+    if all(_dy5): ok('DY5 sign-up on the head unit: the app claims its own code, pairs by itself only right after sign-in, typing only while parked, no codes in the log')
+    else: fail(f'DY5 head unit sign-up drifted: {_dy5}')
+
+    # DY6: ДЕНЬГИ. Цена поездки — средняя по батарее; домашняя — запасная;
+    # потери только со счётчиком; тарифы едут в архиве.
+    _dy6 = [
+        '(left * before + c.energyKwh * added) / (left + c.energyKwh);' in _dy_co and 'final added = paidKwh(c) * unit / c.energyKwh;' in _dy_co and 'steps.add((from: c.startedAt, price: now));' in _dy_co and 'now ?? (home > 0 ? home : null);' in _dy_co,
+        'if (b == null || b <= 0 || b < c.energyKwh) return null;' in _dy_co,
+        'BatteryPrice(_charges, homePriceAt, _currencySymbol))\n.at(t);' in _dy_cs and _dy_cs.count('_battery = null;') == 1 and _dy_cs.count('_changed();') == 5,
+        "'tariffs'," in _dy_ow and "_kTariffs = 'tariffs';" in _dy_cs and "'charge_card_seen'," in _dy_ow and "seenKey = 'charge_card_seen';" in _dy_jo,
+        'energyUsed * cost.priceAt(DateTime.now())' in _dy('lib/widgets/driver_panels.dart'),
+        '.halInputAllowed) {' in _dy_ch and '.halInputAllowed) {' in _dy_se,
+        'return hal.canUseHal && hal.halGear?.toInt() == 1 ? c : null;' in _dy_cc and 'ChargeDoneCard.toShow(context) == null' in _dy('lib/widgets/charging_banner.dart'),
+        'ChargesView(),' in _dy('lib/screens/history.dart') and '_Tab.charges => const ChargesView(),' in _dy('lib/screens/wide/history_wide.dart'),
+    ]
+    if all(_dy6): ok('DY6 money: a trip costs the average price of the energy in the battery, losses only with a meter reading, tariffs travel in the archive, edits only while parked')
+    else: fail(f'DY6 money drifted: {_dy6}')
+
+    # DY7: НЕИСПРАВНОСТИ. Таблица в одном файле и только для BZ5; сообщения
+    # отдельно; опасные не отмечаются; уровня на экране нет; жидкостей нет.
+    _dy7_dir = [p for p in (root / 'lib').rglob('*.dart') if '(PCS)' in p.read_text()]
+    _dy7 = [
+        len(re.findall(r'^  \d+: \($', (root / 'lib/data/car_issues.dart').read_text(), re.M)) == 50 and [p.name for p in _dy7_dir] == ['car_issues.dart'],
+        '_notices = {6, 13, 38, 43, 44, 45, 46};' in _dy_ci and '_neverKnown = {2, 3, 5, 14, 24, 26, 27, 29, 31, 32, 35, 47};' in _dy_ci,
+        "return _bz5 = id == 'BZ5';" in _dy_st and 'final n = tableApplies ? int.tryParse(id) : null;' in _dy_ci,
+        'return faults!.length + missing;' in _dy_st and 'knownIds.contains(i.id) &&\ncarIssueInfo(i.id, tableApplies: tableApplies).canBeKnown;' in _dy_st,
+        'mIssueColor' not in _dy_st and "'status.issue.color'" not in _dy_l10 and "'status.fluid" not in _dy_l10 and '_no_prompt' not in _dy_st,
+        _dy_dw.count('for (final i in st.newFaults)') == 2 and 'const StatusEntryCard(),' in _dy('lib/screens/driver_view_tall.dart') and 'const StatusEntryCard(),' in _dy_dw and 'else if (!st.tableApplies && !st.allIssuesKnown) {' in _dy_dw and 'else if (!status.tableApplies && !status.allIssuesKnown) {' in _dy('lib/screens/status.dart'),
+        "ArchiveFile('car_status.json'" in _dy('lib/services/export_service.dart'),
+    ]
+    if all(_dy7): ok('DY7 faults: names from one table and only on BZ5, messages are not faults, dangerous ones cannot be marked known, the BZ3 screen has the card, the whole car_status goes into the export')
+    else: fail(f'DY7 faults drifted: {_dy7}')
+
+    # DY8: ПРОВЕРКА ЦВЕТОВ И НОВЫЕ СЦЕНЫ. Объявленное — по версии,
+    # остальное — ошибка; новые сцены не идут на старого родителя; панель
+    # поездки растягивает ряды только при заданной высоте.
+    _dy8_gy = _dt_raw('.github/workflows/golden.yml')
+    _dy8_ad = _dt_raw('tools/argb_diff_check.py')
+    _dy8_ex = _dt_raw('test/golden/expected_changes.txt')
+    _dy8 = [
+        'if sign not in \'+-\' or not after < build_no(ver) <= upto:' in _dy8_ad and "errors.append(f'{p}:{ln}: не объявлено {sign}{key[1]}')" in _dy8_ad and 'if n:\n                errors.append(' in _dy8_ad,
+        '0.2.53+252 lib/screens/status.dart' in _dt_raw('tools/argb_expected.txt'),
+        'if [ "${n#new_}" -gt "${PARENT_VERSION##*+}" ]; then' in _dy8_gy and 'await loadGoldenFonts();' in _dt_raw('test/golden/new_252_test.dart') and "@Tags(['golden'])\nlibrary;" in _dt_raw('test/golden/new_252_test.dart'),
+        all(('0.2.53+252 ' + t) in _dy8_ex for t in ('settings_screen', 'dashboard_wide', 'driver_trip', 'status_faults', 'charges_list')),
+        'box.hasBoundedHeight ? Expanded(child: row) : row;' in _dy('lib/widgets/driver_panels.dart'),
+        '49.92' not in ''.join(p.read_text() for p in (root / 'lib').rglob('*.dart')),
+    ]
+    if all(_dy8): ok('DY8 checks: declared colours by version, anything else is still an error, new golden scenes skip older parents, the BZ3 trip panel fits a list')
+    else: fail(f'DY8 checks drifted: {_dy8}')
+else:
+    ok(f"Part DY skipped (build +{pv}, charge journal, tariffs, head unit sign-up and fault names land in +252)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -5,6 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
+import '../services/charge_deriver.dart' show ChargeTrip;
 import '../services/range_estimate.dart' show DriveSpend;
 
 import 'trip_extra.dart';
@@ -563,6 +564,71 @@ class AtlasReveals extends Table {
   DateTimeColumn get updatedAt => dateTime()();
 }
 
+/// v0.2.53+252 — ЖУРНАЛ ЗАРЯДОК. Одна стоянка — одна запись.
+///
+/// Две группы полей с разными хозяевами. Измерения пишет только голова
+/// (ChargeJournal), поля владельца (`kindOwner` … `dismissed`) меняет
+/// человек на голове или на телефоне. Группы не смешиваются ни здесь, ни
+/// на сервере (§3.13): пересчёт измерений не трогает цену, правка цены с
+/// телефона не трогает энергию.
+@DataClassName('Charge')
+class Charges extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// uuidV5 от client_uuid поездки перед зарядкой (chargeUuid).
+  TextColumn get clientUuid => text()();
+
+  // ── измерения ──
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get endedAt => dateTime()();
+
+  /// false — голова спала, время известно только границами.
+  BoolColumn get timesExact => boolean()();
+  RealColumn get socStart => real()();
+  RealColumn get socEnd => real()();
+  RealColumn get energyKwh => real()();
+
+  /// 'bms' — остаток батареи, 'soc' — оценка по поездкам.
+  TextColumn get energySource => text()();
+
+  /// 'ac' | 'dc' | 'unknown'.
+  TextColumn get kind => text()();
+  RealColumn get peakKw => real().nullable()();
+  RealColumn get odometerKm => real().nullable()();
+
+  // ── поля владельца ──
+  TextColumn get kindOwner => text().nullable()();
+
+  /// Цена 1 кВт·ч этой зарядки; null — по домашнему тарифу дня.
+  RealColumn get pricePerKwh => real().nullable()();
+  TextColumn get currency => text().nullable()();
+
+  /// Сколько насчитал счётчик розетки или станции.
+  RealColumn get billedKwh => real().nullable()();
+
+  /// Тариф или место, выбранные владельцем.
+  TextColumn get place => text().nullable()();
+  BoolColumn get dismissed =>
+      boolean().withDefault(const Constant(false))();
+
+  // ── обмен с облаком ──
+  /// Измерения менялись после последней отправки.
+  BoolColumn get measuredDirty =>
+      boolean().withDefault(const Constant(true))();
+
+  /// Неотправленные поля владельца, через запятую, именами сервера.
+  TextColumn get ownerDirty => text().withDefault(const Constant(''))();
+
+  /// Сервер эту запись знает.
+  BoolColumn get onServer =>
+      boolean().withDefault(const Constant(false))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {clientUuid}
+      ];
+}
+
 @DriftDatabase(tables: [
   Samples, Trips, Snapshots,
   SweepRuns, SweepResults,
@@ -574,6 +640,7 @@ class AtlasReveals extends Table {
   TripSeries,
   AtlasSnapshots,
   AtlasReveals,
+  Charges,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -584,7 +651,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor e) : super(e);
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -809,6 +876,11 @@ class AppDatabase extends _$AppDatabase {
             await _addColumnIfAbsent(m, trips, trips.energyPackKwh);
             await _addColumnIfAbsent(m, trips, trips.energySplitCoverage);
             await _addColumnIfAbsent(m, trips, trips.energySplitModel);
+          }
+          // v20 → v21 (v0.2.53+252): журнал зарядок. Новая таблица, старые
+          // не меняются.
+          if (from < 21) {
+            await _createTableIfAbsent(m, charges);
           }
           debugPrint('DB migrate: $from → $to complete');
         },
@@ -2944,6 +3016,89 @@ class AppDatabase extends _$AppDatabase {
       );
     }
     return true;
+  }
+
+  // ── v0.2.53+252 — ЖУРНАЛ ЗАРЯДОК ──
+  //
+  // Строки меняют пересчёт, приём, отправка и владелец, и все — «прочитал,
+  // решил, записал». Каждый такой шаг у них — в transaction: иначе правка,
+  // попавшая между чтением и записью, пропала бы.
+
+  /// Все записи, новые первыми.
+  Future<List<Charge>> getCharges() => (select(charges)
+        ..orderBy([
+          (c) =>
+              OrderingTerm(expression: c.startedAt, mode: OrderingMode.desc),
+          (c) => OrderingTerm(expression: c.id, mode: OrderingMode.desc),
+        ]))
+      .get();
+
+  /// Поездки для разбора зарядок, по времени начала: только нужные поля.
+  Future<List<ChargeTrip>> chargeTrips() async {
+    final t = trips;
+    final rows = await (selectOnly(t)
+          ..addColumns([
+            t.id, t.clientUuid, t.startedAt, t.endedAt, //
+            t.startSoc, t.endSoc, t.endOdometer,
+          ])
+          ..orderBy([OrderingTerm(expression: t.startedAt)]))
+        .get();
+    return [
+      for (final r in rows)
+        (
+          id: r.read(t.id)!,
+          uuid: r.read(t.clientUuid),
+          startedAt: r.read(t.startedAt)!,
+          endedAt: r.read(t.endedAt),
+          startSoc: r.read(t.startSoc),
+          endSoc: r.read(t.endSoc),
+          endOdometerKm: r.read(t.endOdometer),
+        )
+    ];
+  }
+
+  Future<Charge?> getCharge(int id) =>
+      (select(charges)..where((x) => x.id.equals(id))).getSingleOrNull();
+
+  Future<int> insertCharge(ChargesCompanion c) => into(charges).insert(c);
+
+  Future<void> updateCharge(int id, ChargesCompanion c) =>
+      (update(charges)..where((x) => x.id.equals(id))).write(c);
+
+  Future<void> deleteCharge(int id) =>
+      (delete(charges)..where((x) => x.id.equals(id))).go();
+
+  /// Устройство привязано к другой записи в облаке: что сервер знает,
+  /// неизвестно, пока не пришёл его список.
+  Future<void> forgetChargesOnServer() => update(charges)
+      .write(const ChargesCompanion(onServer: Value(false)));
+
+  /// Сигналы HAL с id больше [afterId], по порядку записи. Порядок по id,
+  /// а не по времени: после пробуждения часы головы бывают старыми.
+  /// Фильтр по id идёт по первичному ключу.
+  Future<List<({int id, DateTime ts, String name, double v, int? tripId})>>
+      halSignalsAfterId(int afterId, List<String> names, {int? upToId}) async {
+    final rows = await (select(halSamples)
+          ..where((h) {
+            var e = h.id.isBiggerThanValue(afterId) &
+                h.name.isIn(names) &
+                h.source.equals('hal') &
+                h.numericValue.isNotNull();
+            if (upToId != null) e = e & h.id.isSmallerOrEqualValue(upToId);
+            return e;
+          })
+          ..orderBy([(h) => OrderingTerm(expression: h.id)]))
+        .get();
+    return [
+      for (final r in rows)
+        (
+          id: r.id,
+          ts: r.timestamp,
+          name: r.name!,
+          v: r.numericValue!,
+          tripId: r.tripId
+        )
+    ];
   }
 
   /// v0.1.31+130: SOH history rows inside [from, to], ascending by

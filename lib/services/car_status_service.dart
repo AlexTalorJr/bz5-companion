@@ -1,7 +1,7 @@
 /// v0.1.29+100: reader for the byd `car_status` ContentProvider.
 ///
-/// This is a self-contained service feature — vehicle health + maintenance
-/// + fluid-reminder flags — read **directly from a head-unit-local
+/// This is a self-contained service feature — vehicle health and
+/// maintenance — read **directly from a head-unit-local
 /// ContentProvider**. It does NOT use HAL, does NOT use UDS, and does NOT
 /// need the dongle. It is therefore completely independent of
 /// [ConnectionService] and [HalTelemetryService]; Honesty AA2 is untouched
@@ -17,6 +17,9 @@
 /// Source spec: Друг 3 (recon) `CarStatusProviderReadProbe`, 2026-06-27.
 /// Field replay values (parked, odo ≈ 4347): car_status_issue=[],
 /// issue_num=0, maintenance_mile=20001, all *_no_prompt=0.
+///
+/// v0.2.53+252: карточки жидкостей больше нет. Ключи `*_no_prompt` значат
+/// «подсказка отключена» (Друг 3, 23.12), о самих жидкостях они не говорят.
 library;
 
 import 'dart:async';
@@ -25,43 +28,18 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/car_issues.dart';
 import 'native_car_channel.dart';
 
-/// One fluid reminder flag as surfaced on the Status screen.
-///
-/// Polarity note: the raw `*_no_prompt` flags read 0 on the field sample.
-/// Друг 3 flags the polarity as UNCONFIRMED (0 = reminders on? or 0 = no
-/// problem?). We deliberately do NOT claim "reminders on/off". We present
-/// 0 as "ok / no problem flagged" per the owner's reading, and anything
-/// non-zero as "attention" so a real future fault still surfaces loudly.
-@immutable
-class FluidFlag {
-  final String key;
-  final String label;
-  final String? raw;
-
-  const FluidFlag({required this.key, required this.label, this.raw});
-
-  /// Field sample shows all flags = "0". We treat 0 (and null/empty) as
-  /// "ok"; any other value as "needs attention". This is intentionally
-  /// conservative: if the provider ever reports a non-zero value we show
-  /// it rather than silently calling it fine.
-  bool get isOk {
-    final r = raw?.trim();
-    if (r == null || r.isEmpty) return true;
-    return r == '0';
-  }
-}
-
 /// v0.2.52+251: одна неисправность из `car_status_issue` (JSON-список
-/// объектов {mIssueId, mIssueColor, mIssueTime(мс)}). Названий машина не
-/// отдаёт, смысл уровня не документирован — показываем как есть.
+/// объектов {mIssueId, mIssueColor, mIssueTime(мс)}). Названия — в
+/// car_issues.dart. `mIssueColor` не читается: в прошивке это константа 2
+/// у всех ошибок. `mIssueTime` машина ставит заново при каждом включении.
 @immutable
 class CarIssue {
   final String id;
-  final String? color;
   final DateTime? since;
-  const CarIssue({required this.id, this.color, this.since});
+  const CarIssue({required this.id, this.since});
 
   /// null — строка не разобралась как список; элементы без номера
   /// пропускаются (их наличие видно по [CarStatus.issueNum]).
@@ -75,7 +53,6 @@ class CarIssue {
           if (it is Map && it['mIssueId'] != null)
             CarIssue(
                 id: '${it['mIssueId']}',
-                color: it['mIssueColor']?.toString(),
                 since: _time(it['mIssueTime'])),
       ];
     } catch (_) {
@@ -115,6 +92,9 @@ class CarStatus {
   /// Номера, которые владелец отметил известными.
   final Set<String> knownIds;
 
+  /// Таблица названий снята с этой машины (BZ5).
+  final bool tableApplies;
+
   /// Maintenance mileage THRESHOLD in km (`car_status_maintenance_mile`).
   /// This is the absolute odometer at which the next service is due, NOT a
   /// remaining distance — remaining is computed against the live odometer.
@@ -125,9 +105,6 @@ class CarStatus {
   /// "days remaining" until Друг 3's second-sample test resolves it.
   final String? maintenanceTimeRaw;
 
-  /// Fluid reminder flags, in display order.
-  final List<FluidFlag> fluids;
-
   /// Diagnostic summary string from the native side (for debugging).
   final String? summary;
 
@@ -137,19 +114,53 @@ class CarStatus {
     this.issueRaw,
     this.issues,
     this.knownIds = const {},
+    this.tableApplies = false,
     this.maintenanceMileThresholdKm,
     this.maintenanceTimeRaw,
-    this.fluids = const [],
     this.summary,
   });
 
   /// True when the vehicle reports zero active issues. Drives the green
   /// "no errors" health banner. When [issueNum] is null (key missing) we
   /// do NOT claim healthy — return false so the UI shows "unknown".
-  bool get isHealthy => issueNum != null && issueNum == 0;
+  bool get isHealthy => faultCount == 0;
+
+  bool _isFault(CarIssue i) =>
+      carIssueInfo(i.id, tableApplies: tableApplies).fault;
+
+  /// Неисправности из списка; null — список не разобрался.
+  List<CarIssue>? get faults => issues?.where(_isFault).toList();
+
+  /// Сообщения машины: дверь, холодная батарея и подобное.
+  List<CarIssue> get notices => [
+        for (final i in issues ?? const <CarIssue>[])
+          if (!_isFault(i)) i
+      ];
+
+  /// Сколько неисправностей. Счётчик машины считает и сообщения, поэтому
+  /// берётся список; чего в списке не хватает до счётчика — тоже
+  /// неисправности. null — неизвестно.
+  int? get faultCount {
+    final n = issueNum, list = issues;
+    if (list == null) return n;
+    final missing = n == null || n <= list.length ? 0 : n - list.length;
+    if (n == null && list.isEmpty) return null;
+    return faults!.length + missing;
+  }
+
+  /// Отмечена и отметка для этого номера разрешена.
+  bool isKnown(CarIssue i) =>
+      knownIds.contains(i.id) &&
+      carIssueInfo(i.id, tableApplies: tableApplies).canBeKnown;
+
+  /// Ещё не отмеченные неисправности — их называет карточка дашборда.
+  List<CarIssue> get newFaults => [
+        for (final i in faults ?? const <CarIssue>[])
+          if (!isKnown(i)) i
+      ];
 
   /// Whether we have enough to show the health banner at all.
-  bool get hasHealthSignal => available && issueNum != null;
+  bool get hasHealthSignal => available && faultCount != null;
 
   /// Тот же снимок с другими отметками.
   CarStatus withKnown(Set<String> ids) => CarStatus(
@@ -158,9 +169,9 @@ class CarStatus {
         issueRaw: issueRaw,
         issues: issues,
         knownIds: ids,
+        tableApplies: tableApplies,
         maintenanceMileThresholdKm: maintenanceMileThresholdKm,
         maintenanceTimeRaw: maintenanceTimeRaw,
-        fluids: fluids,
         summary: summary,
       );
 
@@ -168,10 +179,9 @@ class CarStatus {
   /// неотмеченная или не попавшая в список (счётчик больше списка) —
   /// уже тревога.
   bool get allIssuesKnown {
-    final n = issueNum;
-    final list = issues;
+    final n = faultCount, list = faults;
     if (n == null || n <= 0 || list == null || list.length < n) return false;
-    return list.every((i) => knownIds.contains(i.id));
+    return list.every(isKnown);
   }
 
   /// Km to next service given a live odometer reading; negative — overdue
@@ -201,25 +211,6 @@ class CarStatusService extends ChangeNotifier {
   bool get loading => _loading;
   DateTime? get lastFetch => _lastFetch;
 
-  /// Fluid keys in the order Друг 3 documented them, with display
-  /// labels resolved by the caller (we keep keys here; the UI maps to
-  /// localized strings so this service stays l10n-free).
-  ///
-  /// v0.1.29+101: engine_oil and at_fluid are deliberately EXCLUDED. The
-  /// car_status provider is a generic BYD table that lists them for ICE/PHEV
-  /// models, but the BZ5 is a pure BEV — it has no engine oil and no
-  /// (multi-speed) transmission fluid, so showing those rows is misleading.
-  /// We only surface fluids the car actually has.
-  ///
-  /// v0.2.52+251: `tyre_pressure_guidance_no_prompt` убран. Признак не
-  /// связан с давлением: на зимнем комплекте без датчиков экран машины
-  /// показывал прочерки у всех колёс, а здесь оставалось бы «в норме».
-  static const List<String> fluidKeys = [
-    'dicare_brake_fluid_no_prompt',
-    'dicare_battery_coolant_no_prompt',
-    'dicare_motor_coolant_no_prompt',
-  ];
-
   /// Query the provider and parse. Safe to call repeatedly. Never throws —
   /// failure resolves to an `unavailable` snapshot.
   Future<void> refresh() async {
@@ -233,7 +224,7 @@ class CarStatusService extends ChangeNotifier {
       _misses = 0;
       final prefs = await SharedPreferences.getInstance();
       final known = {...?prefs.getStringList(knownIssuesKey)};
-      final parsed = _parse(map);
+      final parsed = _parse(map, await _isBz5());
       await _forgetGone(parsed, known, prefs);
       _status = parsed.withKnown(known);
       _logIssues(_status);
@@ -328,7 +319,27 @@ class CarStatusService extends ChangeNotifier {
     debugPrint('CarStatus: issues $line');
   }
 
-  CarStatus _parse(Map<String, dynamic>? map) {
+  /// Машина определяется один раз за процесс. Не BZ5 или не ответила —
+  /// без названий: чужая таблица хуже номера.
+  static bool? _bz5;
+
+  @visibleForTesting
+  static void forgetPlatform() => _bz5 = null;
+
+  static Future<bool> _isBz5() async {
+    if (_bz5 != null) return _bz5!;
+    try {
+      final id = (await NativeCarChannel.instance
+          .halActivePlatform()
+          .timeout(const Duration(seconds: 3)))['platformId'];
+      if (id == null || id == 'UNKNOWN') return false;
+      return _bz5 = id == 'BZ5';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  CarStatus _parse(Map<String, dynamic>? map, bool bz5) {
     if (map == null) return CarStatus.unavailable;
     final available = map['available'] == true;
     if (!available) {
@@ -348,23 +359,16 @@ class CarStatusService extends ChangeNotifier {
       return int.tryParse(v.trim());
     }
 
-    final fluids = <FluidFlag>[];
-    for (final key in fluidKeys) {
-      // Only include a flag if the provider actually has the key — we
-      // never fabricate a "fine" row for a key the firmware didn't send.
-      if (kv.containsKey(key)) {
-        fluids.add(FluidFlag(key: key, label: key, raw: kv[key]));
-      }
-    }
-
     return CarStatus(
       available: true,
       issueNum: parseIntKey('car_status_issue_num'),
       issueRaw: kv['car_status_issue'],
-      issues: CarIssue.parse(kv['car_status_issue']),
+      issues: kv.containsKey('car_status_issue')
+          ? CarIssue.parse(kv['car_status_issue'])
+          : null,
+      tableApplies: bz5,
       maintenanceMileThresholdKm: parseIntKey('car_status_maintenance_mile'),
       maintenanceTimeRaw: kv['car_status_maintenance_time'],
-      fluids: fluids,
       summary: map['summary'] as String?,
     );
   }

@@ -20,6 +20,17 @@
 Отдельно: каждое имя AtlasTokens родителя есть в AtlasColors.dark с тем
 же значением.
 
+v0.2.53+252 — ОБЪЯВЛЕННЫЕ ИЗМЕНЕНИЯ. Патч, который добавляет или
+убирает строки экрана, меняет и последовательность цветов: +251 упал на
+семи намеренных. Такие изменения перечисляются в tools/argb_expected.txt
+строкой «<версия pubspec> <файл> <+|-> <ARGB><цепочка> [xN]»: «+» —
+ссылка добавлена, «-» — убрана. Действуют строки версий ПОСЛЕ
+родительской и не позже текущей, поэтому сравнение через несколько
+патчей работает, а следующий патч старые строки не читает. Всё, что не
+объявлено, — по-прежнему ошибка; объявленное, но не найденное — тоже
+(строка с опечаткой иначе молча разрешала бы лишнее). Готовые строки
+печатает ключ --suggest.
+
 Запуск:  python3 tools/argb_diff_check.py <git-ref родителя> [<корень>]
 Код возврата 0 — совпало, 1 — расхождения (список в выводе). Новые и
 удалённые файлы lib/ перечисляются без сравнения.
@@ -28,6 +39,8 @@
 встроенных примерах (self_test): верная замена проходит, подмена
 оттенка, альфы или цепочки ловится.
 """
+import collections
+import difflib
 import re
 import subprocess
 import sys
@@ -294,8 +307,46 @@ def sequence(path, src, tables, alias):
     return out
 
 
-def compare(parent, current):
+def _val(v):
+    return v if isinstance(v, str) else f'0x{v:08X}'
+
+
+def changes(sp, sc):
+    """Чем sc отличается от sp: ([убранные], [добавленные]) ссылки."""
+    a = [(v, c) for _, v, c in sp]
+    b = [(v, c) for _, v, c in sc]
+    gone, new = [], []
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    for op, i1, i2, j1, j2 in ops:
+        if op != 'equal':
+            gone += sp[i1:i2]
+            new += sc[j1:j2]
+    return gone, new
+
+
+def build_no(version):
+    return int(version.rsplit('+', 1)[1])
+
+
+def parse_expected(text, after, upto):
+    """{файл: Counter{('+'|'-', '0x…цепочка'): сколько}} строк версий из
+    (after, upto]."""
+    out = {}
+    for line in text.splitlines():
+        p = line.split()
+        if not p or p[0].startswith('#'):
+            continue
+        ver, path, sign, colour = p[:4]
+        if sign not in '+-' or not after < build_no(ver) <= upto:
+            continue
+        n = int(p[4][1:]) if len(p) > 4 else 1
+        out.setdefault(path, collections.Counter())[(sign, colour)] += n
+    return out
+
+
+def compare(parent, current, expected=None):
     """parent/current: {путь: текст}. Возвращает (ошибки, заметки)."""
+    left = {k: collections.Counter(v) for k, v in (expected or {}).items()}
     errors, notes = [], []
     tp, tc = theme_tables(parent), theme_tables(current)
     ap, ac = aliases(parent), aliases(current)
@@ -314,6 +365,16 @@ def compare(parent, current):
         for ln, v, _ in sc:
             if isinstance(v, str) and v.startswith('UNKNOWN'):
                 errors.append(f'{p}:{ln}: {v} — токена нет в тёмной теме')
+        if p in left:
+            gone, new = changes(sp, sc)
+            for sign, items in (('-', gone), ('+', new)):
+                for ln, v, c in items:
+                    key = (sign, _val(v) + c)
+                    if left[p][key] > 0:
+                        left[p][key] -= 1
+                    else:
+                        errors.append(f'{p}:{ln}: не объявлено {sign}{key[1]}')
+            continue
         if [(v, c) for _, v, c in sp] != [(v, c) for _, v, c in sc]:
             k = 0
             while k < min(len(sp), len(sc)) and \
@@ -327,6 +388,14 @@ def compare(parent, current):
             b = fmt(sc[k]) if k < len(sc) else 'конец'
             errors.append(f'{p}: расхождение №{k + 1} из {len(sp)}/{len(sc)} '
                           f'— родитель {a}; сейчас {b}')
+    # Через несколько версий цвет, добавленный одной и убранный другой, в
+    # разности не виден: такая пара строк законна.
+    for p, cnt in sorted(left.items()):
+        for colour in sorted({c for _, c in cnt}):
+            n = cnt[('+', colour)] - cnt[('-', colour)]
+            if n:
+                errors.append(f'{p}: объявлено, но не найдено '
+                              f'{"+" if n > 0 else "-"}{colour} x{abs(n)}')
     # имена атласа
     for n, v in tp['atlas'].items():
         if tc['atlas'].get(n) != v:
@@ -407,6 +476,24 @@ def self_test():
     tn['lib/w.dart'] = good
     errs, _ = compare(parent, tn)
     results.append(('значение атласа изменено', False, not errs))
+    # объявленные изменения
+    decl = ('# заметка\n1.0.0+2 lib/w.dart + 0xFF757575\n'
+            '1.0.0+1 lib/w.dart - 0xFF07090D\n')
+    more = good.replace('  Container(color: context.colors.atlas.bg),\n',
+                        '  Icon(Icons.y, color: context.colors.fg.grey600),\n'
+                        '  Container(color: context.colors.atlas.bg),\n')
+    lost = more.replace('  Container(color: context.colors.atlas.bg),\n', '')
+    parent['lib/w.dart'] = w_old
+    for name, expect, cur, after in (
+            ('объявленный новый цвет', True, more, 1),
+            ('объявленного нет в коде', False, good, 1),
+            ('рядом с объявленным пропал другой', False, lost, 1),
+            ('строка прежней версии не действует', False, lost, 1),
+            ('две версии подряд', True, lost, 0)):
+        c = dict(theme_new)
+        c['lib/w.dart'] = cur
+        errs, _ = compare(parent, c, parse_expected(decl, after, 2))
+        results.append((name, expect, not errs))
     return results
 
 
@@ -414,10 +501,35 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
+    suggest = '--suggest' in argv
+    argv = [a for a in argv if a != '--suggest']
     root = Path(argv[2]) if len(argv) > 2 else Path(__file__).resolve().parents[1]
     parent = _tree_from_git(argv[1], root)
     current = _tree_from_disk(root)
-    errors, notes = compare(parent, current)
+
+    def version(text):
+        return re.search(r'^version:\s*(\S+)', text, re.M).group(1)
+    now = version((root / 'pubspec.yaml').read_text())
+    was = version(subprocess.run(
+        ['git', '-C', str(root), 'show', f'{argv[1]}:pubspec.yaml'],
+        capture_output=True, text=True, check=True).stdout)
+    if suggest:
+        tp, tc = theme_tables(parent), theme_tables(current)
+        ap, ac = aliases(parent), aliases(current)
+        for p in sorted(set(parent) & set(current)):
+            if p.startswith('lib/theme/'):
+                continue
+            gone, new = changes(sequence(p, parent[p], tp, ap),
+                                sequence(p, current[p], tc, ac))
+            for sign, items in (('+', new), ('-', gone)):
+                cnt = collections.Counter(_val(v) + c for _, v, c in items)
+                for k, n in sorted(cnt.items()):
+                    print(now, p, sign, k + (f' x{n}' if n > 1 else ''))
+        return 0
+    f = root / 'tools/argb_expected.txt'
+    expected = parse_expected(f.read_text() if f.exists() else '',
+                              build_no(was), build_no(now))
+    errors, notes = compare(parent, current, expected)
     total = sum(len(sequence(p, s, theme_tables(current), aliases(current)))
                 for p, s in current.items()
                 if p.startswith('lib/') and not p.startswith('lib/theme/'))

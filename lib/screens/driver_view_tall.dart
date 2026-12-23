@@ -54,6 +54,7 @@ import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../widgets/driver_panels.dart';
 import '../theme/app_colors.dart';
+import 'wide/dashboard_wide.dart' show StatusEntryCard;
 
 /// Top-level BZ3 portrait Driver screen. Routed from home.dart when
 /// `LayoutBreakpoints.useTallHeadUnit(context)` is true (BZ3 720×1106).
@@ -154,6 +155,10 @@ class _TallDriverContent extends StatelessWidget {
         // ── Ambient status. On 720 dp a single Row of 4 values overflows,
         // so this is a 2×2 grid (see _BottomStatusGridTall).
         const _BottomStatusGridTall(),
+        // v0.2.53+252: состояние машины — на BZ5 эта карточка давно стоит на
+        // «Автомобиле», здесь отдельного дашборда нет.
+        const SizedBox(height: 12),
+        const StatusEntryCard(),
         const SizedBox(height: 8),
       ],
       ),

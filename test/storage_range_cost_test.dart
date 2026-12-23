@@ -301,7 +301,7 @@ void main() {
       final l = CarIssue.parse(raw)!;
       expect(l.map((i) => i.id), ['8', '12']);
       expect(l.first.since, isNotNull);
-      expect(l.last.color, isNull);
+      expect(l.last.since, isNull);
       expect(CarIssue.parse('[]'), isEmpty);
       expect(CarIssue.parse('не список'), isNull);
     });

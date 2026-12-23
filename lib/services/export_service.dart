@@ -14,6 +14,7 @@ import '../data/database.dart';
 import 'app_diag_log.dart';
 import 'energy_dump_store.dart';
 import 'import_service.dart';
+import 'native_car_channel.dart';
 import 'theme_probe.dart';
 
 /// v0.1.11: bundles all app data into one timestamped zip and hands it off
@@ -37,6 +38,7 @@ import 'theme_probe.dart';
 ///   live_log_sessions.csv    — live-log session headers (v0.1.15+)
 ///   live_log_entries.csv     — live-log time-series entries (v0.1.15+)
 ///   prefs.json               — travelling settings (v0.1.81+180)
+///   car_status.json          — the whole car_status table (v0.2.53+252)
 ///
 /// v0.1.81+180: the archive stops being a dump and becomes a RESTORE
 /// POINT — see `import_service.dart`. Two additions serve that and
@@ -320,6 +322,33 @@ class ExportService {
       counts['app_log'] = appLogLines;
     } catch (e) {
       debugPrint('Export: app log skipped — $e');
+    }
+
+    // v0.2.53+252: таблица `car_status` как есть, все ключи: неисправности,
+    // ТО и то, чьего смысла мы ещё не знаем (BZ3). Время чтения — рядом:
+    // снимок на момент экспорта. Не голова или нет ответа — файла нет.
+    try {
+      final st = await NativeCarChannel.instance
+          .queryCarStatus()
+          .timeout(const Duration(seconds: 5));
+      if (st != null && st['available'] == true) {
+        final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert({
+          'read_at': DateTime.now().toIso8601String(),
+          'platform': (await NativeCarChannel.instance
+              .halActivePlatform()
+              .timeout(const Duration(seconds: 5)))['platformId'],
+          'kv': st['kv'] is Map
+              ? {
+                  for (final e in (st['kv'] as Map).entries)
+                    '${e.key}': e.value?.toString()
+                }
+              : null,
+        }));
+        archive.addFile(ArchiveFile('car_status.json', bytes.length, bytes));
+        counts['car_status'] = 1;
+      }
+    } catch (e) {
+      debugPrint('Export: car_status skipped — $e');
     }
 
     // v0.2.39+238: сырые события шумовых минут (последние 5 поездок) —

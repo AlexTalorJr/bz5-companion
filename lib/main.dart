@@ -12,6 +12,7 @@ import 'services/account_auth_service.dart';
 import 'services/app_diag_log.dart';
 import 'services/hal_telemetry_service.dart';
 import 'services/import_service.dart';
+import 'services/charge_journal.dart';
 import 'services/connection.dart';
 import 'services/cost_settings.dart';
 import 'services/db_maintenance.dart';
@@ -373,6 +374,8 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
             // a bool callback, never the HAL class itself (AA2).
             ctx.read<CloudSyncService>().isHeadUnitCheck =
                 () => hal.canUseHal;
+            ctx.read<CloudSyncService>().platformKnownCheck =
+                () => hal.platformProbed;
             // v0.2.30+229: починка целого стартового SOC переписывает
             // энергию уже отправленных поездок — отправить ещё раз.
             hal.onTripsRepaired = (ids) =>
@@ -421,6 +424,30 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
               ..start();
           },
           dispose: (_, m) => m.dispose(),
+        ),
+        // v0.2.53+252: журнал зарядок. После HAL и облака: измеряет он на
+        // голове, когда поток пошёл (фоновые поездки к этому времени
+        // собраны), восстановление закончено и ток не идёт. Колбэки, не
+        // классы.
+        ChangeNotifierProvider<ChargeJournal>(
+          lazy: false,
+          create: (ctx) {
+            final hal = ctx.read<HalTelemetryService>();
+            final cloud = ctx.read<CloudSyncService>();
+            final cost = ctx.read<CostSettings>();
+            final journal = ChargeJournal(widget.db,
+                canMeasure: () =>
+                    hal.canUseHal &&
+                    hal.running &&
+                    !hal.halChargingActive &&
+                    cloud.isInitialized &&
+                    !cloud.isRestoring &&
+                    !cloud.restoreWillContinue);
+            journal.addListener(() => cost.setCharges(journal.charges));
+            cloud.charges.onApplied = () => unawaited(journal.reload());
+            unawaited(journal.start());
+            return journal;
+          },
         ),
         // v0.1.52+151: speed-profile sessions («Замеры»). A passive
         // observer of the HAL stream — created AFTER the HAL provider

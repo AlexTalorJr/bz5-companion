@@ -26,6 +26,7 @@ import 'status.dart';
 import '../services/hal_telemetry_service.dart';
 import 'ecu_explorer.dart';
 import 'account.dart';
+import 'charges.dart';
 import 'app_diag.dart';
 import 'pairing.dart';
 import 'hal_test.dart';
@@ -487,7 +488,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return [
       _SectionLabel(S.of('settings.section.vehicle')),
       // v0.1.29+100: Status screen (car_status provider — health /
-      // maintenance / fluids). Head-unit only: the provider does not
+      // maintenance). Head-unit only: the provider does not
       // exist on a phone, so the tile is hidden there (canUseHal is the
       // same "on the HU?" signal HAL gates on). No dongle required.
       if (hal.canUseHal)
@@ -554,6 +555,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : S.of('settings.cost.per_kwh.unset')),
             trailing: const Icon(Icons.edit),
             onTap: () => _editCostPerKwh(context, cs),
+          ),
+          // v0.2.53+252: цены для зарядок не дома.
+          ListTile(
+            leading: Icon(Icons.ev_station,
+                color: context.colors.fg.lightBlueAccent),
+            title: Text(S.of('tariff.title')),
+            subtitle: Text(cs.tariffs.isEmpty
+                ? S.of('tariff.none')
+                : [
+                    for (final t in cs.tariffs)
+                      '${t.name} ${cs.formatAmount(t.price)}'
+                  ].join(' · ')),
+            trailing: const Icon(Icons.edit),
+            onTap: () {
+              if (!context.read<HalTelemetryService>().halInputAllowed) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(S.of('common.when_parked'))));
+                return;
+              }
+              showDialog<void>(
+                  context: context,
+                  builder: (_) => TariffsDialog(settings: cs));
+            },
           ),
           ListTile(
             leading: Icon(Icons.currency_exchange,
@@ -1333,7 +1357,36 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             S.of('cloud.intro'),
             style: TextStyle(fontSize: 12, color: context.colors.fg.grey),
           ),
-          const SizedBox(height: 8),
+          // v0.2.53+252: первым — путь без второго устройства и токенов.
+          Card(
+            margin: const EdgeInsets.symmetric(vertical: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(S.of('cloud.register.title'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(S.of('cloud.register.body'),
+                      style: TextStyle(
+                          fontSize: 13, color: context.colors.fg.grey)),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.mail_outline),
+                    label: Text(S.of('cloud.register.button')),
+                    onPressed: cs.isRestoring
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                  builder: (_) => const AccountScreen()),
+                            ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           ElevatedButton.icon(
             icon: const Icon(Icons.cloud_sync),
             label: Text(S.of('cloud.setup_btn')),
@@ -1447,6 +1500,22 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
                       .of('cloud.unsent_warning')
                       .replaceFirst('{t}', '${cs.stats.pendingTrips}')
                       .replaceFirst('{s}', '${cs.stats.pendingSnapshots}'),
+                  style: TextStyle(
+                      fontSize: 12, color: context.colors.fg.orangeAccent),
+                ),
+              ),
+            ],
+            // v0.2.53+252: лимит аккаунта — не ошибка, с временем снятия.
+            if (cs.accountLimit != null) ...[
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: context.colors.bg.orange.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  accountLimitText(cs.accountLimit!),
                   style: TextStyle(
                       fontSize: 12, color: context.colors.fg.orangeAccent),
                 ),
@@ -2341,6 +2410,23 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
       ),
     );
   }
+}
+
+/// v0.2.53+252: лимит аккаунта словами.
+String accountLimitText(AccountLimit l) {
+  final t = l.resetsAt;
+  String two(int x) => x.toString().padLeft(2, '0');
+  final when = t == null
+      ? S.of('cloud.limit.later')
+      : '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
+  return S
+      .of(switch (l.name) {
+        'daily_diag_rows' => 'cloud.limit.diag',
+        'initial_rows' => 'cloud.limit.initial',
+        _ => 'cloud.limit.daily',
+      })
+      .replaceFirst('{max}', '${l.max ?? '—'}')
+      .replaceFirst('{when}', when);
 }
 
 /// v0.2.52+251: цена 1 кВт·ч и день, с которого она действует. Прошлые
