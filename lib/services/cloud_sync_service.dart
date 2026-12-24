@@ -5400,6 +5400,50 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  /// v0.2.55+254: один запрос раздела паспорта (CLIENT_API.md 4.5).
+  ///
+  /// Без повторов: за ответом следит человек, он и повторит. Счётчик 401
+  /// и состояние обмена не трогает. Ошибка — код сервера, `no_connection`
+  /// или `http_<код>`.
+  Future<({Map<String, dynamic> body, String? error})> passportCall(
+    String method,
+    String path, {
+    Map<String, Object?>? json,
+  }) async {
+    const none = <String, dynamic>{};
+    final token = _clientToken;
+    if (token == null) return (body: none, error: 'http_401');
+    final req = http.Request(method, Uri.parse('$_baseUrl$path'))
+      ..headers['Authorization'] = 'Bearer $token';
+    if (json != null) {
+      req.headers['Content-Type'] = 'application/json';
+      req.body = jsonEncode(json);
+    }
+    final http.Response resp;
+    try {
+      resp = await _http
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      return (body: none, error: 'no_connection');
+    } on SocketException {
+      return (body: none, error: 'no_connection');
+    } on http.ClientException {
+      return (body: none, error: 'no_connection');
+    }
+    final code = resp.statusCode;
+    if (code < 200 || code >= 300) {
+      return (
+        body: none,
+        error: _parseErrorCode(resp.body) ?? 'http_$code',
+      );
+    }
+    if (resp.body.isEmpty) return (body: none, error: null);
+    final decoded = jsonDecode(resp.body);
+    return (body: decoded is Map<String, dynamic> ? decoded : none, error: null);
+  }
+
   /// v0.1.29+18: build TripsCompanion from a server-returned JSON
   /// item. Server JSON shape mirrors the POST upload shape
   /// (snake_case) per CLIENT_API.md §3.1. Defensively typed —
@@ -6071,7 +6115,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Read app version from the static value baked into the build.
   /// We don't have package_info_plus as a dep — pubspec-version is
   /// hardcoded here. Update when bumping. Off-by-one tolerated.
-  Future<String> _readAppVersion() async => '0.2.54+253';
+  Future<String> _readAppVersion() async => '0.2.55+254';
 }
 
 // ─── Internal exceptions ────────────────────────────────────────────

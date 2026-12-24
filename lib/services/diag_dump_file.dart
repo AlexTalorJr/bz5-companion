@@ -231,7 +231,7 @@ class DiagDumpFile {
     try {
       if (isNew) {
         sink
-          ..writeln('# BZ5 Companion — diagnostic dump')
+          ..writeln('# BZ Companion — diagnostic dump')
           ..writeln()
           ..writeln(
               'Persistent append-only log written by Native Explorer.')

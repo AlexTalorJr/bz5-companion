@@ -37,10 +37,13 @@
 // один; в фоне снят. Опроса нет.
 //
 // Местоположение (ThemeGeo.kt, канал bz5/theme): разрешение спрашивается
-// только по действию владельца — выбор auto (один раз за выбор) или
-// кнопка «Разрешить» в настройках; отказ сам не повторяется. Кнопка нужна
-// голове: после переустановки режим auto приезжает в архиве, а
-// разрешение — нет. При запуске и возврате из фона —
+// только по действию владельца — выбор auto (один раз за выбор), кнопка
+// «Разрешить» в настройках или восстановление архива с режимом auto
+// (v0.2.55+254, theme_geo_ask: переустановка снимает разрешение, и тема
+// оставалась тёмной днём); отказ сам не повторяется. Вопрос после архива
+// идёт через askDelay: на запуске свои диалоги показывают Bluetooth и HAL,
+// а Android второй одновременный запрос отменяет — тогда вопрос остаётся
+// до следующего возврата на экран. При запуске и возврате из фона —
 // обновление без вопроса, если кэш старше 24 ч. Ответ, пришедший после
 // смены режима, отбрасывается по номеру поколения запроса. Точка не
 // пришла за срок — ещё ОДИН запрос через geoRetryAfter, пока приложение на
@@ -144,6 +147,9 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
   static const String prefsKey = 'theme_mode';
   static const String lastAppliedKey = 'theme_last_applied';
   static const String geoCacheKey = 'theme_geo_cache';
+  /// Ставит ImportService (themeAskKey).
+  static const String askAfterImportKey = 'theme_geo_ask';
+  static const Duration askDelay = Duration(seconds: 5);
   static const List<String> modes = ['light', 'dark', 'auto', 'system'];
 
   /// Кэш координат старше этого обновляется при запуске и возврате.
@@ -218,6 +224,10 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
   /// Повтор уже израсходован; возвращается запуском, возвратом из фона и
   /// действием владельца.
   bool _geoRetryUsed = false;
+
+  /// Архив восстановлен, местоположение ещё не спрошено.
+  bool _askPending = false;
+  Timer? _askTimer;
   bool _started = false;
   bool _disposed = false;
   /// Последняя строка журнала о геолокации без точки — повтор не пишется
@@ -292,6 +302,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     _geo = ThemeGeoFix.decode(prefs.getString(geoCacheKey));
     _geoFresh = false;
     if (_geo != null) _geoStatus = 'ok';
+    _askPending = prefs.getBool(askAfterImportKey) ?? false;
     _recompute('load', log: false);
   }
 
@@ -308,7 +319,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     // Фон окна — под применённую тему (до первого кадра его покрасила
     // MainActivity по той же строке theme_last_applied).
     _platform.window(light: _applied == Brightness.light);
-    _refreshGeoIfStale();
+    if (!_armAskAfterImport()) _refreshGeoIfStale();
   }
 
   @override
@@ -318,6 +329,8 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+    _askTimer?.cancel();
+    _askTimer = null;
     _dropGeoRetry();
     _geoGen++;
     super.dispose();
@@ -334,6 +347,10 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     if (!modes.contains(m) || _disposed) return;
     final changed = m != _mode;
     _mode = m;
+    // Владелец выбрал сам — вопрос после архива не нужен.
+    _askTimer?.cancel();
+    _askTimer = null;
+    unawaited(_askAnswered());
     if (changed) {
       // Ответ геолокации прежнего выбора больше не нужен. Тот же выбор
       // ещё раз ничего не отменяет.
@@ -371,7 +388,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
         _resetClock();
         _recompute('resume');
         _dropGeoRetry();
-        _refreshGeoIfStale();
+        if (!_armAskAfterImport()) _refreshGeoIfStale();
         break;
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
@@ -381,6 +398,8 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
         _timer = null;
         _geoRetry?.cancel();
         _geoRetry = null;
+        _askTimer?.cancel();
+        _askTimer = null;
         break;
       case AppLifecycleState.inactive:
         break;
@@ -446,6 +465,28 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_refreshGeo(ask: false));
   }
 
+  /// Вопрос после архива. false — спрашивать нечего.
+  bool _armAskAfterImport() {
+    if (!_askPending) return false;
+    if (activeMode != 'auto') {
+      unawaited(_askAnswered());
+      return false;
+    }
+    _askTimer?.cancel();
+    _askTimer = Timer(askDelay, () async {
+      if (_geoInFlight != 0 || !_askPending) return;
+      if (await _refreshGeo(ask: true)) await _askAnswered();
+    });
+    return true;
+  }
+
+  Future<void> _askAnswered() async {
+    if (!_askPending) return;
+    _askPending = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(askAfterImportKey);
+  }
+
   void _dropGeoRetry() {
     _geoRetry?.cancel();
     _geoRetry = null;
@@ -460,8 +501,10 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     _geoRetry = Timer(geoRetryAfter, _refreshGeoIfStale);
   }
 
-  Future<void> _refreshGeo({required bool ask}) async {
-    if (activeMode != 'auto') return;
+  /// true — на вопрос ответили (или спрашивать не понадобилось): диалог
+  /// Android не отменил и канал не промолчал.
+  Future<bool> _refreshGeo({required bool ask}) async {
+    if (activeMode != 'auto') return false;
     final gen = ++_geoGen;
     _geoInFlight = gen;
     if (ask) {
@@ -478,7 +521,8 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Поздний ответ: режим сменили или пришёл более новый запрос (Kotlin
     // отвечает ему тем же, что и этому).
-    if (gen != _geoGen || activeMode != 'auto' || _disposed) return;
+    if (gen != _geoGen || activeMode != 'auto' || _disposed) return false;
+    final answered = r != null && r['reason'] != 'cancelled';
     final status = r?['status'];
     if (status == 'ok') {
       final lat = (r!['lat'] as num?)?.toDouble();
@@ -501,10 +545,10 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(geoCacheKey, _geo!.encode());
         } catch (_) {}
-        if (gen != _geoGen || activeMode != 'auto' || _disposed) return;
+        if (gen != _geoGen || activeMode != 'auto' || _disposed) return true;
         _lastGeoMiss = '';
         _recompute('geo');
-        return;
+        return true;
       }
     }
     final miss = 'Theme: geo src=none age=- status=${status ?? 'no_answer'}'
@@ -521,6 +565,7 @@ class ThemeService extends ChangeNotifier with WidgetsBindingObserver {
     };
     if (r?['reason'] == 'timeout') _armGeoRetry();
     _recompute('geo');
+    return answered;
   }
 
   // ── решение ──

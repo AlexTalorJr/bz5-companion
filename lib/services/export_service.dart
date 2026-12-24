@@ -123,8 +123,8 @@ class ExportService {
           name: p.basename(built.zipPath),
         ),
       ],
-      subject: 'BZ5 Companion export — ${built.timestamp}',
-      text: 'Battery & trip data export from BZ5 Companion.',
+      subject: 'BZ Companion export — ${built.timestamp}',
+      text: 'Battery & trip data export from BZ Companion.',
     );
 
     return ExportResult(
@@ -375,7 +375,7 @@ class ExportService {
     // канал не ответил за 3 с.
     final themeProbe = await ThemeProbe.snapshot();
     final metadata = {
-      'app': 'BZ5 Companion',
+      'app': 'BZ Companion',
       'schema_version': db.schemaVersion,
       'prefs_count': prefsCount,
       'prefs_format': ImportService.kPrefsFormat,

@@ -12,6 +12,7 @@ import 'services/account_auth_service.dart';
 import 'services/app_diag_log.dart';
 import 'services/hal_telemetry_service.dart';
 import 'services/import_service.dart';
+import 'services/battery_code_service.dart';
 import 'services/battery_days.dart';
 import 'services/charge_journal.dart';
 import 'services/connection.dart';
@@ -21,6 +22,8 @@ import 'services/cloud_sync_service.dart';
 import 'services/bridge_diag_service.dart';
 import 'services/autostart_arm.dart';
 import 'services/locale_service.dart';
+import 'services/native_car_channel.dart';
+import 'services/passport_links.dart';
 import 'services/theme_probe.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
@@ -324,6 +327,20 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
             return auth;
           },
         ),
+        // v0.2.55+254: ссылки на паспорт батареи.
+        ChangeNotifierProvider<PassportLinksService>(
+          create: (ctx) => PassportLinksService(ctx.read<CloudSyncService>(),
+              zone: () async {
+            final device = await ThemeProbe.snapshot();
+            return device?['tz_id'] as String?;
+          }),
+        ),
+        // v0.2.55+254: код батареи. До HAL: тот отдаёт ему строку из
+        // потока и берёт дату с типом для поездки.
+        Provider<BatteryCodeService>(
+          create: (_) => BatteryCodeService(widget.db,
+              read: NativeCarChannel.instance.readBatteryCode),
+        ),
         // v0.1.29+64: HAL push-telemetry (SPEED overlapping pilot). Owns
         // the live HAL stream + source mode; feeds the DISPLAYED speedo
         // only — trip aggregates stay on OBD2 ConnectionService.
@@ -384,6 +401,11 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
               unawaited(hal.reloadSohAfterCloud());
               unawaited(widget.svc.reloadSohAfterCloud());
             };
+            final battery = ctx.read<BatteryCodeService>()
+              ..headUnitCheck = () => hal.canUseHal;
+            hal.onBatteryCode =
+                (raw) => unawaited(battery.offer(raw, 'event'));
+            hal.tripBatteryPatch = battery.tripPatch;
             // v0.2.50+249: тема узнаёт «это голова» и проверяет часы
             // (план Б) на событиях потока HAL. Колбэки, не класс: сервис
             // темы HAL не знает.
@@ -509,7 +531,7 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
       child: ListenableBuilder(
         listenable: widget.themeService,
         builder: (context, _) => MaterialApp(
-          title: 'BZ5 Companion',
+          title: 'BZ Companion',
           debugShowCheckedModeBanner: false,
           theme: _lightTheme,
           darkTheme: _darkTheme,

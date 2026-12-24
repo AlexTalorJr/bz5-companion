@@ -51,7 +51,22 @@ class S {
     'pass.title': 'Battery passport',
     'pass.car_unknown': 'Car model not known',
     'pass.made': 'Made on {date}',
-    'pass.by_app': 'Calculated by the BZ5 Companion app',
+    'pass.by_app': 'Calculated by the BZ Companion app',
+    'pass.by_app_link': 'BZ Companion app',
+    'pass.data_until': 'Data up to {date}',
+    'pass.check_online': 'Check online until {date}',
+    'pass.battery_code': 'Battery code {code}',
+    'pass.battery_made': 'Battery made on: {date}',
+    'pass.battery_made_type': 'Battery made on: {date}, type {type}',
+    'pass.battery_type': 'Battery type: {type}',
+    'pass.type_other': 'other',
+    'pass.u.mv': 'mV',
+    'pass.u.v': 'V',
+    'pass.u.kw': 'kW',
+    'pass.u.kwh': 'kWh',
+    'pass.u.ah': 'Ah',
+    'pass.u.mohm': 'MΩ',
+    'pass.u.km': 'km',
     'pass.disclaimer':
         'Made by the app from the car\'s data. This is not a service '
         'report and not a manufacturer\'s warranty.',
@@ -81,10 +96,11 @@ class S {
         'during a charge. A difference of a few percent is normal.',
     'pass.soh_by_km': 'SOH by odometer',
     'pass.soh_since':
-        '{soh} % since {date} and {km} km. The line is the car\'s data; '
-        'the scale does not start at zero.',
+        '{soh} % since {date} and {km} km. The line is the car\'s data; the '
+        'scale does not start at zero.',
     'pass.spread': 'Cell spread',
     'pass.spread_note': 'Median without load, days counted: {n}',
+    'pass.spread_usual': 'Usually up to 30 mV',
     'pass.insulation': 'Insulation',
     'pass.insulation_note':
         'Median outside fast charging, days counted: {n}; briefly down to {min}',
@@ -99,7 +115,7 @@ class S {
     'pass.cells_title': 'Cells',
     'pass.by_soc': 'Spread at different charge, mV',
     'pass.by_soc_note':
-        'Charge in %, current up to 6 A, median. {a}–{b}, days counted: '
+        'Charge in %, current up to 6 A, median. {a} – {b}, days counted: '
         '{n}.',
     'pass.extreme': 'Which cells are at the edge most often',
     'pass.lowest': 'Lowest',
@@ -111,17 +127,27 @@ class S {
     'pass.weak':
         'The lowest is mostly the same cell: № {cell}, {pct} % of the '
         'time.',
+    'pass.weak_usual': 'With such a spread this is not a fault.',
     'pass.by_month': 'Spread by month, mV',
     'pass.battery': 'Battery',
     'pass.trend_cold':
         'The spread is larger in the cold, so compare months within one '
         'row.',
     'pass.trend_grew':
-        'At the same temperature ({temp}) the spread grew from {a} '
-        '({ma}) to {b} mV ({mb}).',
-    'pass.trend_same':
-        'At the same temperature ({temp}) the spread has hardly '
-        'changed: {a} ({ma}) and {b} mV ({mb}).',
+        'At the same temperature ({temp}) the spread grew from {a} ({ma}) '
+        'to {b} mV ({mb}). This is above the usual 30 mV, a service check '
+        'is advised.',
+    'pass.trend_usual':
+        'At the same temperature ({temp}) the spread was {a} mV ({ma}) and '
+        'is now {b} mV ({mb}). Up to 30 mV is usual for this type of '
+        'battery.',
+    'pass.trend_above':
+        'At the same temperature ({temp}) the spread is {a} mV ({ma}) and '
+        '{b} mV ({mb}). This is above the usual 30 mV, a service check is '
+        'advised.',
+    'pass.trend_plain':
+        'At the same temperature ({temp}) the spread was {a} mV ({ma}) and '
+        'is now {b} mV ({mb}).',
     'pass.by_month_note':
         'Median at 40–80 % charge during trips, without charging. It cannot be '
         'compared with the figures without load above.',
@@ -165,6 +191,9 @@ class S {
         'battery has not been checked.',
     'pass.src_app':
         'The figures were calculated by the app on the owner\'s device.',
+    'pass.src_server':
+        'The figures were calculated by the server from the data the app '
+        'sent. The server did not check the data itself.',
     'pass.about': 'A three-page PDF about the battery: capacity, cells, '
         'charging, consumption. It is made on this device, no account is '
         'needed.',
@@ -179,6 +208,38 @@ class S {
     'pass.register': 'Register to keep the battery history',
     'pass.register_sub': 'It is stored only on this device now and will be '
         'lost if the app is removed without an archive.',
+    'pass.show_code': 'Show the battery code',
+    'pass.show_vin_code': 'Show the VIN and the battery code',
+    'plink.title': 'Passport by link',
+    'plink.about':
+        'A web page with the same sections for 30 days. Anyone who has the '
+        'link can open it. It does not show the VIN, the battery code, '
+        'trips or places.',
+    'plink.create': 'Create a link',
+    'plink.until': 'Works until {date}',
+    'plink.created': 'Made on {date}, the figures do not change',
+    'plink.qr': 'QR code',
+    'plink.copy': 'Copy',
+    'plink.copied': 'Link copied',
+    'plink.pdf': 'PDF with QR code',
+    'plink.extend': 'Extend by 30 days',
+    'plink.revoke': 'Turn off',
+    'plink.revoke_title': 'Turn off the link?',
+    'plink.revoke_body':
+        'The page stops opening at once. QR codes in the PDFs already made '
+        'for this link stop working too.',
+    'plink.retry': 'Retry',
+    'plink.err_connection': 'No connection to the server. Try again.',
+    'plink.err_no_data': 'The cloud has no data of this car yet.',
+    'plink.err_many':
+        'There are already 10 links. Turn off one you no longer need.',
+    'plink.err_gone': 'This link no longer works. Create a new one.',
+    'plink.err_zone': 'The time zone of this device is not known.',
+    'plink.err_rate': 'Too many requests. Wait a minute.',
+    'plink.err_account':
+        'Links are not available for this account now. See the account '
+        'status in the settings.',
+    'plink.err_other': 'The server returned an error: {code}',
     'balert.insulation': 'Battery insulation is low: {v} MΩ',
     'balert.insulation_usual': 'Battery insulation is low: {v} MΩ, usually {u}',
     'balert.spread_usual': 'Cell spread is above usual: {v} mV, usually {u}',
@@ -346,7 +407,7 @@ class S {
     'about.adv.progress': '{n} taps to unlock Advanced',
     'about.adv.unlocked': 'Advanced tools unlocked — see Settings',
     // About — body strings (v0.1.45+144: were hardcoded EN in about.dart,
-    // now localizable). App name 'BZ5 Companion' stays untranslated (proper
+    // now localizable). App name 'BZ Companion' stays untranslated (proper
     // noun); 'OBD2 Bluetooth adapter' value stays EN (adapter name rule).
     'about.intro.body':
         'Companion app for Toyota/BYD EVs. Reads vehicle telemetry to '
@@ -805,9 +866,6 @@ class S {
     'dash.pawl_released_sub': 'mechanical lock disengaged',
     'dash.pawl_engaged_long': 'Parking pawl engaged',
     'dash.pawl_released_long': 'Parking pawl released',
-    'dash.excellent': 'excellent',
-    'dash.check': 'check',
-    'dash.excellent_cap': 'Excellent',
     'dash.pack_extremes_loading': 'Pack extremes: loading…',
     'dash.pack_extremes': 'PACK EXTREMES (across {n} cells)',
     'dash.cell_n': 'cell #{n}',
@@ -823,11 +881,6 @@ class S {
     'dash.stale.updated': 'Updated {age}',
     // v0.1.43+142 §3
     'dash.stale.batt_temp': 'Battery °C',
-    'dash.good': 'good',
-    'dash.fair': 'fair',
-    'dash.good_cap': 'Good',
-    'dash.fair_cap': 'Fair',
-    'dash.poor_cap': 'Poor',
     'dash.cells_title': 'Cells',
     'dash.range_s': 'Range',
     'dash.range_inline': 'Range ~{n} km',
@@ -846,7 +899,13 @@ class S {
     'cells.tab_balance': 'Cells balance',
     'cells.tab_thermal': 'Thermal',
     'cells.empty': 'No data. Connect to the car.',
-    'cells.balance_fmt': 'Balance: {q}',
+    'spread.usual': 'normal',
+    'spread.raised': 'above usual',
+    'spread.high': 'have it checked',
+    'spread.unrated': 'not rated',
+    'spread.edge_note':
+        'A nearly empty or nearly full battery always shows a larger spread.',
+    'cells.balance_fmt': 'Spread: {q}',
     'cells.even': ' — even',
     'cells.normal': ' — normal',
     'cells.uneven': ' — uneven',
@@ -1076,8 +1135,8 @@ class S {
     'export.share': 'Share',
     'export.caption': '1080×1350 image · the whole map',
     'export.failed': 'Did not work out:',
-    'export.share_subject': 'BZ5 Companion atlas',
-    'export.share_text': 'Speed consumption map from BZ5 Companion.',
+    'export.share_subject': 'BZ Companion atlas',
+    'export.share_text': 'Speed consumption map from BZ Companion.',
     'export.month_line': 'atlas · {month} {year}',
     'export.hero_mature': 'Collected over {n} {days} · longest at {v} km/h '
         'at {w} · {x} kWh per 100 km',
@@ -1139,7 +1198,7 @@ class S {
     'trends.regen_by_period': 'Regen share by period',
     'trends.regen_by_period_sub': '% of energy returned per bar',
     'trends.cell_spread': 'Cell voltage spread',
-    'trends.cell_spread_sub': 'max ΔmV per trip · lower is better',
+    'trends.cell_spread_sub': 'peak of a trip under load; always larger near empty and full',
     'trends.mv': 'mV',
     'trends.soh_combo_sub': 'dots = Ah method · line = BMS',
     'trends.soh_accumulating': 'Ah: accumulating · BMS: {c}%',
@@ -1352,7 +1411,7 @@ class S {
     'dataimp.rep_dismiss': 'Got it',
     'dataimp.sec_restore': 'RESTORE FROM ARCHIVE',
     'dataimp.step1': '1. In the car file manager pick the archive, press '
-        'Share and choose BZ5 Companion.',
+        'Share and choose BZ Companion.',
     'dataimp.step2': '2. Come back here. The "Archive accepted" bar appears '
         'at the top — press Restore.',
     'dataimp.step3': '3. Press "Close app". The database is swapped on the '
@@ -1653,7 +1712,22 @@ class S {
     'pass.title': 'Паспорт батареи',
     'pass.car_unknown': 'Модель машины неизвестна',
     'pass.made': 'Составлен {date}',
-    'pass.by_app': 'Посчитано приложением BZ5 Companion',
+    'pass.by_app': 'Посчитано приложением BZ Companion',
+    'pass.by_app_link': 'Приложение BZ Companion',
+    'pass.data_until': 'Данные по {date}',
+    'pass.check_online': 'Проверить на сайте до {date}',
+    'pass.battery_code': 'Код батареи {code}',
+    'pass.battery_made': 'Батарея выпущена: {date}',
+    'pass.battery_made_type': 'Батарея выпущена: {date}, тип {type}',
+    'pass.battery_type': 'Тип батареи: {type}',
+    'pass.type_other': 'другой',
+    'pass.u.mv': 'мВ',
+    'pass.u.v': 'В',
+    'pass.u.kw': 'кВт',
+    'pass.u.kwh': 'кВт·ч',
+    'pass.u.ah': 'А·ч',
+    'pass.u.mohm': 'МОм',
+    'pass.u.km': 'км',
     'pass.disclaimer':
         'Составлено приложением по данным автомобиля. Это не заключение '
         'сервиса и не гарантия производителя.',
@@ -1672,7 +1746,7 @@ class S {
     'pass.soh_title': 'SOH: сколько ёмкости осталось от новой',
     'pass.soh_car': 'По данным машины (BMS)',
     'pass.soh_car_note': 'Машина передаёт целое число',
-    'pass.soh_ah': 'По замеру на зарядке, {ah} Ah',
+    'pass.soh_ah': 'По замеру на зарядке, {ah} А·ч',
     'pass.soh_ah_plain': 'По замеру на зарядке',
     'pass.soh_one': 'Один замер {date}, пройдено {pct} % заряда',
     'pass.soh_many': 'Медиана, замеров {n}, от {a} до {b} %, последний {date}',
@@ -1682,16 +1756,17 @@ class S {
         'несколько процентов обычно.',
     'pass.soh_by_km': 'SOH по пробегу',
     'pass.soh_since':
-        '{soh} % с {date} и {km} km. Линия: данные машины, шкала '
-        'начинается не с нуля.',
+        '{soh} % с {date} и {km} км. Линия: данные машины, шкала начинается '
+        'не с нуля.',
     'pass.spread': 'Разброс ячеек',
     'pass.spread_note': 'Медиана без нагрузки, учтено дней: {n}',
+    'pass.spread_usual': 'Обычно до 30 мВ',
     'pass.insulation': 'Изоляция',
     'pass.insulation_note':
         'Медиана вне быстрой зарядки, учтено дней: {n}; кратко до {min}',
     'pass.cycles': 'Полных зарядов',
     'pass.cycles_note':
-        'За период учёта с {from}: {kwh} kWh, делённые на {cap}',
+        'За период учёта с {from}: {kwh} кВт·ч, делённые на {cap}',
     'pass.dc': 'Быстрых зарядок, DC',
     'pass.dc_note': 'На AC: {ac}, вид неизвестен: {un}',
     'pass.peak': 'Пик на DC',
@@ -1699,10 +1774,9 @@ class S {
     'pass.temp': 'Температура батареи',
     'pass.temp_note': 'За весь период учёта',
     'pass.cells_title': 'Ячейки',
-    'pass.by_soc': 'Разброс при разном заряде, mV',
+    'pass.by_soc': 'Разброс при разном заряде, мВ',
     'pass.by_soc_note':
-        'Заряд в %, ток не больше 6 A, медиана. {a}–{b}, учтено дней: '
-        '{n}.',
+        'Заряд в %, ток не больше 6 А, медиана. {a}–{b}, учтено дней: {n}.',
     'pass.extreme': 'Какие ячейки чаще крайние',
     'pass.lowest': 'Самая низкая',
     'pass.highest': 'Самая высокая',
@@ -1713,17 +1787,26 @@ class S {
     'pass.weak':
         'Самой низкой чаще всего бывает одна и та же ячейка: № {cell}, '
         '{pct} % времени.',
-    'pass.by_month': 'Разброс по месяцам, mV',
+    'pass.weak_usual': 'При таком разбросе это не неисправность.',
+    'pass.by_month': 'Разброс по месяцам, мВ',
     'pass.battery': 'Батарея',
     'pass.trend_cold':
         'На холоде разброс больше, поэтому сравнивать месяцы можно '
         'только внутри одной строки.',
     'pass.trend_grew':
-        'При одинаковой температуре ({temp}) разброс вырос с {a} ({ma}) '
-        'до {b} mV ({mb}).',
-    'pass.trend_same':
-        'При одинаковой температуре ({temp}) разброс почти не '
-        'изменился: {a} ({ma}) и {b} mV ({mb}).',
+        'При одинаковой температуре ({temp}) разброс вырос с {a} ({ma}) до '
+        '{b} мВ ({mb}). Это больше обычных 30 мВ, стоит проверить батарею в '
+        'сервисе.',
+    'pass.trend_usual':
+        'При одинаковой температуре ({temp}) разброс был {a} мВ ({ma}), '
+        'сейчас {b} мВ ({mb}). Для такой батареи обычны значения до 30 мВ.',
+    'pass.trend_above':
+        'При одинаковой температуре ({temp}) разброс {a} мВ ({ma}) и {b} мВ '
+        '({mb}). Это больше обычных 30 мВ, стоит проверить батарею в '
+        'сервисе.',
+    'pass.trend_plain':
+        'При одинаковой температуре ({temp}) разброс был {a} мВ ({ma}), '
+        'сейчас {b} мВ ({mb}).',
     'pass.by_month_note':
         'Медиана при заряде 40–80 % в поездках, без зарядки. С числами без '
         'нагрузки выше не сравнивается.',
@@ -1734,7 +1817,7 @@ class S {
     'pass.min_v': 'Самое низкое',
     'pass.max_v': 'Самое высокое',
     'pass.charging_title': 'Зарядки и расход',
-    'pass.kwh_by_month': 'Заряжено по месяцам, kWh',
+    'pass.kwh_by_month': 'Заряжено по месяцам, кВт·ч',
     'pass.kind': 'Вид зарядки',
     'pass.count': 'Сколько',
     'pass.energy': 'Энергия',
@@ -1748,11 +1831,11 @@ class S {
     'pass.below20': 'начинали ниже 20 %',
     'pass.below10': 'начинали ниже 10 %',
     'pass.use': 'Расход и пробег по месяцам',
-    'pass.use_row': 'kWh на 100 km',
-    'pass.km_row': 'km по одометру',
+    'pass.use_row': 'кВт·ч на 100 км',
+    'pass.km_row': 'км по одометру',
     'pass.sources': 'Откуда эти данные',
     'pass.src_period':
-        'Учёт с {date} и {km} km. Что было раньше, приложение не знает.',
+        'Учёт с {date} и {km} км. Что было раньше, приложение не знает.',
     'pass.src_energy':
         'Энергия зарядок: {n} посчитано по остатку батареи, {m} оценено '
         'по проценту заряда.',
@@ -1763,6 +1846,9 @@ class S {
         'Номера ячеек такие, как их передаёт машина. Место в батарее по '
         'номеру не проверялось.',
     'pass.src_app': 'Числа посчитаны приложением на устройстве владельца.',
+    'pass.src_server':
+        'Числа посчитал сервер по данным, которые прислало приложение. Сами '
+        'данные он не проверял.',
     'pass.about': 'PDF на три страницы: ёмкость, ячейки, зарядки, расход. '
         'Составляется на этом устройстве, аккаунт не нужен.',
     'pass.entry_sub': 'PDF для покупателя машины',
@@ -1775,6 +1861,37 @@ class S {
     'pass.register': 'Зарегистрируйтесь, чтобы история батареи не пропала',
     'pass.register_sub': 'Сейчас она хранится только на этом устройстве и '
         'пропадёт, если удалить приложение без архива.',
+    'pass.show_code': 'Показать код батареи',
+    'pass.show_vin_code': 'Показать VIN и код батареи',
+    'plink.title': 'Паспорт по ссылке',
+    'plink.about':
+        'Страница в интернете с теми же разделами на 30 дней. Откроет '
+        'любой, у кого есть ссылка. VIN, кода батареи, поездок и мест на '
+        'ней нет.',
+    'plink.create': 'Создать ссылку',
+    'plink.until': 'Действует до {date}',
+    'plink.created': 'Создана {date}, числа не меняются',
+    'plink.qr': 'QR-код',
+    'plink.copy': 'Скопировать',
+    'plink.copied': 'Ссылка скопирована',
+    'plink.pdf': 'PDF с QR-кодом',
+    'plink.extend': 'Продлить на 30 дней',
+    'plink.revoke': 'Отключить',
+    'plink.revoke_title': 'Отключить ссылку?',
+    'plink.revoke_body':
+        'Страница сразу перестанет открываться. QR-коды в уже сделанных для '
+        'неё PDF тоже перестанут работать.',
+    'plink.retry': 'Повторить',
+    'plink.err_connection': 'Нет связи с сервером. Попробуйте ещё раз.',
+    'plink.err_no_data': 'В облаке пока нет данных этой машины.',
+    'plink.err_many': 'Уже есть 10 ссылок. Отключите ненужную.',
+    'plink.err_gone': 'Эта ссылка больше не действует. Создайте новую.',
+    'plink.err_zone': 'Не удалось узнать часовой пояс устройства.',
+    'plink.err_rate': 'Слишком много запросов. Подождите минуту.',
+    'plink.err_account':
+        'Для этого аккаунта ссылки сейчас недоступны. Состояние аккаунта: в '
+        'настройках.',
+    'plink.err_other': 'Сервер ответил ошибкой: {code}',
     'balert.insulation': 'Изоляция батареи низкая: {v} MΩ',
     'balert.insulation_usual': 'Изоляция батареи низкая: {v} MΩ, обычно {u}',
     'balert.spread_usual': 'Разброс ячеек больше обычного: {v} mV, обычно {u}',
@@ -1930,7 +2047,7 @@ class S {
     'about.title': 'О приложении',
     'about.adv.progress': 'Ещё {n} тапов до Advanced',
     'about.adv.unlocked': 'Инструменты Advanced разблокированы — в Настройках',
-    // About — тело (v0.1.45+144). 'BZ5 Companion' не переводим (имя);
+    // About — тело (v0.1.45+144). 'BZ Companion' не переводим (имя);
     // значение Hardware 'OBD2 Bluetooth adapter' остаётся EN (имя адаптера).
     'about.intro.body':
         'Приложение-компаньон для электромобилей Toyota/BYD. Читает '
@@ -2386,9 +2503,6 @@ class S {
     'dash.pawl_released_sub': 'механический замок выключен',
     'dash.pawl_engaged_long': 'Парковочный замок включён',
     'dash.pawl_released_long': 'Парковочный замок снят',
-    'dash.excellent': 'отлично',
-    'dash.check': 'проверить',
-    'dash.excellent_cap': 'Отлично',
     'dash.pack_extremes_loading': 'Экстремумы пака: загрузка…',
     'dash.pack_extremes': 'ЭКСТРЕМУМЫ ПАКА ({n} ячеек)',
     'dash.cell_n': 'ячейка #{n}',
@@ -2404,11 +2518,6 @@ class S {
     'dash.stale.updated': 'Обновлено {age}',
     // v0.1.43+142 §3
     'dash.stale.batt_temp': 'Батарея °C',
-    'dash.good': 'хорошо',
-    'dash.fair': 'средне',
-    'dash.good_cap': 'Хорошо',
-    'dash.fair_cap': 'Средне',
-    'dash.poor_cap': 'Плохо',
     'dash.cells_title': 'Ячейки',
     'dash.range_s': 'Запас',
     'dash.range_inline': 'Запас ~{n} km',
@@ -2427,7 +2536,14 @@ class S {
     'cells.tab_balance': 'Баланс ячеек',
     'cells.tab_thermal': 'Термо',
     'cells.empty': 'Нет данных. Подключитесь к автомобилю.',
-    'cells.balance_fmt': 'Баланс: {q}',
+    'spread.usual': 'в норме',
+    'spread.raised': 'выше обычного',
+    'spread.high': 'проверить',
+    'spread.unrated': 'без оценки',
+    'spread.edge_note':
+        'Почти пустая и почти полная батарея всегда показывает больший '
+        'разброс.',
+    'cells.balance_fmt': 'Разброс: {q}',
     'cells.even': ' — равномерно',
     'cells.normal': ' — норма',
     'cells.uneven': ' — неравномерно',
@@ -2658,8 +2774,8 @@ class S {
     'export.share': 'Поделиться',
     'export.caption': 'Картинка 1080×1350 · вся карта целиком',
     'export.failed': 'Не получилось:',
-    'export.share_subject': 'Атлас BZ5 Companion',
-    'export.share_text': 'Карта расхода по скоростям из BZ5 Companion.',
+    'export.share_subject': 'Атлас BZ Companion',
+    'export.share_text': 'Карта расхода по скоростям из BZ Companion.',
     'export.month_line': 'атлас · {month} {year}',
     'export.hero_mature': 'Собрано за {n} {days} · дольше всего — {v} км/ч '
         'при {w} · {x} кВт·ч на 100 км',
@@ -2719,8 +2835,8 @@ class S {
     'trends.cons_by_period_sub': 'кВт·ч/100км · взвешенное среднее на бар',
     'trends.regen_by_period': 'Рекуперация по периодам',
     'trends.regen_by_period_sub': '% возвращённой энергии на бар',
-    'trends.cell_spread': 'Разбаланс ячеек',
-    'trends.cell_spread_sub': 'макс ΔмВ за поездку · меньше — лучше',
+    'trends.cell_spread': 'Разброс ячеек',
+    'trends.cell_spread_sub': 'пик поездки под нагрузкой; у краёв заряда всегда больше',
     'trends.mv': 'мВ',
     'trends.soh_combo_sub': 'точки = Ah-метод · линия = BMS',
     'trends.soh_accumulating': 'Ah: накапливается · BMS: {c}%',
@@ -2929,7 +3045,7 @@ class S {
     'dataimp.rep_dismiss': 'Понятно',
     'dataimp.sec_restore': 'ВОССТАНОВЛЕНИЕ ИЗ АРХИВА',
     'dataimp.step1': '1. В проводнике машины выберите архив, нажмите '
-        '«Поделиться» и укажите BZ5 Companion.',
+        '«Поделиться» и укажите BZ Companion.',
     'dataimp.step2': '2. Вернитесь сюда. Сверху появится полоса «Принят '
         'архив» — нажмите «Восстановить».',
     'dataimp.step3': '3. Нажмите «Закрыть приложение». База подменяется при '

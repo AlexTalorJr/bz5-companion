@@ -21,3 +21,20 @@
 0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFF9800.withValues(alpha:0.15)
 0.2.53+252 lib/screens/wide/dashboard_wide.dart + 0xFFFFAB40
 0.2.54+253 lib/widgets/vehicle_descriptor_picker.dart - 0xFF9E9E9E
+0.2.55+254 lib/screens/battery_passport.dart + 0xFF9E9E9E x2
+0.2.55+254 lib/screens/battery_passport.dart + 0xFFFFC107
+0.2.55+254 lib/screens/battery_passport.dart + 0xFFFFFFFF x2
+0.2.55+254 lib/screens/cells.dart - 0xFF4CAF50 x4
+0.2.55+254 lib/screens/cells.dart - 0xFF8BC34A x2
+0.2.55+254 lib/screens/cells.dart - 0xFF9E9E9E x2
+0.2.55+254 lib/screens/cells.dart - 0xFFF44336 x4
+0.2.55+254 lib/screens/cells.dart - 0xFFFF9800 x4
+0.2.55+254 lib/screens/dashboard.dart - 0xFF4CAF50
+0.2.55+254 lib/screens/dashboard.dart - 0xFF8BC34A
+0.2.55+254 lib/screens/dashboard.dart - 0xFFF44336
+0.2.55+254 lib/screens/dashboard.dart - 0xFFFF9800
+0.2.55+254 lib/screens/wide/dashboard_wide.dart - 0xFF4CAF50
+0.2.55+254 lib/screens/wide/dashboard_wide.dart - 0xFF8BC34A
+0.2.55+254 lib/screens/wide/dashboard_wide.dart - 0xFF9E9E9E
+0.2.55+254 lib/screens/wide/dashboard_wide.dart - 0xFFF44336
+0.2.55+254 lib/screens/wide/dashboard_wide.dart - 0xFFFF9800

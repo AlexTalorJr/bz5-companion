@@ -1377,6 +1377,17 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// v0.2.55+254: `extra` последней поездки, где есть ключ [key].
+  Future<String?> latestTripExtraWith(String key) async {
+    final row = await (selectOnly(trips)
+          ..addColumns([trips.extra])
+          ..where(trips.extra.like('%"$key":%'))
+          ..orderBy([OrderingTerm.desc(trips.startedAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    return row?.read(trips.extra);
+  }
+
   /// v0.1.29+98: write the sample_count for a trip. Used by the HAL trip
   /// finaliser to backfill the count from hal_samples (the OBD2 tracker sets
   /// this inline via endTrip's sampleCount arg; the HAL per-sample stream is
@@ -3263,9 +3274,6 @@ class AppDatabase extends _$AppDatabase {
       await (update(batteryDays)..where((d) => d.id.equals(id))).write(c);
     }
   }
-
-  Future<void> deleteBatteryDay(int id) =>
-      (delete(batteryDays)..where((d) => d.id.equals(id))).go();
 
   /// Дни, пришедшие из облака (своего счёта у них нет).
   Future<void> dropCloudBatteryDays() =>

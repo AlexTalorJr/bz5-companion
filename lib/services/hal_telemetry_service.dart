@@ -1187,6 +1187,7 @@ class HalTelemetryService extends ChangeNotifier
     if (samples == 0) return;
     final extraJson = await db.computeHalSpeedHistogramJson(tripId);
     await db.updateTripExtra(tripId, extraJson);
+    await _addTripBattery(db, tripId);
     await db.updateTripSampleCount(tripId, samples);
   }
 
@@ -3404,6 +3405,7 @@ class HalTelemetryService extends ChangeNotifier
     // Fire-and-forget; a DB error must never disturb the stream/lifecycle.
     (ev == null ? Future<void>.value() : _queueEventEnergyWrite(db, id, ev))
         .then((_) => db.mergeTripExtra(id, eSrc))
+        .then((_) => _addTripBattery(db, id))
         .then((_) => db.endTrip(
           id,
           endSoc: a.endSoc,
@@ -3450,6 +3452,24 @@ class HalTelemetryService extends ChangeNotifier
         .catchError((Object err) {
       _noteDbFailure('closeHalTrip', err);
     });
+  }
+
+  /// v0.2.55+254: код батареи из потока и кусок `extra` с датой выпуска и
+  /// типом для телефона. Разбирает и хранит BatteryCodeService, ставит
+  /// main.dart.
+  void Function(String raw)? onBatteryCode;
+  Future<String?> Function()? tripBatteryPatch;
+
+  /// Не дольше трёх секунд: закрытие поездки его не ждёт вечно.
+  Future<void> _addTripBattery(AppDatabase db, int id) async {
+    final read = tripBatteryPatch;
+    if (read == null) return;
+    try {
+      final patch = await read().timeout(const Duration(seconds: 3));
+      if (patch != null) await db.mergeTripExtra(id, patch);
+    } catch (e) {
+      debugPrint('BatteryCode: trip #$id without it — $e');
+    }
   }
 
   /// v0.2.35+234: суммы на момент закрытия — одно место для итоговой
@@ -4910,6 +4930,12 @@ class HalTelemetryService extends ChangeNotifier
     // recon diffs against, and the one that answers "did 0x044C arrive?".
     if (e.name == 'bigdata_raw') {
       _logBigDataRaw(e);
+      return;
+    }
+    // v0.2.55+254: код батареи. Ни в hal_samples, ни в app_log.
+    if (e.name == 'battery_code') {
+      final raw = e.text;
+      if (raw != null) onBatteryCode?.call(raw);
       return;
     }
     // v0.2.36+235: поле firehose — своя ветка ДО всех остальных. В +234

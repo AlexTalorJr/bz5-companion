@@ -59,7 +59,7 @@ class _IntroCard extends StatelessWidget {
                 Icon(Icons.info_outline,
                     color: context.colors.fg.lightBlueAccent, size: 22),
                 SizedBox(width: 8),
-                Text('BZ5 Companion',
+                Text('BZ Companion',
                     style: TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w500)),
               ],

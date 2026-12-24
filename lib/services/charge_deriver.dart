@@ -288,11 +288,15 @@ typedef SocRise = ({
 
 /// Пары, где следующая поездка началась раньше конца предыдущей (часы),
 /// пропускаются: что было между ними, неизвестно.
+///
+/// v0.2.55+254: у поездки без конечного SOC берётся её начальный. К концу
+/// он был не больше, поэтому энергия такой записи — оценка снизу. Так
+/// пропадала зарядка 29.06: 13,9 → 78,8 %.
 List<SocRise> findSocRises(List<ChargeTrip> trips) {
   final out = <SocRise>[];
   for (var i = 1; i < trips.length; i++) {
     final a = trips[i - 1], b = trips[i];
-    final end = a.endedAt, s0 = a.endSoc, s1 = b.startSoc;
+    final end = a.endedAt, s0 = a.endSoc ?? a.startSoc, s1 = b.startSoc;
     if (a.uuid == null || end == null || s0 == null || s1 == null) continue;
     if (s0 <= 0 || s1 > 100 || end.isBefore(a.startedAt)) continue;
     if (b.startedAt.isBefore(end) || s1 - s0 < kChargeMinSocPct) continue;

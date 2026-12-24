@@ -159,6 +159,39 @@ class DecodedStreamSink(
      *  stateRawFids]) — списки не пересекаются, ключ общий. */
     private val heatRawLast = ConcurrentHashMap<String, String>()
 
+    // ─── COMPANION-AUTHORED: код батареи (v0.2.55+254) ───────────────
+    //
+    // STATISTIC_BATTERY_SERIAL_NUMBER, 48 байт ASCII, внутри 24 знака по
+    // GB/T 34014. Вендорная таблица знает имя, но для BUFDATA отдаёт null,
+    // и строка до Dart не доходила. Разбирает её Dart
+    // (data/battery_code.dart), здесь только текст.
+    //
+    // Код опознаёт машину, как VIN: в журнал фонового сбора, в app_log и в
+    // hal_samples он не пишется (JournalHalOut его пропускает).
+    private val batteryCodeSubtype: Long = 0x99000191L
+    @Volatile private var batteryCode: String? = null
+
+    private fun emitBatteryCode(bufData: ByteArray, timestampMs: Long) {
+        val text = String(bufData, Charsets.US_ASCII).trim { it <= ' ' }
+        if (text.isEmpty() || text == batteryCode) return
+        batteryCode = text
+        queue.add(batteryCodeMap(text, timestampMs))
+        if (drainScheduled.compareAndSet(false, true)) {
+            mainHandler.post { drain() }
+        }
+    }
+
+    private fun batteryCodeMap(text: String, timestampMs: Long): Map<String, Any?> =
+        mapOf(
+            "name" to JournalHalOut.BATTERY_CODE_NAME,
+            "unit" to "",
+            "value" to null,
+            "key" to "BYDAutoStatisticDevice",
+            "subtype" to batteryCodeSubtype,
+            "ts" to timestampMs,
+            "text" to text,
+        )
+
     /**
      * v0.1.83+182. Сменить адресат, НЕ трогая подписку.
      *
@@ -175,6 +208,9 @@ class DecodedStreamSink(
         // поменяют руками.
         acRawLast.clear()
         heatRawLast.clear()
+        // Код приходит при подписке, и получить его мог фоновый журнал,
+        // который его не хранит.
+        batteryCode?.let { queue.add(batteryCodeMap(it, System.currentTimeMillis())) }
     }
 
     /** Отцепиться совсем — подписка кончилась. Идемпотентно, с любого потока. */
@@ -222,6 +258,9 @@ class DecodedStreamSink(
                 // frame arrival can be confirmed (+88).
                 maybeEmitBigDataRaw(bufData, subtype, timestampMs)
                 emitBigDataSignals(bufData, subtype, timestampMs)
+            }
+            if (subtype == batteryCodeSubtype && bufData != null) {
+                emitBatteryCode(bufData, timestampMs)
             }
             return
         }

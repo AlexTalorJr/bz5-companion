@@ -6,6 +6,10 @@
 /// свой шрифт (IBM Plex Sans, OFL): в стандартных шрифтах PDF нет
 /// кириллицы.
 ///
+/// v0.2.55+254: числа печатаются теми же знаками, что на странице по
+/// ссылке ([_num] лишь убирает нулевой хвост); в русском паспорте единицы
+/// русские. Паспорт по ссылке несёт QR-код её адреса.
+///
 /// Вызывается в отдельном изоляте ([renderBatteryPassport] через compute):
 /// разбор шрифта и сборка занимают секунды, экран головы не должен стоять.
 library;
@@ -15,7 +19,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../data/dilink_vehicles.dart';
+import '../data/cell_spread_norm.dart';
 import '../l10n/strings.dart';
 import 'battery_passport.dart';
 
@@ -52,7 +56,7 @@ class _Pdf {
   Future<Uint8List> build() {
     final doc = pw.Document(
       title: S.of('pass.title'),
-      creator: 'BZ5 Companion',
+      creator: 'BZ Companion',
       theme: pw.ThemeData.withFont(base: _regular, bold: _bold),
     );
     _page(doc, 1, _first());
@@ -85,8 +89,10 @@ class _Pdf {
 
   // ── текст ──
 
-  static String _num(double v, [int digits = 0]) {
+  /// Число как в наборе: не больше [digits] знаков, без нулевого хвоста.
+  static String _num(double v, [int digits = 1]) {
     var s = v.abs().toStringAsFixed(digits);
+    if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
     final dot = s.indexOf('.');
     var whole = dot < 0 ? s : s.substring(0, dot);
     final rest = dot < 0 ? '' : s.substring(dot + 1);
@@ -97,13 +103,20 @@ class _Pdf {
     }
     final point = S.locale == 'ru' ? ',' : '.';
     s = rest.isEmpty ? whole : '$whole$point$rest';
-    return v < 0 && double.parse(v.toStringAsFixed(digits)) != 0
-        ? '\u2212$s'
-        : s;
+    return v < 0 && s != '0' ? '\u2212$s' : s;
   }
 
-  static String _date(DateTime t) => '${t.day.toString().padLeft(2, '0')}.'
-      '${t.month.toString().padLeft(2, '0')}.${t.year}';
+  /// Число с единицей: [unit] — ключ `pass.u.*`.
+  static String _with(double v, String unit, [int digits = 1]) =>
+      '${_num(v, digits)}\u00a0${S.of(unit)}';
+
+  /// Английская дата словом: 01.06 часть читателей примет за 6 января.
+  static String _date(DateTime t) => S.locale == 'ru'
+      ? '${t.day.toString().padLeft(2, '0')}.'
+          '${t.month.toString().padLeft(2, '0')}.${t.year}'
+      : '${t.day} ${_month((year: t.year, month: t.month))} ${t.year}';
+
+  static String _monthYear(PassportMonth m) => '${_month(m)} ${m.year}';
 
   static String _month(PassportMonth m) =>
       S.of('pass.months').split(',')[m.month - 1];
@@ -123,7 +136,21 @@ class _Pdf {
 
   String get _car => p.model == null
       ? S.of('pass.car_unknown')
-      : '$kSupportedMake ${p.model}';
+      : '${p.make ?? ''} ${p.model}'.trim();
+
+  /// Норма разброса известна только для батареи, о которой есть данные.
+  bool get _rated => p.spec != null;
+
+  /// «Батарея выпущена: 01.06.2025, тип LFP»; null — ничего не известно.
+  String? get _batteryLine {
+    final made = p.battery?.made, type = p.battery?.type;
+    final t = type == 'other' ? S.of('pass.type_other') : type;
+    if (made != null) {
+      final v = {'date': _date(made), 'type': t ?? ''};
+      return _f(t == null ? 'pass.battery_made' : 'pass.battery_made_type', v);
+    }
+    return t == null ? null : _f('pass.battery_type', {'type': t});
+  }
 
   pw.Widget _text(String s,
           {double size = 11.5,
@@ -187,7 +214,11 @@ class _Pdf {
           ),
       ]);
 
-  pw.Widget _table(List<List<String>> rows, List<double> widths) =>
+  /// Двенадцать месяцев и числа из пяти знаков: крупнее — переносятся.
+  static double _monthSize(int months) => months > 9 ? 9.5 : 11.5;
+
+  pw.Widget _table(List<List<String>> rows, List<double> widths,
+          {double size = 11.5}) =>
       pw.Table(
         columnWidths: {
           for (var i = 0; i < widths.length; i++)
@@ -208,7 +239,7 @@ class _Pdf {
                       padding: const pw.EdgeInsets.fromLTRB(0, 4, 6, 4),
                       child: r == 0
                           ? _text(c, size: 10, color: _muted)
-                          : _text(c)),
+                          : _text(c, size: size)),
               ],
             ),
         ],
@@ -249,25 +280,30 @@ class _Pdf {
     final rest = p.rest, ch = p.charges, cycles = p.cycles;
     final facts = <pw.Widget>[
       if (rest != null)
-        _fact('${_num(rest.spreadMv)} mV', S.of('pass.spread'),
-            _f('pass.spread_note', {'n': '${rest.days}'})),
+        _fact(
+            _with(rest.spreadMv, 'pass.u.mv'),
+            S.of('pass.spread'),
+            _f('pass.spread_note', {'n': '${rest.days}'}) +
+                (_rated && rest.spreadMv <= kRestSpreadUsualMv
+                    ? '. ${S.of('pass.spread_usual')}'
+                    : '')),
       if (p.insulationMohm != null)
         _fact(
-            '${_num(p.insulationMohm!, 1)} M\u03a9',
+            _with(p.insulationMohm!, 'pass.u.mohm'),
             S.of('pass.insulation'),
             _f('pass.insulation_note', {
               'n': '${p.insulationDays}',
               'min': p.insulationMinMohm == null
                   ? '?'
-                  : _num(p.insulationMinMohm!, 1),
+                  : _num(p.insulationMinMohm!),
             })),
-      if (cycles != null)
+      if (cycles != null && spec != null)
         _fact(
             _num(cycles),
             S.of('pass.cycles'),
             _f('pass.cycles_note', {
-              'kwh': _num(ch!.kwh),
-              'cap': _num(spec!.kwh, 2),
+              'kwh': _num(ch!.kwh, 2),
+              'cap': _num(spec.kwh, 2),
               'from': p.fromAt == null ? '?' : _date(p.fromAt!),
             })),
       if (ch != null)
@@ -278,7 +314,7 @@ class _Pdf {
                 {'ac': '${ch.ac.count}', 'un': '${ch.unknown.count}'})),
       if (p.dcPeakKw != null)
         _fact(
-            '${_num(p.dcPeakKw!)} kW',
+            _with(p.dcPeakKw!, 'pass.u.kw'),
             S.of('pass.peak'),
             p.dcPeakSoc == null
                 ? _date(p.dcPeakAt!)
@@ -308,13 +344,37 @@ class _Pdf {
                   _text(S.of('pass.title'), size: 32, bold: true),
                   _text(_car, size: 15, color: _muted),
                   if (p.vin != null) _text('VIN ${p.vin}', color: _muted),
+                  if (p.batteryCode != null)
+                    _text(_f('pass.battery_code', {'code': p.batteryCode!}),
+                        color: _muted),
                 ]),
-            pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  _small(_f('pass.made', {'date': _date(p.createdAt)})),
-                  _small(S.of('pass.by_app')),
-                ]),
+            pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+              pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    _small(_f('pass.made', {'date': _date(p.createdAt)})),
+                    if (p.dataUntil != null)
+                      _small(_f(
+                          'pass.data_until', {'date': _date(p.dataUntil!)})),
+                    _small(S.of(
+                        p.link == null ? 'pass.by_app' : 'pass.by_app_link')),
+                    if (p.link != null)
+                      _small(_f('pass.check_online',
+                          {'date': _date(p.link!.expiresAt)})),
+                  ]),
+              if (p.link != null) ...[
+                pw.SizedBox(width: 10),
+                pw.UrlLink(
+                  destination: p.link!.url,
+                  child: pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: p.link!.url,
+                      color: _ink,
+                      width: 78,
+                      height: 78),
+                ),
+              ],
+            ]),
           ]),
       pw.SizedBox(height: 14),
       pw.Container(
@@ -325,14 +385,18 @@ class _Pdf {
                 bottom: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
           top(S.of('pass.odometer'),
-              p.odometerKm == null ? null : '${_num(p.odometerKm!)} km'),
+              p.odometerKm == null ? null : _with(p.odometerKm!, 'pass.u.km')),
           if (spec != null) ...[
-            top(S.of('pass.capacity'), '${_num(spec.kwh, 2)} kWh'),
-            top(S.of('pass.capacity_ah'), '${spec.ah} Ah'),
+            top(S.of('pass.capacity'), _with(spec.kwh, 'pass.u.kwh', 2)),
+            top(S.of('pass.capacity_ah'), _with(spec.ah.toDouble(), 'pass.u.ah')),
             top(S.of('pass.cells'), '${spec.cells}, LFP'),
           ],
         ]),
       ),
+      if (_batteryLine case final String line) ...[
+        pw.SizedBox(height: 8),
+        _text(line),
+      ],
       _h2(S.of('pass.soh_title')),
       if (soh == null && m == null)
         _noData()
@@ -345,21 +409,21 @@ class _Pdf {
           if (m != null)
             pw.Expanded(
                 child: _soh(
-                    '${_num(m.median, 1)} %',
+                    '${_num(m.median)} %',
                     _ink,
                     spec == null
                         ? S.of('pass.soh_ah_plain')
                         : _f('pass.soh_ah',
-                            {'ah': _num(m.median / 100 * spec.ah, 1)}),
+                            {'ah': _num(m.median / 100 * spec.ah)}),
                     m.count == 1
                         ? _f('pass.soh_one', {
                             'date': _date(m.lastAt),
-                            'pct': _num(m.lastCoveredPct, 1)
+                            'pct': _num(m.lastCoveredPct)
                           })
                         : _f('pass.soh_many', {
                             'n': '${m.count}',
-                            'a': _num(m.min, 1),
-                            'b': _num(m.max, 1),
+                            'a': _num(m.min),
+                            'b': _num(m.max),
                             'date': _date(m.lastAt)
                           }))),
         ]),
@@ -403,7 +467,7 @@ class _Pdf {
     final steps = p.sohSteps;
     final lowest = steps.fold(100.0, (m, s) => s.soh < m ? s.soh : m);
     final (step, bottom) = [
-      for (final s in const [2, 5, 10])
+      for (final s in const [2, 5, 10, 20])
         (s, ((lowest - 1) / s).floor() * s.toDouble())
     ].firstWhere((x) => (100 - x.$2) / x.$1 <= 6);
     final from = steps.first.km;
@@ -445,8 +509,8 @@ class _Pdf {
           pw.Positioned(
               left: 0, bottom: 20 + y(g) - 5, child: _small('${_num(g)} %')),
         pw.Positioned(
-            left: left, bottom: 0, child: _small('${_num(from)} km')),
-        pw.Positioned(right: 0, bottom: 0, child: _small('${_num(to)} km')),
+            left: left, bottom: 0, child: _small(_with(from, 'pass.u.km'))),
+        pw.Positioned(right: 0, bottom: 0, child: _small(_with(to, 'pass.u.km'))),
       ]),
     );
   }
@@ -464,6 +528,7 @@ class _Pdf {
         pw.SizedBox(height: 4),
         _small(_f('pass.by_soc_note',
             {'a': _date(r.from), 'b': _date(r.to), 'n': '${r.days}'})),
+        if (_rated) _small(S.of('spread.edge_note')),
       ],
       _h2(S.of('pass.extreme')),
       if (r == null || r.lowest.isEmpty || r.highest.isEmpty)
@@ -478,7 +543,10 @@ class _Pdf {
             : _f('pass.weak', {
                 'cell': '${p.weakCell}',
                 'pct': _num(r.lowest.first.$2 * 100)
-              })),
+              }) +
+                (_rated && r.spreadMv <= kRestSpreadUsualMv
+                    ? ' ${S.of('pass.weak_usual')}'
+                    : '')),
       ],
       _h2(S.of('pass.by_month')),
       if (p.spreadByMonth.isEmpty) _noData() else ...[
@@ -493,7 +561,8 @@ class _Pdf {
         ], [
           2.6,
           for (final _ in p.months) 1
-        ]),
+        ],
+            size: _monthSize(p.months.length)),
         pw.SizedBox(height: 6),
         _text(_trend()),
         pw.SizedBox(height: 2),
@@ -503,8 +572,8 @@ class _Pdf {
       if (r == null) _noData() else
         _table([
           ['', S.of('pass.value'), S.of('pass.when')],
-          [S.of('pass.min_v'), '${_num(r.minV, 2)} V', _date(r.minAt)],
-          [S.of('pass.max_v'), '${_num(r.maxV, 2)} V', _date(r.maxAt)],
+          [S.of('pass.min_v'), '${_num(r.minV, 3)} ${S.of('pass.u.v')}', _date(r.minAt)],
+          [S.of('pass.max_v'), '${_num(r.maxV, 3)} ${S.of('pass.u.v')}', _date(r.maxAt)],
         ], const [
           3,
           2,
@@ -531,12 +600,19 @@ class _Pdf {
   String _trend() {
     final t = p.spreadTrend;
     if (t == null) return S.of('pass.trend_cold');
-    return _f(t.grew ? 'pass.trend_grew' : 'pass.trend_same', {
+    final key = !_rated
+        ? 'pass.trend_plain'
+        : t.grew
+            ? 'pass.trend_grew'
+            : t.after <= kRestSpreadUsualMv
+                ? 'pass.trend_usual'
+                : 'pass.trend_above';
+    return _f(key, {
       'temp': _tempGroup(t.group),
       'a': _num(t.before),
-      'ma': _month(t.from),
+      'ma': _monthYear(t.from),
       'b': _num(t.after),
-      'mb': _month(t.to),
+      'mb': _monthYear(t.to),
     });
   }
 
@@ -545,7 +621,7 @@ class _Pdf {
   List<pw.Widget> _chargesAndUse() {
     final c = p.charges, r = p.rest, m = p.sohMeasured;
     final labels = [for (final x in p.months) _month(x)];
-    String kwh(ChargeKindSum k) => '${_num(k.kwh)} kWh';
+    String kwh(ChargeKindSum k) => _with(k.kwh, 'pass.u.kwh', 2);
     final sources = <String>[
       if (p.fromAt != null)
         _f('pass.src_period',
@@ -559,7 +635,13 @@ class _Pdf {
     return [
       _head(S.of('pass.charging_title')),
       _h2(S.of('pass.kwh_by_month')),
-      if (c == null) _noData() else ...[
+      if (c == null)
+        _noData()
+      else if (c.count == 0) ...[
+        _noData(),
+        pw.SizedBox(height: 6),
+        _ownerEdits(c),
+      ] else ...[
         _bars([for (final x in p.months) c.byMonth[x]], labels, 84),
         pw.SizedBox(height: 12),
         _table([
@@ -574,11 +656,10 @@ class _Pdf {
         ]),
         if (c.hidden > 0 || c.kindByOwner > 0) ...[
           pw.SizedBox(height: 6),
-          _text(_f('pass.owner_edits',
-              {'n': '${c.hidden}', 'm': '${c.kindByOwner}'})),
+          _ownerEdits(c),
         ],
         _grid([
-          _habit('${_num(c.startMedianPct)} %', S.of('pass.start')),
+          _habit('${_num(c.startMedianPct!)} %', S.of('pass.start')),
           _habit(_f('pass.of', {'a': '${c.to95}', 'b': '${c.count}'}),
               S.of('pass.to95')),
           _habit('${c.below20}', S.of('pass.below20')),
@@ -594,7 +675,7 @@ class _Pdf {
             for (final x in p.months)
               p.useByMonth[x] == null
                   ? S.of('pass.none')
-                  : _num(p.useByMonth[x]!, 1)
+                  : _num(p.useByMonth[x]!)
           ],
           [
             S.of('pass.km_row'),
@@ -607,17 +688,30 @@ class _Pdf {
         ], [
           2.6,
           for (final _ in labels) 1
-        ]),
+        ],
+            size: _monthSize(labels.length)),
       _h2(S.of('pass.sources')),
       for (final s in sources)
         pw.Padding(
             padding: const pw.EdgeInsets.only(bottom: 4),
             child: _text(s, size: 10.5)),
-      _text(S.of('pass.src_app'), size: 10.5),
+      _text(S.of(p.link == null ? 'pass.src_app' : 'pass.src_server'),
+          size: 10.5),
+      if (p.link != null) ...[
+        pw.SizedBox(height: 4),
+        _small(p.link!.url),
+      ],
     ];
   }
 
+  pw.Widget _ownerEdits(PassportCharges c) => _text(_f('pass.owner_edits',
+      {'n': '${c.hidden}', 'm': '${c.kindByOwner}'}));
+
+  /// Длинное значение («1030 из 1234») — мельче, иначе заходит на соседа.
   pw.Widget _habit(String v, String label) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [_text(v, size: 18, bold: true), _small(label)]);
+          children: [
+            _text(v, size: v.length > 9 ? 14 : 18, bold: true),
+            _small(label)
+          ]);
 }

@@ -269,7 +269,7 @@ class _SweepResultsScreenState extends State<SweepResultsScreen> {
 
       // Metadata
       final meta = {
-        'app': 'BZ5 Companion',
+        'app': 'BZ Companion',
         'sweep_run_id': run.id,
         'tx_ecu': run.txEcu,
         'rx_ecu': run.rxEcu,

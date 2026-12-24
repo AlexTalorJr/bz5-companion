@@ -310,7 +310,7 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
     if (!ok) {
       _setResult(
         'Could not open Settings. Open it manually: Android Settings → Apps '
-        '→ BZ5 Companion → Permissions and grant the BYDAUTO_* entries.',
+        '→ BZ Companion → Permissions and grant the BYDAUTO_* entries.',
       );
     }
   }
@@ -358,7 +358,7 @@ class _NativeExplorerWideState extends State<NativeExplorerWide> {
   /// clipboard path and the "Save dump to file" path stay in sync.
   Future<void> _doExportDiagnostics() async {
     final header = StringBuffer()
-      ..writeln('=== BZ5 Companion native diagnostics ===')
+      ..writeln('=== BZ Companion native diagnostics ===')
       ..writeln('Captured: ${DateTime.now().toIso8601String()}')
       ..writeln();
     final blob = header.toString() + _buildFullSnapshotBody();

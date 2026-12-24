@@ -257,7 +257,7 @@ class AtlasExportArtwork extends StatelessWidget {
                         Icon(Icons.speed,
                             size: 54, color: context.colors.atlas.progress),
                         const SizedBox(width: 24),
-                        Text('BZ5 Companion',
+                        Text('BZ Companion',
                             style: TextStyle(
                                 fontSize: 39,
                                 fontWeight: FontWeight.w500,

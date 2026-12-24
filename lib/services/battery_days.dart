@@ -20,13 +20,16 @@ import 'battery_alerts.dart';
 import 'battery_day_calc.dart';
 
 class BatteryDaysService extends ChangeNotifier {
-  BatteryDaysService(this._db, {required bool Function() canMeasure})
-      : _canMeasure = canMeasure;
+  BatteryDaysService(this._db,
+      {required bool Function() canMeasure, DateTime Function()? now})
+      : _canMeasure = canMeasure,
+        _now = now ?? DateTime.now;
 
   final AppDatabase _db;
 
   /// Это голова: замеры есть только у неё.
   final bool Function() _canMeasure;
+  final DateTime Function() _now;
 
   static const Duration _firstDelay = Duration(minutes: 1);
   static const Duration _every = Duration(minutes: 5);
@@ -42,7 +45,7 @@ class BatteryDaysService extends ChangeNotifier {
 
   List<BatteryDay> _days = const [];
 
-  /// Все дни, старые первыми.
+  /// Дни, старые первыми, без будущих ([countedDays]).
   List<BatteryDay> get days => _days;
 
   /// Карточки, закрытые владельцем, — виды через запятую. Предупреждение
@@ -92,7 +95,7 @@ class BatteryDaysService extends ChangeNotifier {
         for (final k in (prefs.getString(hiddenKey) ?? '').split(','))
           if (k.isNotEmpty) k
       };
-      _days = await _db.getBatteryDays();
+      _days = countedDays(await _db.getBatteryDays(), _now());
       _alerts = batteryAlerts(_days);
       final still = {
         for (final a in _alerts)
@@ -166,27 +169,22 @@ class BatteryDaysService extends ChangeNotifier {
     _lastId = max;
   }
 
-  /// Дата, которой у замера быть не может: часы ещё не выставлены (1970).
-  /// Часы, убежавшие вперёд, здесь не видны — «сейчас» врёт вместе с ними;
-  /// такие дни находит [strayDays].
+  /// Дата, которой у замера быть не может: часы ещё не выставлены (1970)
+  /// или день позже завтрашнего.
   static bool saneDay(String day, DateTime now) =>
       day.compareTo('2025-01-01') >= 0 &&
-      day.compareTo(batteryDayKey(now.add(const Duration(days: 1)))) <= 0;
+      day.compareTo(
+              batteryDayKey(DateTime(now.year, now.month, now.day + 1))) <=
+          0;
 
-  /// Дни из будущего, оставшиеся после убежавших часов: после них записаны
-  /// ещё два дня с меньшей датой. Одного мало — после пробуждения часы
-  /// бывают и отставшими.
-  static List<BatteryDay> strayDays(List<BatteryDay> days) => [
-        for (final d in days)
-          if (d.firstId != null &&
-              days
-                      .where((x) =>
-                          (x.firstId ?? 0) > d.firstId! &&
-                          x.day.compareTo(d.day) < 0)
-                      .length >=
-                  2)
-            d
-      ];
+  /// Дни, которым можно верить сейчас. v0.2.55+254: дни из-за неверных
+  /// часов не удаляются, а не показываются. Часы убежали вперёд и
+  /// вернулись — лишний день позже завтрашнего и сюда не входит. Часы
+  /// сбросились назад — на это время скрыты настоящие дни, а с верными
+  /// часами они видны снова. Стереть их было бы нечем поправить: сырых
+  /// замеров за прошлое нет. Сервер позже завтрашнего дня не принимает.
+  static List<BatteryDay> countedDays(List<BatteryDay> all, DateTime now) =>
+      [for (final d in all) if (saneDay(d.day, now)) d];
 
   static bool _same(BatteryDay old, BatteryDayTotals t) =>
       old.calcVersion == kBatteryCalcVersion &&
@@ -208,7 +206,7 @@ class BatteryDaysService extends ChangeNotifier {
   Future<int> _store() async {
     var n = 0;
     for (final t in _calc.totals) {
-      if (!saneDay(t.day, DateTime.now())) continue;
+      if (!saneDay(t.day, _now())) continue;
       final stored = await _db.transaction(() async {
         final old = await _db.getBatteryDay(t.day);
         if (old != null && t.samples < old.samples) return false;
@@ -248,13 +246,7 @@ class BatteryDaysService extends ChangeNotifier {
       if (stored) n++;
     }
     _calc.dropOld();
-    if (n > 0) {
-      await _db.trimBatteryDays(keepDays);
-      for (final d in strayDays(await _db.getBatteryDays())) {
-        await _db.deleteBatteryDay(d.id);
-        debugPrint('BatteryDays: ${d.day} dropped, the clock was ahead');
-      }
-    }
+    if (n > 0) await _db.trimBatteryDays(keepDays);
     return n;
   }
 }

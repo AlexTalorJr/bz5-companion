@@ -11,6 +11,7 @@ import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../widgets/driver_panels.dart';
+import '../widgets/spread_quality.dart';
 import '../theme/app_colors.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -37,7 +38,7 @@ class DashboardScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('BZ5 Companion'),
+        title: const Text('BZ Companion'),
         actions: [
           if (showPolling)
             IconButton(
@@ -1524,7 +1525,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.54+253';
+const String _kDiagVersion = 'v0.2.55+254';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the
@@ -1860,31 +1861,6 @@ class _CellsSummaryCard extends StatelessWidget {
     this.smoothedSpread,
   });
 
-  /// v5: SOC-aware pороги для оценки балансировки.
-  /// LFP имеет очень плоскую кривую SOC-V в среднем диапазоне и резкую
-  /// на верхушке — поэтому пороги должны зависеть от уровня заряда.
-  ({String label, Color color}) _balanceQuality(AppColors colors, int spread, double socPct) {
-    int excellent, good, fair;
-    if (socPct >= 90) {
-      // На верхушке spread всегда выше из-за крутого LFP knee
-      excellent = 50; good = 100; fair = 150;
-    } else if (socPct < 30) {
-      excellent = 10; good = 20; fair = 40;
-    } else {
-      excellent = 20; good = 40; fair = 80;
-    }
-    if (spread <= excellent) {
-      return (label: S.of('dash.excellent_cap'), color: colors.fg.green);
-    }
-    if (spread <= good) {
-      return (label: S.of('dash.good_cap'), color: colors.fg.lightGreen);
-    }
-    if (spread <= fair) {
-      return (label: S.of('dash.fair_cap'), color: colors.fg.orange);
-    }
-    return (label: S.of('dash.poor_cap'), color: colors.fg.red);
-  }
-
   @override
   Widget build(BuildContext context) {
     if (cells.isEmpty) {
@@ -1900,7 +1876,7 @@ class _CellsSummaryCard extends StatelessWidget {
     final avg = cells.reduce((a, b) => a + b) / cells.length;
     // v5: показываем smoothed spread если есть, иначе instant
     final spreadDisplay = smoothedSpread ?? (hi - lo);
-    final quality = _balanceQuality(context.colors, spreadDisplay, soc ?? 50);
+    final quality = spreadQuality(context.colors, spreadDisplay, soc);
 
     return Card(
       child: Padding(

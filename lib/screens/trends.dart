@@ -506,22 +506,28 @@ class _TotalsGrid extends StatelessWidget {
       return Row(
         children: [
           for (var i = 0; i < cards.length; i++) ...[
-            Expanded(child: SizedBox(height: 64, child: cards[i])),
+            Expanded(child: SizedBox(height: _tileHeight, child: cards[i])),
             if (i != cards.length - 1) const SizedBox(width: 10),
           ],
         ],
       );
     }
-    return GridView.count(
-      crossAxisCount: 2,
+    return GridView(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisExtent: _tileHeight,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 3.4,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
       children: cards,
     );
   }
+
+  /// Поля 16, подпись, зазор 4 и число — 65 dp. v0.2.55+254: высота шла от
+  /// ширины плитки, и на телефоне числу не хватало 9 dp.
+  static const double _tileHeight = 68;
 
   Widget _metric(AppColors colors, IconData icon, String label, String value) {
     return Card(
@@ -679,7 +685,10 @@ class _LineCard extends StatelessWidget {
     // Auto-bounds with proportional padding (5%). Forced bounds, when
     // supplied, override this — used by SOH to keep the visual range
     // stable across the typical 95-100% band.
-    final autoMinY = minY - (maxY - minY).abs() * 0.05 - 0.1;
+    // Величина не бывает меньше нуля — и ось не уходит ниже: подписи «0» и
+    // «−107» ложились друг на друга.
+    final padded = minY - (maxY - minY).abs() * 0.05 - 0.1;
+    final autoMinY = minY >= 0 && padded < 0 ? 0.0 : padded;
     final autoMaxY = maxY + (maxY - minY).abs() * 0.05 + 0.1;
     final effectiveMinY = forcedMinY ?? autoMinY;
     final effectiveMaxY = forcedMaxY ?? autoMaxY;

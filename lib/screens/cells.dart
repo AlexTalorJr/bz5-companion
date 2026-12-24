@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/cell_spread_norm.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/spread_quality.dart';
 import 'battery_passport.dart';
 
 /// v0.1.2: Cells screen теперь имеет два режима — CELLS и THERMAL.
@@ -118,23 +120,13 @@ class _HalCumulativeView extends StatelessWidget {
     final double? insulationMOhm =
         hal.useHalForInsulation ? hal.halInsulationMOhm : null;
 
-    // Balance quality by the same mV thresholds the per-cell header uses, so
-    // the colour language is consistent across both views.
-    String quality;
-    Color color;
-    if (spreadMv == null) {
-      quality = '—';
-      color = context.colors.fg.grey;
-    } else if (spreadMv <= 30) {
-      quality = S.of('dash.excellent_cap');
-      color = context.colors.fg.green;
-    } else if (spreadMv <= 80) {
-      quality = S.of('dash.good_cap');
-      color = context.colors.fg.orange;
-    } else {
-      quality = S.of('dash.poor_cap');
-      color = context.colors.fg.red;
-    }
+    final soc = socForSpread(hal, svc);
+    final quality = spreadQuality(context.colors, spreadMv, soc);
+    final color = quality.color;
+    // У краёв заряда вместо оценки — почему её нет.
+    final atEdge = spreadMv != null &&
+        soc != null &&
+        spreadLevel(spreadMv, soc) == SpreadLevel.unrated;
 
     String mv(double? v) => v == null ? '—' : '${(v * 1000).toInt()} mV';
     String idx(double? v) => v == null ? '' : '#${v.toInt()}';
@@ -211,7 +203,11 @@ class _HalCumulativeView extends StatelessWidget {
                 ),
                 const Divider(height: 24),
                 Text(
-                  S.of('cells.balance_fmt').replaceFirst('{q}', quality),
+                  atEdge
+                      ? S.of('spread.edge_note')
+                      : S
+                          .of('cells.balance_fmt')
+                          .replaceFirst('{q}', quality.label),
                   style: TextStyle(
                       fontSize: 16,
                       color: color,
@@ -376,14 +372,11 @@ class _SummaryHeader extends StatelessWidget {
     final hi = cells.reduce((a, b) => a > b ? a : b);
     final avg = cells.reduce((a, b) => a + b) / cells.length;
     final spread = hi - lo;
-    final balanceQuality = spread <= 20
-        ? S.of('dash.excellent_cap')
-        : spread <= 50
-            ? S.of('dash.good_cap')
-            : spread <= 100
-                ? S.of('dash.fair_cap')
-                : S.of('dash.poor_cap');
-    final balanceColor = spread <= 20 ? context.colors.fg.green : spread <= 50 ? context.colors.fg.lightGreen : spread <= 100 ? context.colors.fg.orange : context.colors.fg.red;
+    final quality = spreadQuality(
+        context.colors,
+        spread,
+        socForSpread(context.watch<HalTelemetryService>(),
+            context.watch<ConnectionService>()));
 
     return Card(
       child: Padding(
@@ -396,12 +389,12 @@ class _SummaryHeader extends StatelessWidget {
                 _StatColumn(label: 'Min', value: '$lo mV'),
                 _StatColumn(label: 'Avg', value: '${avg.toInt()} mV'),
                 _StatColumn(label: 'Max', value: '$hi mV'),
-                _StatColumn(label: 'Δ', value: '$spread mV', color: balanceColor),
+                _StatColumn(label: 'Δ', value: '$spread mV', color: quality.color),
               ],
             ),
             const Divider(height: 24),
-            Text(S.of('cells.balance_fmt').replaceFirst('{q}', balanceQuality),
-                style: TextStyle(fontSize: 16, color: balanceColor, fontWeight: FontWeight.w500)),
+            Text(S.of('cells.balance_fmt').replaceFirst('{q}', quality.label),
+                style: TextStyle(fontSize: 16, color: quality.color, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -593,7 +586,8 @@ class _ThermalView extends StatelessWidget {
                 // Search order: previous (lower index) first, then
                 // next (higher index) — for M6 on BZ5 that means M5
                 // is used by default, exactly as requested.
-                ..._buildModuleRows(modules, reportedTemps),
+                ..._buildModuleRows(modules, reportedTemps,
+                    socForSpread(context.watch<HalTelemetryService>(), svc)),
               ],
             ),
           ),
@@ -609,6 +603,7 @@ class _ThermalView extends StatelessWidget {
   List<Widget> _buildModuleRows(
     List<ModuleSnapshot> modules,
     List<double> reportedTemps,
+    double? socPct,
   ) {
     final out = <Widget>[];
     for (int i = 0; i < modules.length; i++) {
@@ -640,6 +635,7 @@ class _ThermalView extends StatelessWidget {
         module: m,
         tempRange: reportedTemps.isEmpty ? null : reportedTemps,
         fallbackTempC: fallback,
+        socPct: socPct,
       ));
     }
     return out;
@@ -683,10 +679,14 @@ class _ModuleRow extends StatelessWidget {
   /// with its neighbours. The label inside the bar remains 'no temp
   /// sensor' — only the color is borrowed, not the value.
   final double? fallbackTempC;
+
+  /// Для оценки разброса внутри модуля.
+  final double? socPct;
   const _ModuleRow({
     required this.module,
     this.tempRange,
     this.fallbackTempC,
+    this.socPct,
   });
 
   @override
@@ -699,9 +699,7 @@ class _ModuleRow extends StatelessWidget {
     // transparent-outlined-box look.
     final tempForColor = temp ?? fallbackTempC;
     final delta = module.cellDelta;
-    final deltaColor = delta == null
-        ? context.colors.fg.grey
-        : (delta > 15 ? context.colors.fg.red : (delta > 5 ? context.colors.fg.orange : context.colors.fg.green));
+    final deltaColor = spreadQuality(context.colors, delta, socPct).color;
 
     // Цвет температурной полосы — относительно глобального диапазона.
     // v6.1: bar всегда полной ширины; разница температуры передаётся только
@@ -917,29 +915,8 @@ class _PackExtremesCard extends StatelessWidget {
     }
 
     final spread = (maxV - minV).round();
-    // v0.1.3.1: используем те же SOC-aware пороги что и в Dashboard
-    // _CellsSummaryCard._balanceQuality — иначе пользователь видит
-    // "excellent" на одном экране и "good" на другом за один и тот же spread.
-    // На LFP knee при SOC>90% spread всегда выше из-за крутой кривой → пороги мягче.
-    final socPct = svc.readNumeric('790', '0005') ?? 50;
-    final ({String label, Color color}) quality;
-    int excellent, good, fair;
-    if (socPct >= 90) {
-      excellent = 50; good = 100; fair = 150;
-    } else if (socPct < 30) {
-      excellent = 10; good = 20; fair = 40;
-    } else {
-      excellent = 20; good = 40; fair = 80;
-    }
-    if (spread <= excellent) {
-      quality = (label: S.of('dash.excellent'), color: context.colors.fg.green);
-    } else if (spread <= good) {
-      quality = (label: S.of('dash.good'), color: context.colors.fg.lightGreen);
-    } else if (spread <= fair) {
-      quality = (label: S.of('dash.fair'), color: context.colors.fg.orange);
-    } else {
-      quality = (label: S.of('dash.check'), color: context.colors.fg.red);
-    }
+    final quality = spreadQuality(context.colors, spread,
+        socForSpread(context.watch<HalTelemetryService>(), svc));
 
     return Card(
       color: context.colors.bg.grey900,

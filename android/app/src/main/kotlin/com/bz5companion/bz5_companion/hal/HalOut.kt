@@ -255,6 +255,9 @@ class JournalHalOut(private val ctx: Context) : HalOut {
         /** Имя, под которым сырые кадры приходят из сника. */
         private const val RAW_NAME = "bigdata_raw"
 
+        /** v0.2.55+254: код батареи опознаёт машину — на диск не пишется. */
+        const val BATTERY_CODE_NAME = "battery_code"
+
         /**
          * v0.2.22+221 — СЫРЫЕ ЗНАЧЕНИЯ КЛИМАТА ИДУТ БЕЗ ПРИДУШИВАНИЯ.
          *
@@ -362,6 +365,10 @@ class JournalHalOut(private val ctx: Context) : HalOut {
             // нужны для построчного сравнения с recon, и на этот вопрос
             // фоновый сбор не отвечает. В счётчиках они уже учтены.
             if (name == RAW_NAME) {
+                dropped.incrementAndGet()
+                continue
+            }
+            if (name == BATTERY_CODE_NAME) {
                 dropped.incrementAndGet()
                 continue
             }

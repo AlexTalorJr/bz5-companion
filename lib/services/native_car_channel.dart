@@ -17,6 +17,7 @@
 library;
 
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 class NativeCarChannel {
@@ -319,6 +320,23 @@ class NativeCarChannel {
     );
     if (r == null) return const {'ok': false, 'error': 'no_response'};
     return r.map((k, v) => MapEntry(k.toString(), v));
+  }
+
+  /// v0.2.55+254: код батареи (STATISTIC_BATTERY_SERIAL_NUMBER) одним
+  /// чтением: буфер ASCII. null — машина не отдала; причина в журнале.
+  Future<String?> readBatteryCode() async {
+    final r = await halGet('STATISTIC', const [0x99000191])
+        .timeout(const Duration(seconds: 3));
+    final v = r['value'];
+    if (v is List && v.isNotEmpty) {
+      return String.fromCharCodes([
+        for (final b in v) b is int && b > 32 && b < 127 ? b : 32
+      ]);
+    }
+    if (v is String && v.trim().isNotEmpty) return v.trim();
+    debugPrint('BatteryCode: get gave nothing, ok=${r['ok']} '
+        'type=${r['typeHint']} ${r['errorClass'] ?? ''}');
+    return null;
   }
 
   /// v0.1.29+100: read one table of the byd `car_status` ContentProvider.

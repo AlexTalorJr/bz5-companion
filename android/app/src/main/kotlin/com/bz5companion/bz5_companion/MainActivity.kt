@@ -11,7 +11,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * MainActivity for BZ5 Companion.
+ * MainActivity for BZ Companion.
  *
  * v0.1.27: registers BydNativePlugin so the head-unit native API is
  * reachable via MethodChannel("bz5_companion/native_car"). The plugin
@@ -457,7 +457,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         themeProbe?.onPermissionResult(requestCode, grantResults)
-        themeGeo?.onPermissionResult(requestCode)
+        themeGeo?.onPermissionResult(requestCode, grantResults)
     }
 
     /**

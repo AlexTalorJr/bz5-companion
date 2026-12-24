@@ -384,7 +384,7 @@ object BydConnectionProbe {
      */
     fun renderReport(report: Map<String, Any?>): String {
         val sb = StringBuilder()
-        sb.appendLine("=== BZ5 Companion: Connection Probe ===")
+        sb.appendLine("=== BZ Companion: Connection Probe ===")
         sb.appendLine("Captured: ${java.time.Instant.now()}")
         sb.appendLine("Authority: ${report["authority"]}")
         sb.appendLine("Total attempts: ${report["attemptCount"]}")

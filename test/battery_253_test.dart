@@ -294,24 +294,35 @@ void main() {
           if (restart) s = make();
           await s.tick();
           final d = await db.getBatteryDay(batteryDayKey(today));
-          expect(d!.samples, 1140, reason: '$other restart=$restart');
+          // Первые 10 с после перевода часов назад — ещё не ясно, часы это
+          // или запоздавшая строка: один отсчёт пропущен.
+          expect(d!.samples, inInclusiveRange(1139, 1140),
+              reason: '$other restart=$restart');
         }
       }
     });
-    test('день из будущего уходит после двух настоящих', () async {
-      final bad = _day(400).copyWith(firstId: const Value(10));
-      final a = _day(1).copyWith(firstId: const Value(20));
-      final b = _day(2).copyWith(firstId: const Value(30));
+    test('часы ошиблись на год: дни остаются, в счёт идут верные', () async {
+      // Настоящий, с ушедшими вперёд часами, из облака с головы.
+      final real = _day(1).copyWith(firstId: const Value(20));
+      final ahead = _day(400).copyWith(firstId: const Value(10));
       final cloud = _day(500);
-      expect(BatteryDaysService.strayDays([a, bad, cloud]), isEmpty);
-      expect(BatteryDaysService.strayDays([a, b, bad, cloud]), [bad]);
-      // Отставшие часы: сегодняшний день из-за одной старой даты не стёрт.
-      expect(
-          BatteryDaysService.strayDays([
-            a.copyWith(firstId: const Value(40)),
-            b,
-          ]),
-          isEmpty);
+      List<String> counted(List<BatteryDay> d, DateTime now) => [
+            for (final x in BatteryDaysService.countedDays(d, now)) x.day
+          ];
+      expect(counted([real, ahead, cloud], DateTime(2026, 12, 3)), [real.day]);
+      // Часы отстали на год: настоящие дни не стёрты и вернутся в счёт.
+      expect(counted([real], DateTime(2025, 12, 3)), isEmpty);
+      expect(counted([real], DateTime(2026, 12, 3)), [real.day]);
+
+      for (final d in [real, ahead, cloud]) {
+        await db.into(db.batteryDays).insert(d.toCompanion(false));
+      }
+      final s = make();
+      await put(_rest(DateTime.now().subtract(const Duration(minutes: 30)), 5));
+      await s.tick();
+      await s.tick();
+      final left = [for (final d in await db.getBatteryDays()) d.day];
+      expect(left, containsAll([real.day, ahead.day, cloud.day]));
     });
     test('день не сведён — замеры не стираются', () async {
       SharedPreferences.setMockInitialValues({'hal_retention_days': 3});
@@ -548,24 +559,30 @@ void main() {
       expect(a.single.kind, BatteryAlertKind.insulation);
       expect(a.single.usual, 17.4);
     });
-    test('разброс: вдвое и на 10 мВ, три дня подряд', () {
-      expect(batteryAlerts(days(12, (i) => _day(i, mid: i > 8 ? 16 : 7))),
-          isEmpty, reason: 'меньше +10 мВ');
-      expect(batteryAlerts(days(12, (i) => _day(i, mid: i > 9 ? 20 : 7))),
+    test('разброс: больше 30 мВ, вдвое, три дня подряд', () {
+      expect(batteryAlerts(days(12, (i) => _day(i, mid: i > 8 ? 30 : 7))),
+          isEmpty, reason: 'до 30 мВ для LFP обычно');
+      expect(batteryAlerts(days(12, (i) => _day(i, mid: i > 8 ? 34 : 18))),
+          isEmpty, reason: 'меньше чем вдвое');
+      expect(batteryAlerts(days(12, (i) => _day(i, mid: i > 9 ? 34 : 7))),
           isEmpty, reason: 'два дня');
       final a =
-          batteryAlerts(days(12, (i) => _day(i, mid: i > 8 ? 18 : 7)));
+          batteryAlerts(days(12, (i) => _day(i, mid: i > 8 ? 34 : 7)));
       expect(a.single.kind, BatteryAlertKind.spread);
-      expect((a.single.value, a.single.usual), (18, 7));
+      expect((a.single.value, a.single.usual), (34, 7));
     });
     test('холод и новый способ расчёта с прошлым не сравниваются', () {
       expect(
           batteryAlerts(days(12,
-              (i) => _day(i, mid: i > 8 ? 18 : 7, temp: i > 8 ? 2 : 20))),
+              (i) => _day(i, mid: i > 8 ? 34 : 7, temp: i > 8 ? 2 : 20))),
           isEmpty);
       expect(
+          batteryAlerts(days(12,
+              (i) => _day(i, mid: i > 8 ? 34 : 7, temp: i > 8 ? -12 : 2))),
+          isEmpty, reason: 'мороз с +2 °C не сравнивается');
+      expect(
           batteryAlerts(days(
-              12, (i) => _day(i, mid: i > 8 ? 18 : 7, ver: i > 8 ? 2 : 1))),
+              12, (i) => _day(i, mid: i > 8 ? 34 : 7, ver: i > 8 ? 2 : 1))),
           isEmpty);
     });
     test('закрытая карточка забывается, когда отклонение прошло', () async {
@@ -705,12 +722,10 @@ void main() {
       List<Charge> charges = const [],
       List<BatteryDay> days = const [],
       String? model = 'bZ5',
-      String? vin,
     }) =>
         BatteryPassport.build(
           now: DateTime(2026, 12, 23),
           model: model,
-          vin: vin,
           snapshots: snapshots,
           trips: const [],
           charges: charges,
@@ -775,10 +790,10 @@ void main() {
         ...month(5, 4, 10),
         ...month(9, 6, 10),
         ...month(11, 11, 2),
-        ...month(12, 8, 10),
+        ...month(12, 36, 10),
       ]);
       final t = p.spreadTrend!;
-      expect((t.before, t.after, t.grew, t.group), (4, 8, true, 1));
+      expect((t.before, t.after, t.grew, t.group), (4, 36, true, 1));
       final same = make(snapshots: [
         ...month(5, 4, 20),
         ...month(9, 5, 20),
@@ -790,7 +805,6 @@ void main() {
       ByteData font(String n) => ByteData.sublistView(
           File('assets/fonts/IBMPlexSans-$n.ttf').readAsBytesSync());
       final full = make(
-          vin: 'LFM00000000000000',
           snapshots: [
             for (var i = 0; i < 400; i++)
               snap(DateTime(2026, 1, 1).add(Duration(days: i)),

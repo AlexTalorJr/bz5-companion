@@ -14265,7 +14265,7 @@ if int(pv) >= 233:
         # v0.2.35+234: выбор сумм на закрытии — _eventEnergyAt (DI3).
         ('final ev = asOf != null ? asOf.eventEnergy : _eventEnergy?.snapshot();' in _dh2_fin) if int(pv) < 234 else
         ('final ev = _eventEnergyAt(asOf);' in _dh2_fin and 'EventEnergySums? _eventEnergyAt(_HalStopSnapshot? asOf) =>\nasOf != null ? asOf.eventEnergy : _eventEnergy?.snapshot();' in _dh_hts),
-        ('(ev == null ? Future<void>.value() : _queueEventEnergyWrite(db, id, ev))\n.then((_) => db.endTrip(' if int(pv) < 240 else '(ev == null ? Future<void>.value() : _queueEventEnergyWrite(db, id, ev))\n.then((_) => db.mergeTripExtra(id, eSrc))\n.then((_) => db.endTrip(') in _dh2_fin,
+        ('(ev == null ? Future<void>.value() : _queueEventEnergyWrite(db, id, ev))\n.then((_) => db.endTrip(' if int(pv) < 240 else '(ev == null ? Future<void>.value() : _queueEventEnergyWrite(db, id, ev))\n.then((_) => db.mergeTripExtra(id, eSrc))\n' + ('' if int(pv) < 254 else '.then((_) => _addTripBattery(db, id))\n') + '.then((_) => db.endTrip(') in _dh2_fin,
         'eventEnergy: _eventEnergy?.snapshot(),' in _dh_hts,
         '_halTripDbId = null;\n_eventEnergy = null;' in _dh_hts,
         "String toExtraPatch() =>\njsonEncode({'v': 1, extraKey: toJson()});" in _dh_es and "static const String extraKey = 'evE';" in _dh_es,
@@ -15967,7 +15967,8 @@ if int(pv) >= 249:
     # auto; поздний ответ отбрасывается по поколению; в журнал — источник
     # и возраст, без координат.
     _dv5_sm = _dk_fn(_dv_ts, 'Future<void> setMode(String m) async {')
-    _dv5_rg = _dk_fn(_dv_ts, 'Future<void> _refreshGeo({required bool ask}) async {')
+    # +254: _refreshGeo отвечает, был ли ответ на вопрос (гейт EA5).
+    _dv5_rg = _dk_fn(_dv_ts, 'Future<%s> _refreshGeo({required bool ask}) async {' % ('void' if int(pv) < 254 else 'bool'))
     _dv5_loc = _dk_fn(_dv_geo, 'private fun location(ask: Boolean, result: MethodChannel.Result) {')
     _dv5 = [
         'if (fine) ' + ('providers' if int(pv) < 250 else 'wanted') + '.add(LocationManager.GPS_PROVIDER)' in _dv_geo and
@@ -15981,14 +15982,14 @@ if int(pv) >= 249:
         'Manifest.permission.ACCESS_COARSE_LOCATION,\nManifest.permission.ACCESS_FINE_LOCATION\n),\nREQ_LOCATION' in _dv5_loc,
         # Вопрос — только по действию владельца: выбор auto (при смене
         # режима) и кнопка «Разрешить» в настройках (её единственный вызов).
-        _dv_ts.count('_refreshGeo(ask: true)') == 2 and "if (m == 'auto' && changed) unawaited(_refreshGeo(ask: true));" in _dv5_sm and
+        _dv_ts.count('_refreshGeo(ask: true)') == (2 if int(pv) < 254 else 3) and "if (m == 'auto' && changed) unawaited(_refreshGeo(ask: true));" in _dv5_sm and
         "if (activeMode != 'auto' || _disposed || _geoInFlight != 0) return;\nawait _refreshGeo(ask: true);" in _dk_fn(_dv_ts, 'Future<void> askLocation() async {') and
         sum(v.count('askLocation') for k, v in _du_lib.items() if k != 'lib/services/theme_service.dart') == 1 and
         'onPressed: t.askLocation,' in _dv_ap and
         _dv_ts.count('_refreshGeo(ask: false)') == 1,
         # Поздний ответ — по поколению; поколение сдвигает только смена
         # режима; Kotlin отвечает всем ждущим одним ответом, «занято» нет.
-        _dv5_rg.count("if (gen != _geoGen || activeMode != 'auto' || _disposed) return;") == 2 and
+        _dv5_rg.count("if (gen != _geoGen || activeMode != 'auto' || _disposed) return") == 2 and
         'if (changed) {\n_geoGen++;\n_geoInFlight = 0;' in _dv5_sm and
         'busy' not in _dv_geo and 'waiters.add(result)' in _dv_geo and 'private fun replyAll(out: Map<String, Any?>) {' in _dv_geo,
         'if (_geoInFlight != 0) return;' in _dk_fn(_dv_ts, 'void _refreshGeoIfStale() {') and
@@ -16033,7 +16034,7 @@ if int(pv) >= 249:
     _dv7_cj = _dk_fn(_dv_ts, 'void checkClockJump() {')
     _dv7 = [
         # +250: второй таймер — единственный повтор геолокации (DW3).
-        _dv_ts.count('Timer(') == (1 if int(pv) < 250 else 2) and '_timer?.cancel();\n_timer = null;' in _dv7_rc and "_timer = Timer(wait, () => _recompute('timer'));" in _dv7_rc and
+        _dv_ts.count('Timer(') == (1 if int(pv) < 250 else 2 if int(pv) < 254 else 3) and '_timer?.cancel();\n_timer = null;' in _dv7_rc and "_timer = Timer(wait, () => _recompute('timer'));" in _dv7_rc and
         'if (_started && _foreground && next != null) {' in _dv7_rc,
         'case AppLifecycleState.paused:\ncase AppLifecycleState.hidden:\ncase AppLifecycleState.detached:\n_foreground = false;\n_timer?.cancel();\n_timer = null;' in _dv7_lc and
         "_recompute('resume');" in _dv7_lc,
@@ -16179,7 +16180,7 @@ if int(pv) >= 250:
         'private const val PENDING_STALE_MS = 90_000L' in _dw_geo and 'private const val PENDING_STALE_MS = 90_000L' in _dw_pr,
         'if (_geoRetryUsed || !_started || !_foreground) return;\n_geoRetryUsed = true;\n_geoRetry = Timer(geoRetryAfter, _refreshGeoIfStale);' in _dw3_ar and
         "if (r?['reason'] == 'timeout') _armGeoRetry();" in _dw_ts and _dw_ts.count('_armGeoRetry();') == 1,
-        '_geoRetry?.cancel();\n_geoRetry = null;' in _dw3_lc and '_dropGeoRetry();\n_refreshGeoIfStale();' in _dw3_lc and
+        '_geoRetry?.cancel();\n_geoRetry = null;' in _dw3_lc and ('_dropGeoRetry();\n_refreshGeoIfStale();' if int(pv) < 254 else '_dropGeoRetry();\nif (!_armAskAfterImport()) _refreshGeoIfStale();') in _dw3_lc and
         '_dropGeoRetry();' in _dk_fn(_dw_ts, 'void dispose() {'),
         "testWidgets('точка не пришла за срок: один повтор через 5 минут на экране'" in _dt_raw('test/theme_service_test.dart'),
     ]
@@ -16561,7 +16562,7 @@ if int(pv) >= 253:
         'if (!(await _beforeClean?.call() ?? true)) {' in _dz('lib/services/db_maintenance.dart') and 'cutoff = cutoff.subtract(seriesGrace);\n}\nfinal n = await _db.rotateHalSamples(cutoff, now: from);' in _dz('lib/services/db_maintenance.dart') and 'beforeClean: () => hal.canUseHal\n? days.tick()\n: Future.value(hal.platformProbed),' in _dz_mn,
         'if (!_canMeasure()) return false;' in _dz_bd and 'canMeasure: () => hal.canUseHal);' in _dz_mn,
         'if (from < 22) {\nawait _createTableIfAbsent(m, batteryDays);' in _dz_db and '{day}' in _dz_db,
-        'final firstId = was != null && was < t.firstId ? was : t.firstId;' in _dz_bd and 'static const int kept = 3;' in _dz_ca and 'for (final d in strayDays(' in _dz_bd,
+        'final firstId = was != null && was < t.firstId ? was : t.firstId;' in _dz_bd and 'static const int kept = 3;' in _dz_ca and ('for (final d in strayDays(' if int(pv) < 254 else '_days = countedDays(await _db.getBatteryDays(), _now());') in _dz_bd,
         'static const int keepDays = 3653;' in _dz_bd and 'limit(1, offset: keep))' in _dz_db,
         'hal_telemetry' not in _dz_bd and 'cloud_sync' not in _dz_bd and 'connection.dart' not in _dz_bd,
     ]
@@ -16607,10 +16608,11 @@ if int(pv) >= 253:
     # владельца видны; чужой машине ёмкость не приписывается; рисование в
     # своём изоляте; шрифт в сборке.
     _dz7 = [
-        "bool _showVin = false;" in _dz_ps and 'vin: _showVin ? _vin : null' in _dz_ps,
-        'isRegistered' in _dz_ps and 'if (cloud.isInitialized && !cloud.isRegistered)' in _dz_ps and _dz_ps.count('isRegistered') == 1,
+        ("bool _showVin = false;" in _dz_ps and 'vin: _showVin ? _vin : null' in _dz_ps) if int(pv) < 254 else
+        ('bool _showIds = false;' in _dz_ps and _dz_ps.count('vin: _showIds ? _vin : null') == 2 and _dz_ps.count('batteryCode: _showIds ? ') == 2),
+        'if (cloud.isInitialized && !cloud.isRegistered)' in _dz_ps and _dz_ps.count('isRegistered') == (1 if int(pv) < 254 else 3),
         'hidden: all.length - shown.length,' in _dz_pa and 'if (c.hidden > 0 || c.kindByOwner > 0) ...[' in _dz_pd,
-        'spec: kBatterySpecs[model],' in _dz_pa and "'bZ5': (kwh: kPackKwh" in _dz('lib/data/dilink_vehicles.dart') and "kSupportedModels = ['bZ5', 'bZ3'];" in _dz('lib/data/dilink_vehicles.dart'),
+        ('spec: kBatterySpecs[model],' if int(pv) < 254 else 'final spec = kBatterySpecs[model];') in _dz_pa and "'bZ5': (kwh: kPackKwh" in _dz('lib/data/dilink_vehicles.dart') and "kSupportedModels = ['bZ5', 'bZ3'];" in _dz('lib/data/dilink_vehicles.dart'),
         'if (!s.inTrip || (s.chargeKw ?? 0) > 0) continue;' in _dz_pa and "_small(S.of('pass.volts_note'))" in _dz_pd,
         'await compute(renderBatteryPassport, (' in _dz_ps and 'S.locale = job.locale;' in _dz_pd,
         all((root / 'assets/fonts' / f).stat().st_size > 100000 and '- assets/fonts/' + f in _dt_raw('pubspec.yaml') for f in ('IBMPlexSans-Regular.ttf', 'IBMPlexSans-SemiBold.ttf') if (root / 'assets/fonts' / f).exists()) and (root / 'assets/fonts/IBMPlexSans-LICENSE.txt').exists() and (root / 'assets/fonts/IBMPlexSans-SemiBold.ttf').exists() and '  pdf: 3.11.3\n' in _dt_raw('pubspec.yaml'),
@@ -16630,6 +16632,111 @@ if int(pv) >= 253:
     else: fail(f'DZ8 tests, scenes or models drifted: {_dz8}')
 else:
     ok(f"Part DZ skipped (build +{pv}, battery days, passport and trip reasons land in +253)")
+
+# ─────────────── Part EA — +254: паспорт по ссылке, код батареи, одна норма разброса, вопрос о местоположении, запоздавшие строки ───────────────
+if int(pv) >= 254:
+    _ea = _dx_rd
+    _ea_li = _ea('lib/services/passport_links.dart')
+    _ea_cl = _ea('lib/services/cloud_sync_service.dart')
+    _ea_ps = _ea('lib/screens/battery_passport.dart')
+    _ea_pd = _ea('lib/services/battery_passport_pdf.dart')
+    _ea_pa = _ea('lib/services/battery_passport.dart')
+    _ea_bc = _ea('lib/services/battery_code_service.dart')
+    _ea_ht = _ea('lib/services/hal_telemetry_service.dart')
+    _ea_kt = 'android/app/src/main/kotlin/com/bz5companion/bz5_companion/'
+    _ea_no = _ea('lib/data/cell_spread_norm.dart')
+    _ea_th = _ea('lib/services/theme_service.dart')
+    _ea_ca = _ea('lib/services/battery_day_calc.dart')
+    _ea_t = _dt_raw('test/passport_254_test.dart')
+
+    # EA1: ССЫЛКИ. Номер создания записан ДО запроса и снят только после
+    # ответа: повтор не делает вторую ссылку. Отправка накопленного — до
+    # создания. VIN и код батареи на сервер не уходят.
+    _ea1_cr = _dk_fn(_ea_li, 'Future<String?> _create(BatteryInfo? battery) async {')
+    _ea1 = [
+        -1 < _ea1_cr.find('await _sendPending();') < _ea1_cr.find('await prefs.setString(pendingKey, uuid);') < _ea1_cr.find("_cloud.passportCall('POST', _path, json: {") < _ea1_cr.find('await prefs.remove(pendingKey);'),
+        "if (r.error == 'link_inactive' && attempt == 0) {\nuuid = uuidV7();\ncontinue;" in _ea1_cr,
+        'vin' not in _ea_li.lower() and '.code' not in _ea_li and "'client_uuid': uuid,\n'tz': tz," in _ea1_cr,
+        'if (pending != null && got.any((l) => l.clientUuid == pending)) {\nawait prefs.remove(pendingKey);' in _ea_li,
+        "if (r.error != null && r.error != 'link_not_found') return r.error;\n_drop(link);" in _ea_li,
+    ]
+    if all(_ea1): ok('EA1 passport links: the creation id is stored before the request and removed after the answer, pending data is sent first, a revoked id is replaced once, no VIN and no battery code leave the device')
+    else: fail(f'EA1 passport links drifted: {_ea1}')
+
+    # EA2: ОДИН НАБОР ЧИСЕЛ. Свой PDF и PDF ссылки рисуются из одной формы;
+    # PDF ссылки — из её чисел, с её адресом в QR без изменений.
+    _ea2 = [
+        'return BatteryPassport.fromJson(built.toJson(),' in _ea_ps and 'final json = await links.passportOf(link);' in _ea_ps and ': BatteryPassport.fromJson(json,' in _ea_ps and 'link: (url: link.url, expiresAt: link.expiresAt));' in _ea_ps,
+        'barcode: pw.Barcode.qrCode(),\ndata: p.link!.url,' in _ea_pd and "S.of(p.link == null ? 'pass.src_app' : 'pass.src_server')" in _ea_pd,
+        "toStringAsFixed(0)} km" not in _ea_pd and re.search(r"\}\s(mV|kW|kWh|km|V|Ah|M)'", _ea_pd) is None,
+        all("_set('" + n + "')" in _ea_t or "'" + n + "'" in _ea_t for n in ('passport_check', 'passport_check_2')) and all((root / 'test/data' / (n + '.json')).exists() for n in ('passport_check', 'passport_check_2')),
+        'b >= a + 60' in _ea_pa and '2 * b >= 3 * a' in _ea_pa and 'kRestSpreadUsualMv' in _ea_pa,
+    ]
+    if all(_ea2): ok('EA2 one set of figures: the own file and the link file are drawn from the same form, the QR code holds the link as received, both shared check sets are tested, growth counts only above the usual spread')
+    else: fail(f'EA2 passport figures drifted: {_ea2}')
+
+    # EA3: КОД БАТАРЕИ. Полный код — только на голове: ни в замеры, ни в
+    # журнал, ни в поездку, ни в архив.
+    _ea3_ev = _ea_ht[_ea_ht.find("if (e.name == 'battery_code') {"):][:160]
+    _ea3 = [
+        'onBatteryCode?.call(raw);\nreturn;' in _ea3_ev,
+        _ea_ht.find("if (e.name == 'battery_code') {") < _ea_ht.find("_eventEnergy?.add") or 'halSamples' not in _ea3_ev,
+        re.search(r'debugPrint\([^;]*(\$raw|\$\{raw\}|c\.code|_code)', _ea_bc) is None and _ea_bc.count("return b == null ? null : jsonEncode({'v': 1, 'bat': b});") == 1,
+        "'battery_code'" not in _ea('lib/services/import_service.dart') and 'if (!_onHead) return null;' in _ea_bc,
+        'BATTERY_CODE_NAME' in _ea(_ea_kt + 'hal/HalOut.kt') and 'BATTERY_CODE_NAME' in _ea(_ea_kt + 'hal/DecodedStreamSink.kt'),
+        '.then((_) => _addTripBattery(db, id))\n.then((_) => db.endTrip(' in _ea_ht,
+        'd.isAfter(tomorrow) ? null : d;' in _ea('lib/data/battery_code.dart'),
+    ]
+    if all(_ea3): ok('EA3 battery code: the full code stays on the head unit and out of samples, log, trips and archive; the trip carries only the date and the type')
+    else: fail(f'EA3 battery code drifted: {_ea3}')
+
+    # EA4: ОДНА НОРМА РАЗБРОСА. Порогов на экранах нет, у краёв заряда
+    # оценки нет, предупреждение — выше обычного для LFP.
+    _ea4 = [
+        'const double kRestSpreadUsualMv = 30;' in _ea_no and 'const double kLiveSpreadUsualMv = 50;' in _ea_no and 'const double kLiveSpreadHighMv = 100;' in _ea_no and 'if (socPct == null || socPct < 20 || socPct >= 90) {\nreturn SpreadLevel.unrated;' in _ea_no,
+        all('spreadQuality(' in _ea(f) for f in ('lib/screens/dashboard.dart', 'lib/screens/wide/dashboard_wide.dart', 'lib/screens/cells.dart')),
+        'x.v > kRestSpreadUsualMv &&' in _ea('lib/services/battery_alerts.dart'),
+        not any(k in _dt_raw('lib/l10n/strings.dart') for k in ("'dash.excellent", "'dash.poor", "'dash.fair", "'pass.trend_same'")),
+    ]
+    if all(_ea4): ok('EA4 one spread norm for every screen, the passport and the alerts; no rating near empty and full')
+    else: fail(f'EA4 spread norm drifted: {_ea4}')
+
+    # EA5: ВОПРОС ПОСЛЕ АРХИВА. Один раз; отменённый Android запрос
+    # ответом не считается; выбор владельца вопрос снимает.
+    _ea5 = [
+        "static const String themeAskKey = 'theme_geo_ask';" in _ea('lib/services/import_service.dart') and "static const String askAfterImportKey = 'theme_geo_ask';" in _ea_th and "if (restored > 0 && prefs.getString('theme_mode') == 'auto') {" in _ea('lib/services/import_service.dart'),
+        'if (await _refreshGeo(ask: true)) await _askAnswered();' in _ea_th and "r != null && r['reason'] != 'cancelled';" in _ea_th,
+        'unawaited(_askAnswered());' in _dk_fn(_ea_th, 'Future<void> setMode(String m) async {'),
+        '"cancelled"' in _ea(_ea_kt + 'ThemeGeo.kt') and 'onPermissionResult(requestCode, grantResults)' in _ea(_ea_kt + 'MainActivity.kt'),
+        "testWidgets('после архива: вопрос один раз, отменённый ждёт возврата'" in _dt_raw('test/theme_service_test.dart'),
+    ]
+    if all(_ea5): ok('EA5 location question after a restore: once, a request cancelled by Android waits for the next return, choosing a mode drops it')
+    else: fail(f'EA5 location question drifted: {_ea5}')
+
+    # EA6: ДНИ И ЗАРЯДКИ. Дни не стираются из-за часов; запоздавшая строка
+    # не сбивает расчёт; зарядка видна и после поездки без конечного SOC.
+    _ea6 = [
+        'deleteBatteryDay' not in ''.join(p.read_text() for p in (root / 'lib').rglob('*.dart') if not p.name.endswith('.g.dart')),
+        'if (from == null || t.isBefore(from)) {\n_backFrom = t;\nreturn;\n}\nif (t.difference(from) < _clockBackAfter) return;' in _ea_ca,
+        's0 = a.endSoc ?? a.startSoc,' in _ea('lib/services/charge_deriver.dart'),
+        'days: BatteryDaysService.countedDays(' in _ea_ps,
+    ]
+    if all(_ea6): ok('EA6 days are never erased because of the clock, a late row does not reset the day, a charge after a trip without its final SOC is found')
+    else: fail(f'EA6 days or charges drifted: {_ea6}')
+
+    # EA7: НАЗВАНИЕ И СЦЕНЫ. Человек видит BZ Companion; новые экраны в
+    # Golden; плитки не режут число.
+    _ea7_all = {str(p.relative_to(root)): p.read_text() for d in ('lib', 'android/app/src/main') for p in (root / d).rglob('*') if p.suffix in ('.dart', '.kt', '.xml')}
+    _ea7_sc = _dt_raw('test/golden/new_254_test.dart')
+    _ea7 = [
+        not [k for k, v in _ea7_all.items() if 'BZ5 Companion' in v] and 'android:label="BZ Companion"' in _ea7_all['android/app/src/main/AndroidManifest.xml'],
+        all(("name: '" + t + "'") in _ea7_sc and ('0.2.55+254 ' + t) in _dt_raw('test/golden/expected_changes.txt') for t in ('dashboard_alert', 'battery_passport', 'account', 'history', 'trip_detail', 'charging', 'trends', 'data_management', 'atlas_screen', 'speed_profile', 'diagnostics', 'app_diag')),
+        'mainAxisExtent: _tileHeight,' in _ea('lib/screens/trends.dart') and 'const double _kBottomStripH = 92;' in _ea('lib/screens/wide/charging_view_wide.dart') and _ea('lib/screens/wide/dashboard_wide.dart').count('alignment: Alignment.bottomLeft,\nchild: FittedBox(') == 2,
+    ]
+    if all(_ea7): ok('EA7 the app is called BZ Companion everywhere a person sees it, twelve more screens have golden scenes, tiles fit their numbers')
+    else: fail(f'EA7 name or scenes drifted: {_ea7}')
+else:
+    ok(f"Part EA skipped (build +{pv}, passport links, battery code and one spread norm land in +254)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -104,6 +104,18 @@ object BydReflection {
         if (value == null) return DecodedValue.empty()
         val cls = value.javaClass
 
+        // Buffer payload (byte[]). Return as List<Int> for cleaner
+        // Flutter marshaling (avoids byte-sign confusion across the
+        // platform channel).
+        // v0.2.55+254: раньше чисел — у события с буфером intValue стоит
+        // нулём, и до +254 вместо строки возвращался ноль.
+        field(cls, "bufferDataValue")?.let { f ->
+            val raw = try { f.get(value) } catch (_: Throwable) { null }
+            if (raw is ByteArray && raw.isNotEmpty()) {
+                return DecodedValue(raw.map { it.toInt() and 0xFF }, "bytes")
+            }
+        }
+
         // Probe known and likely fields. First successful non-default
         // read wins — the caller can examine `typeHint` to tell which
         // path was taken.
@@ -119,16 +131,6 @@ object BydReflection {
             // can't distinguish "unset" from "actually zero". The first
             // matching field is what carserver populates for this event.
             return DecodedValue(raw, hint)
-        }
-
-        // Buffer payload (byte[]). Return as List<Int> for cleaner
-        // Flutter marshaling (avoids byte-sign confusion across the
-        // platform channel).
-        field(cls, "bufferDataValue")?.let { f ->
-            val raw = try { f.get(value) } catch (_: Throwable) { null }
-            if (raw is ByteArray && raw.isNotEmpty()) {
-                return DecodedValue(raw.map { it.toInt() and 0xFF }, "bytes")
-            }
         }
 
         return DecodedValue.empty()

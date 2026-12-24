@@ -276,6 +276,61 @@ void main() {
     t.dispose();
   });
 
+  testWidgets('после архива: вопрос один раз, отменённый ждёт возврата',
+      (tester) async {
+    expect(ImportService.themeAskKey, ThemeService.askAfterImportKey);
+    final c = _Clock(DateTime.utc(2026, 3, 20, 12));
+    SharedPreferences.setMockInitialValues({
+      ThemeService.prefsKey: 'auto',
+      ThemeService.askAfterImportKey: true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    // Свой диалог в это время показал Bluetooth: Android запрос отменил.
+    final p = _FakePlatform()
+      ..answer = {'status': 'no_perm', 'reason': 'cancelled'};
+    final t = _svc(c, p);
+    await t.load();
+    t.start();
+    await tester.pump();
+    expect(p.asks, isEmpty, reason: 'не сразу на запуске');
+    await tester.pump(ThemeService.askDelay);
+    await tester.pump();
+    expect(p.asks, [true]);
+    expect(prefs.getBool(ThemeService.askAfterImportKey), isTrue);
+    // Уход в фон снимает, возврат спрашивает снова; отказ — это ответ.
+    t.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump(ThemeService.askDelay);
+    expect(p.asks, [true]);
+    p.answer = {'status': 'denied'};
+    t.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump(ThemeService.askDelay);
+    await tester.pump();
+    expect(p.asks, [true, true]);
+    expect(prefs.getBool(ThemeService.askAfterImportKey), isNull);
+    t.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump(ThemeService.askDelay);
+    expect(p.asks.where((a) => a).length, 2, reason: 'больше не спрашивает');
+    t.dispose();
+
+    // Другой режим: вопроса нет, отметка снята.
+    SharedPreferences.setMockInitialValues({
+      ThemeService.prefsKey: 'dark',
+      ThemeService.askAfterImportKey: true,
+    });
+    final q = _FakePlatform();
+    final u = _svc(c, q);
+    await u.load();
+    u.start();
+    await tester.pump(ThemeService.askDelay);
+    expect(q.asks, isEmpty);
+    expect(
+        (await SharedPreferences.getInstance())
+            .getBool(ThemeService.askAfterImportKey),
+        isNull);
+    u.dispose();
+    debugPrint = saved;
+  });
+
   testWidgets('точка не пришла за срок: один повтор через 5 минут на экране',
       (tester) async {
     final c = _Clock(DateTime.utc(2026, 3, 20, 12));

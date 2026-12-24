@@ -11,6 +11,7 @@ import '../../services/soc_resolver.dart';
 import '../../services/locale_service.dart';
 import '../../services/car_status_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/spread_quality.dart';
 import '../status.dart';
 
 /// v0.1.4: Head-unit Dashboard.
@@ -62,7 +63,7 @@ class DashboardWideScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('BZ5 Companion · Dashboard'),
+        title: const Text('BZ Companion · Dashboard'),
         actions: [
           if (isParked) ...[
             const _ParkedChip(),
@@ -977,26 +978,32 @@ class _SmallMetricCard extends StatelessWidget {
                 ),
               ],
             ),
-            const Spacer(),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(value,
-                      style: const TextStyle(
-                          fontSize: 32, fontWeight: FontWeight.w300)),
-                  if (unit != null) ...[
-                    const SizedBox(width: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      child: Text(unit!,
-                          style: TextStyle(
-                              fontSize: 13, color: context.colors.fg.grey)),
-                    ),
-                  ],
-                ],
+            // v0.2.55+254: карточка над экраном отнимает высоту, и число
+            // уменьшается, а не вылезает за нижний край.
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(value,
+                          style: const TextStyle(
+                              fontSize: 32, fontWeight: FontWeight.w300)),
+                      if (unit != null) ...[
+                        const SizedBox(width: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(unit!,
+                              style: TextStyle(
+                                  fontSize: 13, color: context.colors.fg.grey)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
             // v0.1.43+142 §2: the optional sub line, small and grey.
@@ -1072,27 +1079,31 @@ class _PduTempsCard extends StatelessWidget {
           Text(label,
               style: TextStyle(
                   fontSize: 10, color: colors.fg.grey, letterSpacing: 0.5)),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  t != null ? t.toInt().toString() : '—',
-                  style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w300,
-                      color: t != null ? _color(colors, t) : colors.fg.grey),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      t != null ? t.toInt().toString() : '—',
+                      style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w300,
+                          color: t != null ? _color(colors, t) : colors.fg.grey),
+                    ),
+                    const SizedBox(width: 2),
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 4),
+                      child: Text('°C',
+                          style: TextStyle(fontSize: 11, color: colors.fg.grey)),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 2),
-                Padding(
-                  padding: EdgeInsets.only(bottom: 4),
-                  child: Text('°C',
-                      style: TextStyle(fontSize: 11, color: colors.fg.grey)),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -1284,13 +1295,8 @@ class _RightColumn extends StatelessWidget {
         ?? svc.readNumeric('790', '002D');
     final minIdx = svc.globalMinCellIndex;
     final maxIdx = svc.globalMaxCellIndex;
-    // v0.1.29+66: same SOC resolution as the hero (HAL cluster % first).
     final hal = context.watch<HalTelemetryService>();
-    // v0.1.32+131: deliberately NOT resolveUiSocPct — this SOC feeds the
-    // spread-quality classifier thresholds (math), not a displayed digit.
-    final soc = (hal.useHalForSoc ? hal.halSocPct : svc.socPrecisePct)
-        ?? svc.readNumeric('790', '0005')
-        ?? 50;
+    final soc = socForSpread(hal, svc);
 
     // v0.1.29+103: HAL cumulative branch. In halOnly without a dongle the
     // OBD2 cell extremes (globalMin/MaxCellMv) and per-module snapshots are
@@ -1532,7 +1538,7 @@ class _PackExtremesPanel extends StatelessWidget {
   final int? minIdx;
   final int? maxIdx;
   final int cellCount;
-  final double socPct;
+  final double? socPct;
 
   /// v0.2.42+241: источник живой (HAL, обе границы приходят). Пары нет —
   /// панель остаётся в своей разметке с «—» в минимуме, максимуме и
@@ -1550,29 +1556,6 @@ class _PackExtremesPanel extends StatelessWidget {
     this.live = false,
   });
 
-  /// Same SOC-aware thresholds as cells.dart _PackExtremesCard and
-  /// dashboard.dart _CellsSummaryCard. Keep in sync.
-  ({String label, Color color}) _classifySpread(AppColors colors, int spread, double soc) {
-    int excellent, good, fair;
-    if (soc >= 90) {
-      excellent = 50; good = 100; fair = 150;
-    } else if (soc < 30) {
-      excellent = 10; good = 20; fair = 40;
-    } else {
-      excellent = 20; good = 40; fair = 80;
-    }
-    if (spread <= excellent) {
-      return (label: S.of('dash.excellent'), color: colors.fg.green);
-    }
-    if (spread <= good) {
-      return (label: S.of('dash.good'), color: colors.fg.lightGreen);
-    }
-    if (spread <= fair) {
-      return (label: S.of('dash.fair'), color: colors.fg.orange);
-    }
-    return (label: S.of('dash.check'), color: colors.fg.red);
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasPair = minV != null && maxV != null;
@@ -1587,9 +1570,7 @@ class _PackExtremesPanel extends StatelessWidget {
       );
     }
     final int? spread = hasPair ? (maxV! - minV!).round() : null;
-    final ({String label, Color color}) quality = spread == null
-        ? (label: ' ', color: context.colors.fg.grey)
-        : _classifySpread(context.colors, spread, socPct);
+    final quality = spreadQuality(context.colors, spread, socPct);
 
     return Card(
       child: Padding(
@@ -1650,7 +1631,7 @@ class _PackExtremesPanel extends StatelessWidget {
                           ),
                         ],
                       ),
-                      Text(quality.label,
+                      Text(spread == null ? ' ' : quality.label,
                           style: TextStyle(
                               fontSize: 11,
                               color: quality.color,

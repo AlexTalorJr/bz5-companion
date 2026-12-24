@@ -220,11 +220,15 @@ class ThemeGeo(
     }
 
     /** Из MainActivity.onRequestPermissionsResult. */
-    fun onPermissionResult(requestCode: Int) {
+    fun onPermissionResult(requestCode: Int, grantResults: IntArray) {
         if (requestCode != REQ_LOCATION || !asking) return
         asking = false
         if (anyLocationPermission()) {
             fetch()
+        } else if (grantResults.isEmpty()) {
+            // v0.2.55+254: пустой ответ — запрос отменён (в это время шёл
+            // другой), владельца не спросили. Это не отказ.
+            replyAll(mapOf<String, Any?>("status" to "no_perm", "reason" to "cancelled"))
         } else {
             replyAll(mapOf<String, Any?>("status" to "denied"))
         }

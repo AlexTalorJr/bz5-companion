@@ -61,7 +61,9 @@ import '../../theme/app_colors.dart';
 const double _kPadWide = 12;
 const double _kGapWide = 12;
 const double _kLogChipH = 48;
-const double _kBottomStripH = 88;
+// v0.2.55+254: было 88, а карточке с тремя строками в столбце нужно 75 dp
+// без полей — третья строка уходила под нижний край.
+const double _kBottomStripH = 92;
 const double _kHeroMinH = 150;
 const double _kChartsMinH = 190;
 const double _kHeroShare = 0.385;
@@ -176,7 +178,7 @@ class _ChargingLogBar extends StatelessWidget {
       margin: EdgeInsets.zero,
       color: active ? context.colors.bg.green900.withValues(alpha: 0.35) : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         child: Row(
           children: [
             Icon(
@@ -1066,8 +1068,10 @@ class _BottomSummaryStrip extends StatelessWidget {
     ];
 
     return Card(
+      // В широкой раскладке высота задана: поля карточки её съедали.
+      margin: wide ? const EdgeInsets.symmetric(horizontal: 4) : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: wide ? 8 : 12),
         // v0.1.29+56: Row of 5 on wide (BZ5 — each column gets ~400 dp);
         // Wrap on narrow (BZ3 720 dp portrait / phone) so the metrics
         // reflow into 2-3 rows instead of squeezing into ~140 dp columns.

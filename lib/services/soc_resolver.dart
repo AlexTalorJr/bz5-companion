@@ -83,6 +83,13 @@ String formatSocPct(double v, {int maxDecimals = 1}) {
   return v.toStringAsFixed(maxDecimals);
 }
 
+/// v0.2.55+254: SOC, по которому оценивается разброс ячеек. Настройка
+/// показа здесь ни при чём — нужен заряд как есть. null — неизвестен:
+/// разброс остаётся без оценки.
+double? socForSpread(HalTelemetryService hal, ConnectionService svc) =>
+    (hal.useHalForSoc ? hal.halSocPct : svc.socPrecisePct) ??
+    svc.readNumeric('790', '0005');
+
 // ══════════ v0.2.14+213: мощность и фаза зарядки — по одному ответчику ══════════
 //
 // ПОЧЕМУ ЭТО ПЕРЕЕХАЛО СЮДА. Поле 24.08 привезло два снимка: баннер писал

@@ -242,7 +242,7 @@ class _LiveLogResultsScreenState extends State<LiveLogResultsScreen> {
 
       // Metadata
       final meta = {
-        'app': 'BZ5 Companion',
+        'app': 'BZ Companion',
         'live_log_session_id': session.id,
         'did_list': session.didList,
         'cycle_count': session.cycleCount,

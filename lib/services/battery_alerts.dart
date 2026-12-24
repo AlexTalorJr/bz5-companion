@@ -9,6 +9,7 @@
 library;
 
 import '../data/battery_day_codec.dart';
+import '../data/cell_spread_norm.dart';
 import '../data/database.dart';
 
 enum BatteryAlertKind { insulation, spread }
@@ -27,8 +28,9 @@ const double kInsulationLowMohm = 10;
 const int kInsulationDays = 2;
 const int kInsulationMinSamples = 20;
 
-/// Разброс при заряде 40–80 %: вдвое выше обычного и не меньше чем на
-/// 10 мВ, столько дней подряд.
+/// Разброс при заряде 40–80 %: больше обычного для LFP
+/// ([kRestSpreadUsualMv]), вдвое выше обычного для этой машины и не меньше
+/// чем на 10 мВ, столько дней подряд.
 const double kSpreadTimes = 2;
 const double kSpreadOverMv = 10;
 const int kSpreadDays = 3;
@@ -46,6 +48,11 @@ int batteryTempGroup(double c) => c < 5
         : c < 25
             ? 2
             : 3;
+
+/// Для предупреждений холод делится ещё раз: между −20 и +4 °C разброс
+/// меняется сильнее, чем между остальными группами. В паспорте групп
+/// четыре, их же считает сервер.
+int _alertTempGroup(double c) => c < -5 ? -1 : batteryTempGroup(c);
 
 double? medianOf(Iterable<double> v) {
   final s = v.toList()..sort();
@@ -90,7 +97,7 @@ List<BatteryAlert> batteryAlerts(List<BatteryDay> all) {
         (
           day: d.day,
           v: d.restSpreadMidMv!,
-          group: batteryTempGroup(d.batteryTempC!)
+          group: _alertTempGroup(d.batteryTempC!)
         )
   ];
   if (spread.isNotEmpty) {
@@ -100,7 +107,9 @@ List<BatteryAlert> batteryAlerts(List<BatteryDay> all) {
     if (cut >= kSpreadUsualDays) {
       final usual = medianOf(same.take(cut).map((x) => x.v))!;
       if (same.skip(cut).every((x) =>
-          x.v >= usual * kSpreadTimes && x.v >= usual + kSpreadOverMv)) {
+          x.v > kRestSpreadUsualMv &&
+          x.v >= usual * kSpreadTimes &&
+          x.v >= usual + kSpreadOverMv)) {
         out.add((
           kind: BatteryAlertKind.spread,
           day: same.last.day,

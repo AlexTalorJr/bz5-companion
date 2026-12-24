@@ -115,6 +115,10 @@ class ImportService {
   static const String kAppliedFlag = 'import_applied';
   static const String kAppliedAt = 'import_applied_at';
 
+  /// «Спросить местоположение для темы» — читает и снимает ThemeService
+  /// (askAfterImportKey).
+  static const String themeAskKey = 'theme_geo_ask';
+
   /// v0.1.83+182 — ОТЧЁТ О ВОССТАНОВЛЕНИИ. Долг наблюдаемости, найденный
   /// полем 31.07: `import_applied_at` писался и не читался НИКЕМ, а
   /// единственным следом успеха были две строки `Import:` в журнале
@@ -966,6 +970,12 @@ class ImportService {
       }
     } catch (e) {
       debugPrint('Import: settings skipped — $e');
+    }
+    // v0.2.55+254: режим темы «Автоматически» приехал, а разрешение на
+    // местоположение переустановка сняла: без вопроса тема осталась бы
+    // тёмной и днём (поле 24.12). Спросит ThemeService, один раз.
+    if (restored > 0 && prefs.getString('theme_mode') == 'auto') {
+      await prefs.setBool(themeAskKey, true);
     }
 
     await prefs.remove(kPendingFlag);

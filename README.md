@@ -1,4 +1,4 @@
-# BZ5 Companion
+# BZ Companion
 
 Telemetry and monitoring for the **Toyota BZ5** (FAW-Toyota, BYD e-platform).
 

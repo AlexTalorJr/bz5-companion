@@ -12,7 +12,9 @@ library;
 
 /// Способ расчёта. Менять при ЛЮБОЙ правке порогов или формул ниже: дни
 /// разных способов между собой не сравниваются, а сырых замеров для
-/// пересчёта уже не будет.
+/// пересчёта уже не будет. v0.2.55+254 номер не менял: запоздавшие строки
+/// теперь пропускаются, а пороги и формулы прежние. На базе BZ5 это
+/// 0–5 отсчётов в день, медианы те же с точностью до 0,5 мВ.
 const int kBatteryCalcVersion = 1;
 
 /// Сигналы hal_samples, из которых считается день.
@@ -41,6 +43,14 @@ const Duration _maxAgeTemp = Duration(minutes: 5);
 /// после отключения станции низкое значение держится ещё секунды.
 const Duration _dcFrameLife = Duration(minutes: 5);
 const Duration _dcTail = Duration(minutes: 2);
+
+/// Строка старше предыдущих больше чем на минуту — либо запоздавшая (в
+/// конце поездки и при переподключении потока голова дописывает 1–6 строк
+/// с прежним временем, все в пределах двух секунд: 35 раз за месяц в базе
+/// BZ5), либо часы переставили назад. Часы — когда старое время идёт
+/// дальше хотя бы столько.
+const Duration _lateBy = Duration(minutes: 1);
+const Duration _clockBackAfter = Duration(seconds: 10);
 
 typedef BatterySignal = ({
   int id,
@@ -145,6 +155,9 @@ class BatteryDayCalc {
   final Map<String, _Day> _days = {};
   final Map<String, ({DateTime ts, double v})> _last = {};
   DateTime? _now;
+
+  /// Время первой строки из прошлого; null — время идёт вперёд.
+  DateTime? _backFrom;
   DateTime? _nextSample;
   DateTime? _dcUntil;
   bool _dc = false;
@@ -173,15 +186,21 @@ class BatteryDayCalc {
 
   void add(BatterySignal s) {
     final t = s.ts;
-    // Часы головы после пробуждения перескакивают назад: прежние показания
-    // к этой строке не относятся.
-    if (_now != null &&
-        t.isBefore(_now!.subtract(const Duration(minutes: 1)))) {
+    if (_now != null && t.isBefore(_now!.subtract(_lateBy))) {
+      final from = _backFrom;
+      if (from == null || t.isBefore(from)) {
+        _backFrom = t;
+        return;
+      }
+      if (t.difference(from) < _clockBackAfter) return;
+      // Часы и правда переставлены: прежние показания к новым строкам не
+      // относятся.
       _last.clear();
       _nextSample = null;
       _dcUntil = null;
       _dc = false;
     }
+    _backFrom = null;
     _now = t;
     final day = _days.putIfAbsent(batteryDayKey(t), () => _Day(s.id))
       ..lastId = s.id;

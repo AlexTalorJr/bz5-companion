@@ -357,7 +357,7 @@ class AutostartService : Service() {
                 nm.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_ID,
-                        "BZ5 Companion autostart",
+                        "BZ Companion autostart",
                         NotificationManager.IMPORTANCE_MIN
                     ).apply { setShowBadge(false) }
                 )
@@ -387,7 +387,7 @@ class AutostartService : Service() {
         )
         return builder
             .setSmallIcon(applicationInfo.icon)
-            .setContentTitle("BZ5 Companion")
+            .setContentTitle("BZ Companion")
             .setContentText(
                 if (headless) {
                     // v0.1.74+173: прежний текст «нажмите, чтобы
