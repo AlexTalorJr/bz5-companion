@@ -73,7 +73,6 @@
 0.2.57+256 driver_trip
 0.2.57+256 history
 0.2.57+256 history_hint
-0.2.57+256 history_hint_later
 0.2.57+256 settings_screen
 0.2.57+256 status_faults
 0.2.57+256 trends
