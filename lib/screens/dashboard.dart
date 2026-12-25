@@ -76,8 +76,12 @@ class _NotConnected extends StatelessWidget {
   // Then "connect over BT" is a lie (the user picked HAL), so show a
   // HAL-stream message + sync-disabled icon — mirrors dashboard_wide's
   // _NotConnectedHero.
-  const _NotConnected({this.halDead = false});
+  // v0.2.57+256: phone — телефон без единого снимка: человек только что
+  // поставил приложение и про адаптер может не знать. Говорим, откуда
+  // вообще берутся данные, а не «адаптер не подключен».
+  const _NotConnected({this.halDead = false, this.phone = false});
   final bool halDead;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -87,20 +91,30 @@ class _NotConnected extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(halDead ? Icons.sync_disabled : Icons.bluetooth_disabled,
+            Icon(
+                halDead
+                    ? Icons.sync_disabled
+                    : phone
+                        ? Icons.directions_car_outlined
+                        : Icons.bluetooth_disabled,
                 size: 80, color: context.colors.fg.grey),
             const SizedBox(height: 24),
             Text(
-                halDead
-                    ? S.of('settings.datasource.hal_unavailable')
-                    : S.of('common.not_connected_title'),
+                S.of(halDead
+                    ? 'settings.datasource.hal_unavailable'
+                    : phone
+                        ? 'dash.phone_start_title'
+                        : 'common.not_connected_title'),
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
             Text(
-                halDead
-                    ? S.of('datasource.hal_dead_hint')
-                    : S.of('dash.find_hint'),
-                textAlign: TextAlign.center),
+                S.of(halDead
+                    ? 'datasource.hal_dead_hint'
+                    : phone
+                        ? 'dash.phone_start'
+                        : 'dash.find_hint'),
+                textAlign: phone ? TextAlign.start : TextAlign.center),
           ],
         ),
       ),
@@ -284,7 +298,7 @@ class _BlockedBodyState extends State<_BlockedBody> {
           return const SizedBox.shrink();
         }
         final s = snap.data;
-        if (s == null) return _NotConnected(halDead: widget.halDead);
+        if (s == null) return _NotConnected(halDead: widget.halDead, phone: true);
         return _StaleDashboard(data: s, onRefresh: _refreshNow);
       },
     );
@@ -477,7 +491,7 @@ class _StaleDashboard extends StatelessWidget {
               color: context.colors.fg.blue,
               label: S.of('dash.odometer_s'),
               value: data.odoRow?.odometer != null
-                  ? '${data.odoRow!.odometer!.toStringAsFixed(1)} km'
+                  ? '${data.odoRow!.odometer!.toStringAsFixed(1)} ${U.km}'
                   : '—',
               sub: data.odoRow?.odometer != null
                   ? _relTime(data.odoRow!.capturedAt)
@@ -625,7 +639,6 @@ class _Connected extends StatelessWidget {
     // HAL (dongle-free), else OBD2. Invisible substitution like speed/SOC.
     final rangeKm = hal.useHalForRange ? hal.halRangeKm : svc.rangeEstimateKm;
     final tripEnergy = svc.tripEnergyKwh;
-    final cycles = svc.cycleCount;
     // v0.1.29+2: primary live pack V = sum-of-cells avg × N (BMS cell count).
     // Synchronised with wide dashboard's hero panel. hvBusV and platform
     // nominal kept as fallbacks only — both proven unreliable under load
@@ -849,37 +862,30 @@ class _Connected extends StatelessWidget {
             _MetricCard(
               icon: Icons.bolt,
               color: context.colors.fg.yellowAccent,
-              label: 'Pack V',
+              label: S.of('dash.pack_v'),
               value: packFromCells != null
-                  ? '${packFromCells.toStringAsFixed(1)} V'
+                  ? '${packFromCells.toStringAsFixed(1)} ${U.v}'
                   : hvBus != null
-                      ? '${hvBus.toStringAsFixed(1)} V*'
+                      ? '${hvBus.toStringAsFixed(1)} ${U.v}*'
                       : packV != null
-                          ? '${packV.toStringAsFixed(1)} V*'
+                          ? '${packV.toStringAsFixed(1)} ${U.v}*'
                           : '—',
             ),
             _MetricCard(
               icon: Icons.speed,
               color: context.colors.fg.blue,
               label: S.of('dash.odometer_s'),
-              value: odo != null ? '${odo.toStringAsFixed(1)} km' : '—',
+              value: odo != null ? '${odo.toStringAsFixed(1)} ${U.km}' : '—',
             ),
-            // v0.1.29+8: Cycles and Gear are hidden on tall layout —
-            // Gear is shown inside _TallSocCard as a P/D/R/N badge,
-            // and Cycles wasn't critical enough to justify duplication.
-            // Phone layout keeps both (existing UX).
-            if (!useTallLayout)
-              _MetricCard(
-                icon: Icons.refresh,
-                color: context.colors.fg.purpleAccent,
-                label: 'Cycles',
-                value: cycles != null ? '$cycles' : '—',
-              ),
+            // v0.1.29+8: Gear is hidden on tall layout — it is shown
+            // inside _TallSocCard as a P/D/R/N badge. v0.2.57+256: плитки
+            // «Cycles» нет: счётчик машины стоит на месте месяцами и не
+            // равен циклам батареи.
             if (!useTallLayout)
               _MetricCard(
                 icon: Icons.directions_car,
                 color: _gearColor(context.colors, gear, parkingEngaged, isCharging),
-                label: 'Gear',
+                label: S.of('dash.gear'),
                 // v5: правильный mapping 1=P, 2=R, 3=N, 4=D
                 value: _gearStr(gear),
               ),
@@ -892,8 +898,8 @@ class _Connected extends StatelessWidget {
               _MetricCard(
                 icon: Icons.speed,
                 color: context.colors.fg.cyanAccent,
-                label: 'Speed',
-                value: '${vehicleSpeed.toStringAsFixed(0)} km/h',
+                label: S.of('dash.speed'),
+                value: '${vehicleSpeed.toStringAsFixed(0)} ${U.kmh}',
               ),
             // v0.1.29+36: live pack power (+33 data layer). Discharge is
             // shown blue (energy leaving), regen green (energy returning),
@@ -1130,7 +1136,7 @@ class _SocCard extends StatelessWidget {
                         Text(S.of('dash.range_s'),
                             style: TextStyle(
                                 fontSize: 11, color: context.colors.fg.grey)),
-                        Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
+                        Text(rangeKm == null ? '— ${U.km}' : '${rangeKm!.toInt()} ${U.km}',
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w400)),
                       ],
                     ),
@@ -1366,8 +1372,8 @@ class _ChargingBanner extends StatelessWidget {
     // Compact live line: current · voltage · battery temp, present parts
     // only (honesty — no dashes for dead values).
     final liveParts = <String>[
-      if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} A',
-      if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} V',
+      if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} ${U.a}',
+      if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} ${U.v}',
       if (batteryTempC != null) tempText(batteryTempC!),
     ];
     final liveLine = liveParts.isEmpty ? null : liveParts.join(' · ');
@@ -1391,7 +1397,7 @@ class _ChargingBanner extends StatelessWidget {
                               letterSpacing: 1.5, color: context.colors.fg.amber)),
                       Text(
                           power > 0.1
-                              ? '${power.toStringAsFixed(1)} kW'
+                              ? '${power.toStringAsFixed(1)} ${U.kw}'
                               : S.of('dash.connected'),
                           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
                     ],
@@ -1465,7 +1471,7 @@ class _ChargingBanner extends StatelessWidget {
                       style: TextStyle(fontSize: 13, color: context.colors.fg.grey)),
                   // v0.2.37+236: один знак, как на экране зарядки (счётчик
                   // 0x2D0 идёт шагом 0.1 кВт·ч).
-                  Text('${chargedSession!.toStringAsFixed(1)} kWh',
+                  Text('${chargedSession!.toStringAsFixed(1)} ${U.kwh}',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                 ],
               ),
@@ -1476,11 +1482,7 @@ class _ChargingBanner extends StatelessWidget {
     );
   }
 
-  String _fmtHours(double h) {
-    final hours = h.floor();
-    final mins = ((h - hours) * 60).round();
-    return '${hours}h ${mins}m';
-  }
+  String _fmtHours(double h) => etaText(h * 3600);
 }
 
 class _TripCard extends StatelessWidget {
@@ -1526,7 +1528,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.56+255';
+const String _kDiagVersion = 'v0.2.57+256';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the
@@ -1774,9 +1776,9 @@ class _PowerCardState extends State<_PowerCard> {
     return _MetricCard(
       icon: shownDir == -1 ? Icons.battery_charging_full : Icons.bolt,
       color: _flowColor(context.colors, shownDir),
-      label: shownDir == -1 ? 'Regen' : 'Power',
+      label: S.of(shownDir == -1 ? 'drv.regen' : 'drv.power'),
       value: shownPower != null
-          ? '${shownPower.abs().toStringAsFixed(1)} kW'
+          ? '${shownPower.abs().toStringAsFixed(1)} ${U.kw}'
           : '—',
       stale: showHeld,
     );
@@ -1841,7 +1843,7 @@ class _ConsumptionCardState extends State<_ConsumptionCard> {
       icon: Icons.eco,
       color: (shown != null && shown < 0) ? context.colors.fg.green : context.colors.fg.tealAccent,
       label: S.of('dash.consumption_s'),
-      value: shown != null ? '${shown.abs().toStringAsFixed(0)} Wh/km' : '—',
+      value: shown != null ? '${shown.abs().toStringAsFixed(0)} ${U.whkm}' : '—',
       stale: showHeld,
     );
   }
@@ -1899,10 +1901,10 @@ class _CellsSummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _MiniStat('Min', '$lo mV'),
-                _MiniStat('Avg', '${avg.toInt()} mV'),
-                _MiniStat('Max', '$hi mV'),
-                _MiniStat('Δ', '$spreadDisplay mV', color: quality.color),
+                _MiniStat(S.of('cells.min_v'), '$lo ${U.mv}'),
+                _MiniStat(S.of('cells.avg_v'), '${avg.toInt()} ${U.mv}'),
+                _MiniStat(S.of('cells.max_v'), '$hi ${U.mv}'),
+                _MiniStat('Δ', '$spreadDisplay ${U.mv}', color: quality.color),
               ],
             ),
             const SizedBox(height: 12),

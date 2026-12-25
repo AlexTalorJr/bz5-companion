@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
@@ -81,10 +82,10 @@ class _TrendsScreenState extends State<TrendsScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: SegmentedButton<_Window>(
-            segments: const [
-              ButtonSegment(value: _Window.d30, label: Text('30d')),
-              ButtonSegment(value: _Window.y1, label: Text('1y')),
-              ButtonSegment(value: _Window.all, label: Text('all')),
+            segments: [
+              ButtonSegment(value: _Window.d30, label: Text(S.of('trends.w30'))),
+              ButtonSegment(value: _Window.y1, label: Text(S.of('trends.w365'))),
+              ButtonSegment(value: _Window.all, label: Text(S.of('trends.wall'))),
             ],
             selected: {_window},
             onSelectionChanged: (s) => setState(() => _window = s.first),
@@ -270,8 +271,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
             ? '—'
             : S
                 .of('trends.avg_regen_period_fmt')
-                .replaceFirst('{x}', avgRegen.toStringAsFixed(1))
-                .replaceFirst('{n}', '${agg.regenSharePerPeriod.length}')) +
+                .replaceFirst('{x}', avgRegen.toStringAsFixed(1))) +
         coverageSuffix;
 
     // v0.1.31+130 SOH combo footer: Ah-method "was → now" when the history
@@ -340,7 +340,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           subtitle: S.of('trends.cumulative_dist_sub'),
           points: agg.cumulativeOdometer,
           color: context.colors.fg.lightBlueAccent,
-          unit: S.of('trends.km'),
+          unit: U.km,
           // v0.1.32+131: curved. _LineCard draws with
           // preventCurveOverShooting + 0.25 smoothness, so a monotone
           // series stays monotone — the daily "staircase" softens into
@@ -373,7 +373,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
           subtitle: S.of('trends.cons_by_period_sub'),
           bars: agg.consumptionPerPeriod,
           color: context.colors.fg.tealAccent,
-          unit: S.of('trends.kwh100'),
+          unit: U.kwh100,
           bucket: bucket,
           footer: consFooter,
         ),

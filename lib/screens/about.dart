@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/strings.dart';
 import '../theme/app_colors.dart';
 import 'dashboard.dart' show kAppVersion;
+import 'release_notes.dart';
 
 /// About screen: app identity, disclaimer and the APP info card (which
 /// doubles as the 15-tap Advanced unlock). v0.1.32+131: the development
@@ -32,6 +33,8 @@ class AboutScreen extends StatelessWidget {
         // not in the constructor).
         children: const [
           _IntroCard(),
+          SizedBox(height: 16),
+          _NewsCard(),
           SizedBox(height: 16),
           _DisclaimerCard(),
           SizedBox(height: 16),
@@ -71,6 +74,28 @@ class _IntroCard extends StatelessWidget {
                   fontSize: 13, color: context.colors.fg.white70, height: 1.4),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// v0.2.57+256: вход в список изменений (l10n/release_notes.dart).
+class _NewsCard extends StatelessWidget {
+  const _NewsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: Icon(Icons.new_releases_outlined,
+            color: context.colors.fg.lightBlueAccent),
+        title: Text(S.of('about.news')),
+        subtitle: Text(S.of('about.news_sub')),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ReleaseNotesScreen()),
         ),
       ),
     );
@@ -196,7 +221,7 @@ class _AppInfoCardState extends State<_AppInfoCard> {
               _SpecRow(S.of('about.spec.source'),
                   'github.com/AlexTalorJr/bz5-companion'),
               _SpecRow(S.of('about.spec.license'), 'Apache-2.0'),
-              _SpecRow(S.of('about.spec.hardware'), 'OBD2 Bluetooth adapter'),
+              _SpecRow(S.of('about.spec.hardware'), S.of('about.hardware_value')),
             ],
           ),
         ),

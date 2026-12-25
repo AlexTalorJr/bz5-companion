@@ -36,6 +36,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -82,6 +83,9 @@ Future<void> pumpGolden(
   addTearDown(tester.view.reset);
   final previous = S.locale;
   S.locale = 'ru';
+  // v0.2.57+256: русские названия месяцев, как в main(). Раньше их грузил
+  // каждый файл сам, и файл без этой строки падал на первой дате.
+  await initializeDateFormatting('ru');
   addTearDown(() => S.locale = previous);
   Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,

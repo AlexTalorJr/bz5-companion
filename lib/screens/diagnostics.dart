@@ -395,7 +395,7 @@ class _EcuResultTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Errors:',
+                    Text(S.of('dtc.errors'),
                         style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
                     ...result.errors.map((e) => Padding(
                           padding: const EdgeInsets.only(left: 8, top: 2),

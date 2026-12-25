@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/locale_service.dart';
 import '../services/theme_service.dart';
@@ -251,7 +252,7 @@ class _ThemePreview extends StatelessWidget {
                               color: c.fg.white,
                               fontSize: 15,
                               fontWeight: FontWeight.w600)),
-                      Text(S.of('settings.appearance.preview_unit'),
+                      Text(U.kwh100,
                           style: TextStyle(color: c.fg.grey, fontSize: 11)),
                     ],
                   ),

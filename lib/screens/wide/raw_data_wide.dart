@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/locale_service.dart';
 import '../../theme/app_colors.dart';
+import '../sweep.dart';
 
 /// v0.1.4: Raw Data screen for head unit.
 ///
@@ -431,20 +432,14 @@ class _DiagnosticsPanel extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             FilledButton.icon(
-              onPressed: canRun ? () => _showSoonSnackbar(context) : null,
+              onPressed: canRun ? () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SweepScreen()),
+                      ) : null,
               icon: const Icon(Icons.play_arrow),
               label: Text(S.of('raw.run_sweep')),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showSoonSnackbar(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(S.of('raw.coming_soon')),
       ),
     );
   }

@@ -19,6 +19,14 @@ SpreadQuality spreadQuality(AppColors colors, num? mv, double? socPct) {
         color: colors.fg.white70
       ),
     SpreadLevel.usual => (label: S.of('spread.usual'), color: colors.fg.green),
+    SpreadLevel.usualLow => (
+        label: S.of('spread.usual_low'),
+        color: colors.fg.white70
+      ),
+    SpreadLevel.usualFull => (
+        label: S.of('spread.usual_full'),
+        color: colors.fg.white70
+      ),
     SpreadLevel.raised => (
         label: S.of('spread.raised'),
         color: colors.fg.orange

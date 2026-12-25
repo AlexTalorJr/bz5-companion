@@ -234,7 +234,7 @@ class _PowerCardState extends State<_PowerCard> {
     // Current scale readout so the auto-zoom stays honest — the driver
     // can always see what full-deflection means right now.
     final String scaleLabel =
-        '+${hist.dischargeScale.round()} / −${hist.regenScale.round()} kW';
+        '+${hist.dischargeScale.round()} / −${hist.regenScale.round()} ${U.kw}';
 
     return Card(
       child: Padding(
@@ -279,7 +279,7 @@ class _PowerCardState extends State<_PowerCard> {
                     const SizedBox(width: 6),
                     Padding(
                       padding: EdgeInsets.only(bottom: 7),
-                      child: Text('kW',
+                      child: Text(U.kw,
                           style:
                               TextStyle(fontSize: 18, color: context.colors.fg.grey)),
                     ),
@@ -624,8 +624,8 @@ class _SocCard extends StatelessWidget {
                       child: Text(
                           [
                             rangeKm == null
-                                ? '~ — km'
-                                : '~ ${rangeKm.toInt()} km',
+                                ? '— ${U.km}'
+                                : '${rangeKm.toInt()} ${U.km}',
                             if (remaining != null) remaining,
                           ].join(' · '),
                           style: TextStyle(
@@ -702,15 +702,15 @@ class _BottomStatusStrip extends StatelessWidget {
     final hasTrip = svc.currentTripId != null;
     final batTempStr = (() {
       if (hal.useHalForBatteryTemp && hal.halBatteryTempC != null) {
-        return 'Bat ${tempText(hal.halBatteryTempC!)}';
+        return '${S.of('drv.bat_s')} ${tempText(hal.halBatteryTempC!)}';
       }
       if (hasTrip &&
           svc.tripMinTempC != null &&
           svc.tripMaxTempC != null) {
-        return 'Bat ${tempRange(svc.tripMinTempC!, svc.tripMaxTempC!)}';
+        return '${S.of('drv.bat_s')} ${tempRange(svc.tripMinTempC!, svc.tripMaxTempC!)}';
       }
       final cur = svc.readNumeric('790', '002F');
-      return cur != null ? 'Bat ${tempText(cur)}' : 'Bat —';
+      return cur != null ? '${S.of('drv.bat_s')} ${tempText(cur)}' : '${S.of('drv.bat_s')} —';
     })();
     // v0.1.29+75: motor / inverter temps moved OUT of this ambient strip
     // into HalExtrasPanel (the HAL trip-split half). Bat stays here — it is
@@ -756,11 +756,11 @@ class _BottomStatusStrip extends StatelessWidget {
             Text(batTempStr),
             const _Sep(),
             Text(odo != null
-                ? '${S.of('drv.odo')} ${odo.toStringAsFixed(1)} km'
+                ? '${S.of('drv.odo')} ${odo.toStringAsFixed(1)} ${U.km}'
                 : '${S.of('drv.odo')} —'),
             const _Sep(),
             Text(spread != null
-                ? '${S.of('drv.cell_spread')} ${spread.abs().round()} mV'
+                ? '${S.of('drv.cell_spread')} ${spread.abs().round()} ${U.mv}'
                 : '${S.of('drv.cell_spread')} —'),
           ],
         ),

@@ -48,6 +48,26 @@ class S {
     'common.ok': 'OK',
     // v0.2.53+252: журнал зарядок, тарифы, регистрация на голове, лимиты.
     'common.when_parked': 'Available when parked',
+    'u.km': 'km',
+    'u.kmh': 'km/h',
+    'u.kwh': 'kWh',
+    'u.kw': 'kW',
+    'u.mv': 'mV',
+    'u.v': 'V',
+    'u.a': 'A',
+    'u.ah': 'Ah',
+    'u.mohm': 'MΩ',
+    'u.nm': 'Nm',
+    'u.rpm': 'rpm',
+    'u.whkm': 'Wh/km',
+    'u.kwh100': 'kWh/100 km',
+    'u.kwh100s': 'kWh/100',
+    'u.h': 'h',
+    'u.min': 'min',
+    'u.s': 's',
+    'u.mb': 'MB',
+    'u.kb': 'KB',
+    'common.refresh': 'Refresh',
     'pass.title': 'Battery passport',
     'pass.car_unknown': 'Car model not known',
     'pass.made': 'Made on {date}',
@@ -60,13 +80,6 @@ class S {
     'pass.battery_made_type': 'Battery made on: {date}, type {type}',
     'pass.battery_type': 'Battery type: {type}',
     'pass.type_other': 'other',
-    'pass.u.mv': 'mV',
-    'pass.u.v': 'V',
-    'pass.u.kw': 'kW',
-    'pass.u.kwh': 'kWh',
-    'pass.u.ah': 'Ah',
-    'pass.u.mohm': 'MΩ',
-    'pass.u.km': 'km',
     'pass.disclaimer':
         'Made by the app from the car\'s data. This is not a service '
         'report and not a manufacturer\'s warranty.',
@@ -337,7 +350,6 @@ class S {
     'settings.section.connection': 'Connection',
     'settings.datasource.title': 'Where data comes from',
     'settings.datasource.subtitle': 'Where live values come from',
-    'settings.datasource.auto': 'Auto (prefer HAL, fall back to OBD2)',
     'settings.datasource.hal': 'From the car',
     'settings.datasource.obd2': 'Through the adapter',
     'settings.datasource.hal_unavailable': 'Car data is not available right now',
@@ -355,14 +367,14 @@ class S {
     'settings.datasource.hal_no_platform':
         'On this device only the adapter is available',
     'datasource.hal_dead_hint':
-        'HAL stream is down — Settings → switch to OBD2, or restart the app',
+        'No data from the car. Restart the app or choose the adapter '
+        'in Settings',
     'settings.section.cost': 'Cost',
     'settings.section.vehicle': 'Vehicle',
     'settings.section.app': 'App',
     'settings.section.language': 'Язык / Language',
 
     // Settings — connection
-    'settings.adapter.not_connected': 'Not connected',
     'settings.autoconnect.title': 'Auto-connect at startup',
     'settings.autoconnect.subtitle':
         'Connect to the remembered adapter when the app starts',
@@ -370,7 +382,8 @@ class S {
     'settings.scan.start': 'Find adapter',
     'settings.scan.reconnect_last': 'Reconnect to last adapter',
     'settings.disconnect': 'Disconnect',
-    'settings.connected_snack': 'Connected! Switch to Dashboard',
+    'settings.connected_snack':
+        'Connected. Data will appear on the main screen',
     // v0.1.29+110: localized connection plaque (was raw enum names)
     'settings.conn.connected': 'Connected',
     'settings.conn.connecting': 'Connecting…',
@@ -409,28 +422,32 @@ class S {
     'settings.appearance.no_location': 'No location, the current theme is kept',
     'settings.appearance.locating': 'Getting the location…',
     'settings.appearance.allow_location': 'Allow location',
-    'settings.appearance.preview_unit': 'kWh/100 km',
 
     // About — hidden Advanced unlock (v0.1.29+59)
     'about.title': 'About',
-    'about.adv.progress': '{n} taps to unlock Advanced',
-    'about.adv.unlocked': 'Advanced tools unlocked — see Settings',
+    'about.adv.progress': '{n} more taps to open the developer tools',
+    'about.adv.unlocked': 'Developer tools are open, see Settings',
     // About — body strings (v0.1.45+144: were hardcoded EN in about.dart,
     // now localizable). App name 'BZ Companion' stays untranslated (proper
     // noun); 'OBD2 Bluetooth adapter' value stays EN (adapter name rule).
     'about.intro.body':
-        'Companion app for Toyota/BYD EVs. Reads vehicle telemetry to '
-        'monitor battery health, trips and charging.',
-    'about.disclaimer.label': 'DISCLAIMER',
+        'A companion app for Toyota bZ5 and bZ3. Shows battery '
+        'health, trips, consumption and charging from the car\'s own '
+        'data.',
+    'about.disclaimer.label': 'PLEASE NOTE',
     'about.disclaimer.body':
         'This is not an official Toyota or BYD product. Readings are '
-        'informational and may be inaccurate — do not rely on them for '
-        'safety-critical decisions or warranty discussions.',
+        'for information and may be inaccurate. Do not rely on them '
+        'for anything related to safety or warranty.',
     'about.app.label': 'APP',
     'about.spec.version': 'Version',
     'about.spec.source': 'Source code',
     'about.spec.license': 'License',
     'about.spec.hardware': 'Hardware',
+    'about.hardware_value':
+        'Car screen of bZ5 or bZ3, or an OBD2 Bluetooth adapter',
+    'about.news': 'What\'s new',
+    'about.news_sub': 'The list of changes by version',
 
     // Settings — cost
     'settings.cost.per_kwh.title': 'Cost per kWh',
@@ -454,27 +471,30 @@ class S {
     'dialog.currency.quick': 'Quick pick:',
 
     // Settings — vehicle
-    'settings.dtc.title': 'Diagnostics (DTC)',
-    'settings.dtc.subtitle': 'Read trouble codes from all ECUs (read-only)',
+    'settings.dtc.title': 'Error codes (DTC)',
+    'settings.dtc.subtitle':
+        'Read the car\'s error codes through an adapter (read only)',
     'settings.about.title': 'About',
-    'settings.about.subtitle': 'App info, license, disclaimer',
+    'settings.about.subtitle': 'What\'s new, version, license',
 
     // Settings — data
     'settings.data.title': 'Data & Export',
     'settings.data.subtitle':
-        'Export trips/snapshots/samples to USB or cloud, clear data',
+        'Archive for a USB stick, restore from an archive, cleanup',
 
     // Settings — advanced
     'settings.advanced.title': 'Advanced',
-    'settings.advanced.subtitle': 'Research and app-diagnostic tools',
-    'settings.rawdata.subtitle': 'Live DID table + diagnostics sweep (wide view)',
+    'settings.advanced.subtitle': 'Developer tools',
+    'settings.rawdata.subtitle':
+        'All values that are being read, as they come',
     'settings.ecu.subtitle': 'DID registry across all ECUs, live values',
-    'settings.sweep.subtitle': 'In-car ECU probe — presets and custom ranges',
-    'settings.livelog.subtitle': 'Time-series polling, up to 7 DIDs at once',
-    'settings.polldiag.subtitle': 'Pack current read counters, gaps, null rate',
+    'settings.sweep.subtitle':
+        'Search for readable values in the car\'s units',
+    'settings.livelog.subtitle': 'Record up to 7 values over time',
+    'settings.polldiag.subtitle': 'How steadily the battery current is read',
     'settings.appdiag.title': 'App log & sync state',
     'settings.appdiag.subtitle':
-        'debugPrint ring buffer + CloudSync internals (dev)',
+        'What the app has been doing, state of the cloud',
     'settings.hal.subtitle': 'Native BYD HAL probe — status, subscriptions, logs',
     // v0.1.73+172 — install path (Advanced). Technical row labels on
     // the screen itself stay untranslated by project rule; only chrome
@@ -482,7 +502,7 @@ class S {
     // v0.1.74+173 — autostart switch (Advanced, head unit only).
     'settings.autostart.title': 'App autostart',
     'settings.autostart.sub':
-        'Raise the app by itself when the head unit wakes',
+        'Start the app by itself when the car\'s screen wakes up',
     // v0.1.94+193 — the real three states. «Not decided» is not «off»:
     // the next launch on the head unit arms it, and the owner has said
     // nothing either way.
@@ -627,14 +647,13 @@ class S {
     'pairing.expires_in': 'Code valid for',
     'pairing.paired_fresh': 'Paired. Restoring history…',
     'pairing.paired_live': 'Paired! Device attached to the account.',
-    'pairing.restore_status': 'Restore',
     'pairing.expired': 'The code expired (5 min). Get a new one.',
     'pairing.error': 'Pairing failed',
     'pairing.retry': 'Try again',
     'common.done': 'Done',
 
     // Cloud backup card
-    'cloud.title': 'Cloud backup',
+    'cloud.title': 'Cloud',
     'cloud.intro':
         'Trips, charges and the battery history are kept in the cloud '
         'and come back after the app is reinstalled or on another '
@@ -645,13 +664,14 @@ class S {
     'cloud.unknown_vehicle': '(unknown vehicle)',
     'cloud.last_sync': 'Last sync',
     'cloud.never': 'never',
-    'cloud.pending': 'Pending: {t} trips, {s} snapshots, {w} sweeps, '
-        '{l} live-logs',
+    'cloud.pending':
+        'Waiting to be sent: {t} trips, {s} battery records, {w} '
+        'scans, {l} polling sessions',
     'cloud.unsent_warning': 'Not sent to the cloud: {t} trips, {s} '
         'snapshots. Do not uninstall the app until they are sent.',
     'cloud.sync_now': 'Sync now',
-    'cloud.force_resync': 'Force full resync',
-    'cloud.backup_token': 'Backup token',
+    'cloud.force_resync': 'Send everything again',
+    'cloud.backup_token': 'Save token',
     'cloud.last_restore': 'Last restore',
     // Cloud status labels
     'cloud.status.not_set_up': 'Not set up',
@@ -660,12 +680,13 @@ class S {
     'cloud.status.caught_up': 'Caught up, scheduled',
     'cloud.status.syncing': 'Syncing…',
     'cloud.status.error': 'Error — retrying',
-    'cloud.status.auth_failed': 'Auth failed — re-register required',
+    'cloud.status.auth_failed':
+        'The server did not accept the sign-in. Sign in again',
     // v0.1.34+133: account approval gate
     'cloud.status.pending_approval': 'Waiting for approval',
     'cloud.status.access_denied': 'Access is closed',
     'cloud.status.suspended': 'Access suspended — data is kept',
-    'dash.account_hint': 'Open Settings \u2192 Cloud for details',
+    'dash.account_hint': 'See Settings \u2192 Cloud services',
     'cloud.status.deletion_pending': 'Account marked for deletion',
     // v0.1.42+141: device whoami (GET /v2/device/me)
     'cloud.device_me.linked': 'Linked to {email}',
@@ -692,14 +713,14 @@ class S {
     'pairing.vehicle_required': 'Select make and model to continue',
     'account.my_vehicle': 'My vehicle',
     // Restore progress lines (inline card)
-    'cloud.restoring.validating': 'Restoring: validating token…',
-    'cloud.restoring.trips': 'Restoring trips: {a} new / {b} fetched',
+    'cloud.restoring.validating': 'Restoring: checking access…',
+    'cloud.restoring.trips': 'Loading trips: {a} new of {b}',
     'cloud.restoring.snapshots':
-        'Restoring snapshots: {a} new / {b} fetched (trips: {c})',
+        'Loading battery history: {a} new of {b} (trips {c})',
     'cloud.restoring.generic': 'Restoring…',
 
     // Cloud setup dialog
-    'cloud.setup.title': 'Cloud backup — Setup',
+    'cloud.setup.title': 'Connect with a token',
     'cloud.setup.intro':
         'For those who were given a setup token. It works only once.',
     'cloud.setup.advanced': 'Advanced',
@@ -714,13 +735,12 @@ class S {
         'Connected to {name}. First sync will run in the background.',
 
     // Force resync dialog
-    'cloud.resync.title': 'Force full resync?',
+    'cloud.resync.title': 'Send everything again?',
     'cloud.resync.body':
-        'This re-uploads every trip, snapshot, sweep and live-log '
-        'from local DB. The bridge will dedupe — old records '
-        'already on the server are not duplicated. Useful after '
-        'a Drift restore. May take a few minutes.',
-    'cloud.resync.confirm': 'Force resync',
+        'All trips, charges and battery history go to the cloud once '
+        'more. Nothing is duplicated there. Useful after a restore '
+        'from an archive. Takes a few minutes.',
+    'cloud.resync.confirm': 'Send',
 
     // Disconnect dialog
     'cloud.disconnect.title': 'Disconnect from the cloud?',
@@ -731,37 +751,29 @@ class S {
 
     // Restore dialog
     'cloud.restore.title': 'Restore from cloud',
-    'cloud.restore.intro': "Paste the previous device's client_token. The bridge "
-        'owner can look this up server-side; it has the form '
-        '<device_id>.<secret>. This will REPLACE the current '
-        'cloud identity — pushes resume under the restored '
-        'device.',
+    'cloud.restore.intro':
+        'Paste the token of your previous device: you saved it with '
+        '"Save token". This device takes over its history and '
+        'continues it.',
     'cloud.restore.rejected': 'Token rejected',
-    'cloud.restore.replace.title': 'Replace cloud identity?',
+    'cloud.restore.replace.title': 'Replace this device\'s connection?',
     'cloud.restore.replace.device': 'Device: {id}',
-    'cloud.restore.replace.body': 'After confirmation:\n'
-        '  • current token is replaced (current registration '
-        'becomes an orphan on the server — ask owner to revoke '
-        'if desired)\n'
-        '  • trips + snapshots are pulled into local Drift '
-        'with dedup\n'
-        '  • push cursors advance past max local id so '
-        'restored rows are not re-uploaded',
+    'cloud.restore.replace.body':
+        'After you confirm:\n  • this device continues the history '
+        'of the previous one\n  • its trips and battery history load '
+        'here, without duplicates\n  • the current connection of '
+        'this device stops being used',
     'cloud.restore.replace.warning':
-        'If you have driven any trips on this install '
-        'since reinstalling the app, those local records '
-        'will stay in the app but will NOT be uploaded '
-        'under the restored identity. (To avoid this, '
-        'restore immediately after reinstall.)',
+        'Trips already recorded here stay on this device but do not '
+        'go to the cloud.',
     'cloud.restore.replace.note':
-        'Sweeps and live-log sessions are NOT restored in '
-        'this version — they remain accessible only via '
-        'admin inspection on the bridge.',
+        'Developer tools records (scans and polling) are not '
+        'restored.',
     'cloud.restore.confirm': 'Restore',
     // Restore progress dialog
-    'cloud.restore.hdr.validating': 'Validating token…',
+    'cloud.restore.hdr.validating': 'Checking access…',
     'cloud.restore.hdr.fetch_trips': 'Fetching trips…',
-    'cloud.restore.hdr.fetch_snapshots': 'Fetching snapshots…',
+    'cloud.restore.hdr.fetch_snapshots': 'Loading battery history…',
     'cloud.restore.hdr.done': 'Restore complete',
     'cloud.restore.hdr.cancelled': 'Restore cancelled',
     'cloud.restore.hdr.error': 'Restore failed',
@@ -787,21 +799,24 @@ class S {
         'Restore failed. Details are in the app log.',
     'cloud.restore.issue.cancelled':
         'Restore from the cloud was stopped. Turn sync on to continue it.',
-    'cloud.restore.line.trips': 'Trips: {a} new / {b} fetched',
-    'cloud.restore.line.snapshots': 'Snapshots: {a} new / {b} fetched',
-    'cloud.restore.done_snack': 'Restore complete: {t} trips, '
-        '{s} snapshots inserted. Cloud sync resumed.',
+    'cloud.restore.line.trips': 'Trips: {a} new of {b}',
+    'cloud.restore.line.snapshots': 'Battery history: {a} new of {b}',
+    'cloud.restore.done_snack':
+        'Restored: {t} trips and {s} battery records. The cloud is '
+        'on again.',
 
     // Backup token dialog
     'cloud.token.none.title': 'No token to back up',
     'cloud.token.none.body':
-        'There is no active client token in secure storage. '
-        'Run Setup or Restore first.',
-    'cloud.token.title': 'Backup client token',
-    'cloud.token.intro': 'Save this token in a password manager. '
-        'The server cannot recover it (sha256-hashed) — '
-        "you'll need it to Restore after a head-unit "
-        'reinstall.',
+        'This device is not connected to the cloud yet. Connect it '
+        'first.',
+    'cloud.token.title': 'Save the device token',
+    'cloud.token.label': 'Device token',
+    'cloud.setup.token_field': 'Setup token',
+    'cloud.setup.server_field': 'Server address',
+    'cloud.token.intro':
+        'Keep this token in a password manager. The server cannot '
+        'show it again. You need it only to restore without an email.',
     'cloud.token.length': 'Length: {n} chars',
     'cloud.token.hide': 'Hide',
     'cloud.token.reveal': 'Reveal',
@@ -809,20 +824,22 @@ class S {
     'cloud.token.copied': 'Token copied to clipboard',
 
     // Bridge diagnostic card
-    'bridge.title': 'Bridge diagnostic',
-    'bridge.intro': 'Allows the bridge owner to push diagnostic commands to this '
-        'device for sweep / live-log / native probe sessions. Uses the '
-        'same registration as Cloud backup above — set that up first. '
-        'Off by default.',
-    'bridge.enable': 'Enable bridge diagnostic',
+    'bridge.title': 'Remote diagnostics',
+    'bridge.intro':
+        'Lets the developer run checks on this device through the '
+        'server: read sensors and poll the car\'s units. Works after '
+        'you sign in to the cloud. Off by default.',
+    'bridge.enable': 'Allow remote diagnostics',
     'bridge.stats': 'Executed: {a}  ·  Rejected: {b}',
     'bridge.last': 'Last: {kind} ({when})',
     'bridge.status.off': 'Off',
-    'bridge.status.register_first': 'Register via Cloud backup first',
+    'bridge.status.register_first': 'Sign in to the cloud first',
     'bridge.status.listening': 'Listening for commands',
     'bridge.status.executing': 'Executing {kind}…',
     'bridge.status.error': 'Error — retrying',
-    'bridge.status.auth_failed': 'Auth failed — re-register via Cloud backup',
+    'bridge.status.auth_failed':
+        'The server did not accept the sign-in. Sign in to the cloud '
+        'again',
 
     // ── v0.1.29+60: driver panels / dashboards ──
     'drv.speed': 'SPEED',
@@ -834,12 +851,13 @@ class S {
     'drv.cell.consumption': 'consumption',
     'drv.cell.duration': 'duration',
     'drv.cell.peak': 'peak speed',
-    'drv.cell.avg_moving': 'avg moving',
     'drv.cell.avg_speed': 'avg speed',
     'drv.calculating': 'calculating…',
     'drv.split_calculating': 'calculating…',
     'drv.power': 'Power',
     'drv.regen': 'Regen',
+    'drv.bat_s': 'Bat',
+    'drv.inv_s': 'Inv',
     'drv.odo': 'Odo',
     'drv.cell_spread': 'Cell spread',
     'drv.hal_extras': 'MOTOR',
@@ -857,8 +875,9 @@ class S {
     'dashw.pause_polling': 'Pause polling',
     'dashw.start_polling': 'Start polling',
     'dash.range': 'RANGE',
-    'dash.packv_live': 'PACK VOLTAGE (LIVE)',
+    'dash.packv_live': 'BATTERY VOLTAGE · NOW',
     'dash.nominal': 'NOMINAL',
+    'dash.hv_bus': 'HV BUS',
     'dash.not_charging': 'Not charging',
     // v0.2.39+238: зарядка на стоянке по остатку BMS, до первой поездки.
     'dash.stored': 'Stored while parked: +{n} kWh',
@@ -867,8 +886,6 @@ class S {
     'dash.this_session': 'THIS SESSION',
     'dash.battery': 'BATTERY',
     'dash.odometer': 'ODOMETER',
-    'dash.cycles': 'CYCLES',
-    'dash.total_energy': 'TOTAL ENERGY',
     'dash.inverter': 'INVERTER',
     'dash.pawl_engaged': 'PAWL ENGAGED',
     'dash.pawl_released': 'PAWL RELEASED',
@@ -876,8 +893,8 @@ class S {
     'dash.pawl_released_sub': 'mechanical lock disengaged',
     'dash.pawl_engaged_long': 'Parking pawl engaged',
     'dash.pawl_released_long': 'Parking pawl released',
-    'dash.pack_extremes_loading': 'Pack extremes: loading…',
-    'dash.pack_extremes': 'PACK EXTREMES (across {n} cells)',
+    'dash.pack_extremes_loading': 'Cells: loading…',
+    'dash.pack_extremes': 'LOWEST AND HIGHEST OF {n} CELLS',
     'dash.cell_n': 'cell #{n}',
     'dash.cell_dash': 'cell #—',
     'dash.modules_hdr': '{n} MODULES · MIN..MAX mV · TEMP',
@@ -886,6 +903,12 @@ class S {
     'dash.max_hdr': 'MAX',
     'dash.no_temp': 'no temp',
     'dash.find_hint': 'Settings → Find adapter',
+    'dash.phone_start':
+        'A phone gets the car\'s data in two ways:\n\n• the app is '
+        'installed on the car\'s screen and both devices are in the '
+        'cloud: Settings → Cloud services\n\n• through an OBD2 '
+        'Bluetooth adapter: Settings → Find adapter',
+    'dash.phone_start_title': 'No data from the car yet',
     // v0.1.40+139: phone stale dashboard (last known snapshot cards).
     'dash.stale.title': 'Last known state',
     'dash.stale.updated': 'Updated {age}',
@@ -893,9 +916,12 @@ class S {
     'dash.stale.batt_temp': 'Battery °C',
     'dash.cells_title': 'Cells',
     'dash.range_s': 'Range',
-    'dash.range_inline': 'Range ~{n} km',
+    'dash.range_inline': 'Range {n} km',
     'dash.battery_s': 'Battery',
     'dash.odometer_s': 'Odometer',
+    'dash.pack_v': 'Battery voltage',
+    'dash.gear': 'Gear',
+    'dash.speed': 'Speed',
     'dash.eta100': 'ETA to 100%',
     // v0.1.44+143: charging-banner session stats.
     'dash.eta80': 'ETA to 80%',
@@ -908,11 +934,13 @@ class S {
 
     'cells.tab_balance': 'Cells balance',
     'cells.tab_thermal': 'Thermal',
-    'cells.empty': 'No data. Connect to the car.',
+    'cells.empty': 'No data from the car yet',
     'spread.usual': 'normal',
     'spread.raised': 'above usual',
     'spread.high': 'have it checked',
     'spread.unrated': 'not rated',
+    'spread.usual_low': 'low charge, this is usual',
+    'spread.usual_full': 'full charge, this is usual',
     'spread.edge_note':
         'A nearly empty or nearly full battery always shows a larger spread.',
     'cells.balance_fmt': 'Spread: {q}',
@@ -924,18 +952,20 @@ class S {
     'cells.modules_hdr': '{m} MODULES · {c} CELLS TOTAL',
     'cells.no_temp_sensor': 'no temp sensor',
     // v0.1.29+102: HAL cumulative balance (BMS min/max pair, dongle-free).
-    'cells.hal_cumulative_note':
-        'Pack minimum and maximum cell voltage.',
     'cells.min_v': 'Min',
     'cells.max_v': 'Max',
-    'cells.pack_temp': 'Pack temp',
+    'cells.avg_v': 'Avg',
+    'cells.range_hdr': 'RANGE',
+    'cells.minmax_hdr': 'MIN…MAX, mV · Δ',
+    'cells.pack_temp': 'Battery temp',
     // v0.1.43+142 §1
     'cells.insulation': 'Insulation',
     // v0.1.29+108: honest BZ3 battery-state screen (dongle-free). Title no
     // longer promises a per-cell picture we can't deliver without a dongle.
     'cells.tab_state': 'Battery state',
     'cells.state_intro':
-        'Live battery summary. Per-cell voltages need an adapter.',
+        'What the car reports right now. The voltage of every single '
+        'cell is visible only through an adapter.',
     'cells.spread_bar': 'Cell voltage spread',
     'cells.soc': 'SOC',
     'cells.soh': 'SOH',
@@ -944,38 +974,19 @@ class S {
     'hist.hdr': 'HISTORY',
     'hist.tab_trips': 'Trips',
     'hist.tab_trends': 'Trends',
-    'hist.tab_measure': 'Measure',
 
     // v0.1.52+151 «Замеры» — speed profile + 0–100
-    'measure.status_idle': 'No session',
-    'measure.status_running': 'recording',
-    'measure.status_stopped': 'stopped, can be saved',
-    'measure.min': 'min',
-    'measure.bands': 'bands',
     'measure.chart_title': 'Consumption per speed band',
-    'measure.no_data':
-        'No bands yet. Hold a steady speed between 40 and 180 km/h and '
-            'they will appear',
-    'measure.kwh100': 'kWh/100 km',
-    'measure.range_suffix': 'km per charge',
-    'measure.m': 'm',
     'measure.s': 's',
     'measure.z100_title': '0–100 runs',
-    'measure.z100_best': 'Best',
-    'measure.z100_none':
-        'No 0–100 runs yet. Only runs that reach a real 100 are counted',
     'measure.z100_sec': 's',
     'measure.band': 'Band',
     // v0.1.94+193 — the band's real window, derived from
     // kBandHalfWidthKmh. Six km/h out of every ten belong to no band, and
     // without this line a stalled bar reads as a broken instrument.
     'measure.band_window': '{lo}–{hi} km/h',
-    'measure.cold_pack': 'cold battery',
-    'measure.temp_passport': 'Battery temperature: min / avg / max',
     'measure.sleep_note':
         'While the head unit screen is asleep, nothing is measured',
-    'measure.maturing': 'Bands maturing',
-    'measure.of': 'of',
     // +163 «Замеры по контракту, заход A»: статус-чип §6.2, карточки
     // полос §6.1, пустые состояния 2d/3d, 0–100 §6.6, намерение п.6.
     'measure.chip_rec': 'Recording, {v} km/h',
@@ -1054,7 +1065,6 @@ class S {
     'atlas.title': 'Atlas',
     'atlas.months_full': 'January,February,March,April,May,June,July,'
         'August,September,October,November,December',
-    'atlas.kmh': 'km/h',
     'atlas.snap_one': 'reading',
     'atlas.snap_few': 'readings',
     'atlas.snap_many': 'readings',
@@ -1063,10 +1073,6 @@ class S {
     'atlas.pending_note': 'A dashed cell with a number has already earned '
         'its two minutes. It becomes a full cell when the drive ends',
     'measure.intent_title': 'On the next drive',
-    'measure.intent_at': 'at outside temperature',
-    'measure.intent_note': 'Steady time in this cell continues from the '
-        'last drive. No seconds and no percentages here: the goal is '
-        'named by speed and temperature',
     'measure.intent_take': 'Take it',
     'measure.intent_other': 'Another cell',
     'measure.intent_taken': 'Goal taken: {v} km/h at {w}',
@@ -1088,8 +1094,8 @@ class S {
     'atlas.session_many': 'drives',
     'atlas.counts_view': '{n} {cells}, {m} {bands}',
     'atlas.season_ctx':
-        '{month}, outside from {lo} to {hi}°. Cold columns open '
-        'in winter',
+        '{month}, {lo} to {hi}° outside. The other columns open in '
+        'other weather',
     'atlas.season_ctx_nr': '{month}. Temperature columns open as you drive',
     'atlas.year_title': 'YEAR',
     'atlas.year_summary': 'Collected over {n} {days}, {month} is running. '
@@ -1171,6 +1177,8 @@ class S {
     'hist.avg_cons': 'AVG CONSUMPTION',
     'hist.peak_power': 'PEAK POWER',
     'hist.peak_kw': 'PEAK kW',
+    'hist.avg_hdr': 'AVG',
+    'hist.time_hdr': 'TIME',
     'hist.time': 'TIME',
     'hist.dist': 'DIST',
     'hist.avg': 'AVG',
@@ -1179,43 +1187,37 @@ class S {
 
     // ── trends ──
     'trends.empty_title': 'No trips in this period',
-    'trends.empty_hint': 'Trends is built from completed trips. Take a drive '
-        'with the adapter connected — totals, consumption and charts will '
-        'appear here.',
+    'trends.w30': '30 days',
+    'trends.w365': 'Year',
+    'trends.wall': 'All',
+    'trends.empty_hint':
+        'Trends are built from finished trips. Take a drive, and '
+        'totals, consumption and charts appear here.',
     'trends.total_fmt': 'total {km} km · {n} trips',
     'trends.cost_total_fmt': 'total {c} {v} · {n} mo',
-    'trends.avg_cons_fmt': 'avg {x} kWh/100km · {n} trips',
-    'trends.avg_regen_fmt': 'avg {x}% · {n} trips',
-    'trends.soh_fmt': 'was {a}% → now {b}% · {n} pts',
     'trends.sec_totals': 'Period totals',
     'trends.sec_cumulative': 'Cumulative',
     'trends.sec_efficiency': 'Driving efficiency',
     'trends.sec_health': 'Battery health',
     'trends.cumulative_dist': 'Cumulative distance',
     'trends.cumulative_dist_sub': 'km running total',
-    'trends.km': 'km',
     'trends.cost_by_month': 'Cost by month',
     'trends.cost_by_month_sub': '{v} for energy',
-    'trends.avg_cons': 'Avg consumption',
-    'trends.kwh100': 'kWh/100km',
-    'trends.regen_share': 'Regen share',
-    'trends.regen_share_sub': '% of energy returned',
-    'trends.soh_sub': '% capacity · slow degradation',
     // v0.1.31+130 (Trends v2): period bars + SOH combo + cell spread.
     'trends.cons_by_period': 'Consumption by period',
-    'trends.cons_by_period_sub': 'kWh/100km · weighted average per bar',
+    'trends.cons_by_period_sub': 'kWh/100 km · weighted average per bar',
     'trends.regen_by_period': 'Regen share by period',
     'trends.regen_by_period_sub': '% of energy returned per bar',
     'trends.cell_spread': 'Cell voltage spread',
     'trends.cell_spread_sub': 'peak of a trip under load; always larger near empty and full',
-    'trends.mv': 'mV',
-    'trends.soh_combo_sub': 'dots = Ah method · line = BMS',
+    'trends.soh_combo_sub':
+        'dots = measured on charge · line = car data (BMS)',
     'trends.soh_accumulating': 'Ah: accumulating · BMS: {c}%',
     'trends.soh_combo_fmt': 'Ah: {a}→{b}% ({n} est.) · BMS: {c}%',
-    'trends.avg_cons_period_fmt': 'avg {x} kWh/100km',
-    'trends.avg_regen_period_fmt': 'avg {x}% · {n} periods',
+    'trends.avg_cons_period_fmt': 'avg {x} kWh/100 km',
+    'trends.avg_regen_period_fmt': 'avg {x}%',
     'trends.coverage_fmt': 'odometer {x} km · trips {y} km ({z}%)',
-    'trends.est_range_fmt': '≈ {n} km per 100%',
+    'trends.est_range_fmt': '{n} km per 100%',
     'trends.cell_spread_fmt': 'was {a} → now {b} mV · {n} trips',
     'trends.cell_spread_peak': ' · peak {p} mV',
     'trends.m_dist': 'Distance',
@@ -1230,17 +1232,17 @@ class S {
     'trip.title': 'Trip #{id}',
     'trip.soc_vs_time': 'SOC vs time',
     'trip.battery_temp': 'Battery temperature',
-    'trip.pack_v_filtered': 'Pack voltage (filtered)',
+    'trip.pack_v_filtered': 'Battery voltage (smoothed)',
     // v0.1.29+128: snapshot-fallback charts
-    'trip.chart_src_snapshots': '· BMS snapshots (~1/min)',
+    'trip.chart_src_snapshots': '· one point a minute',
     // v0.1.43+142 §4
-    'trip.chart_src_series': '· downsampled series',
+    'trip.chart_src_series': '· shortened record',
     // v0.1.43+142 §2
     'soh.computed_at': 'estimate: {age}',
     'soh.recomputed_snack': 'Battery health recomputed: {pct}%',
+    'soh.need_wider': 'charge by {min}%',
+    'soh.need_wider_last': 'was {last}%, need {min}%',
     // v0.2.3+202
-    'soh.need_wider': 'needs a {min}% charge span',
-    'soh.need_wider_last': 'charge span {last}% of {min}% needed',
     'trip.chart_error': 'Chart failed to load',
     'trip.charging_power': 'Charging power',
     'trip.power_profile': 'Power / regen',
@@ -1265,6 +1267,7 @@ class S {
     'trip.regen': 'Regen',
     'trip.regen_recovered': '⚡ {kwh} kWh back into the battery · peak {peak} kW',
     'trip.completed': 'COMPLETED',
+    'trip.active': 'IN PROGRESS',
     'trip.running_suffix': ' (running)',
     'trip.total_suffix': ' total',
     'trip.m_distance': 'Distance',
@@ -1275,11 +1278,10 @@ class S {
     'trip.m_temp_range': 'Battery temp range',
     'trip.m_cell_spread': 'Max cell spread',
     'trip.m_peak_speed': 'Peak speed',
-    'trip.m_avg_moving': 'Avg moving speed',
     'trip.m_avg_speed': 'Avg speed',
     'trip.m_time_moving': 'Time moving / idle',
     'trip.m_energy_precise': 'Energy (precise SOC)',
-    'trip.m_samples': 'Samples logged',
+    'trip.m_samples': 'Measurements recorded',
     'trip.metrics_hdr': 'TRIP METRICS',
     'trip.odometer_hdr': 'ODOMETER',
     'trip.time_breakdown': 'TIME BREAKDOWN',
@@ -1287,40 +1289,44 @@ class S {
     'trip.idle_fmt': 'Idle    {d}',
     'trip.speed_dist': 'SPEED DISTRIBUTION',
     'trip.no_speed_data': 'No speed data for this trip',
-    'trip.no_samples': 'No samples recorded for this trip at all\n'
-        '(trip detection or polling was inactive)',
     'trip.all_idle': 'All samples were at 0 km/h (idle trip)',
     'trip.only_n_points': 'Only {n} point(s)',
 
     // ── diagnostics (DTC) ──
     'dtc.not_connected': 'Not connected. Connect the adapter in Settings.',
     'dtc.json_copied': 'JSON copied to clipboard',
-    'dtc.title': 'Diagnostics (DTC)',
+    'dtc.title': 'Error codes (DTC)',
     'dtc.copy_json': 'Copy JSON',
-    'dtc.scan_hdr': 'DTC SCAN',
-    'dtc.scanning_cur': 'Scanning: {cur}',
-    'dtc.last_scan': 'Last scan: {t}',
-    'dtc.scan_desc': 'Read fault codes from 9 ECUs. Read-only.',
-    'dtc.scanning': 'Scanning…',
-    'dtc.run_again': 'Run again',
-    'dtc.run_scan': 'Run scan',
-    'dtc.progress': '{a} / {b} ECU',
+    'dtc.scan_hdr': 'ERROR CODES',
+    'dtc.scanning_cur': 'Reading: {cur}',
+    'dtc.last_scan': 'Last read: {t}',
+    'dtc.scan_desc': 'Read error codes from 9 car units. Read only.',
+    'dtc.errors': 'Could not read:',
+    'dtc.scanning': 'Reading…',
+    'dtc.run_again': 'Read again',
+    'dtc.run_scan': 'Read',
+    'dtc.progress': '{a} of {b} units',
     'dtc.active_found': '{n} active fault(s) found',
-    'dtc.clean_no_active': 'Clean (no active faults)',
-    'dtc.all_clean': 'All ECUs clean',
-    'dtc.summary': '{e} ECU scanned · {a} active · {r} readiness · {i} with entries',
-    'dtc.n_active': '{n} active fault(s)',
-    'dtc.n_readiness': '{n} readiness flags',
-    'dtc.probe_error': 'probe error',
-    'dtc.clean': 'clean',
-    'dtc.ext_session': 'Extended session not opened',
-    'dtc.no_dtc': 'No DTCs',
-    'dtc.tap_run': 'Tap "Run scan" to read DTCs',
-    'dtc.scan_takes': 'A scan takes ~30 seconds. Polling is paused during '
-        'the scan to keep BLE load down.',
-    'dtc.flags_hdr': 'Status flags meaning:',
-    'dtc.flag_active': 'Active fault — a real fault right now',
-    'dtc.flag_readiness': 'Readiness — test not yet performed (not a fault)',
+    'dtc.clean_no_active': 'No active faults',
+    'dtc.all_clean': 'No errors in any unit',
+    'dtc.summary':
+        'units: {e} · active: {a} · not yet checked: {r} · with '
+        'records: {i}',
+    'dtc.n_active': 'active faults: {n}',
+    'dtc.n_readiness': 'not yet checked: {n}',
+    'dtc.probe_error': 'did not answer',
+    'dtc.clean': 'no errors',
+    'dtc.ext_session': 'The unit answered only in part',
+    'dtc.no_dtc': 'No errors',
+    'dtc.tap_run': 'Press "Read" to get the error codes',
+    'dtc.scan_takes':
+        'Reading takes about 30 seconds. Other polling is paused '
+        'meanwhile.',
+    'dtc.flags_hdr': 'What the marks mean:',
+    'dtc.flag_active': 'Active: the fault is present right now',
+    'dtc.flag_readiness':
+        'Not yet checked: the unit has not finished its self-check, '
+        'this is not a fault',
 
     // ── data & export ──
     'dataexp.sec_storage': 'STORAGE',
@@ -1331,9 +1337,8 @@ class S {
         'opens the system "Share" sheet. The file can be saved to a USB '
         'stick via the file manager, sent to cloud storage or a messenger.',
     'dataexp.trips_sub': 'trips.csv — opens in Excel/Numbers',
-    'dataexp.snapshots_sub': 'snapshots.csv — data behind long-term charts',
-    'dataexp.samples_sub': 'samples.sqlite — binary DB dump (compact), '
-        'opens in DB Browser',
+    'dataexp.snapshots_sub': 'snapshots.csv — battery history',
+    'dataexp.samples_sub': 'samples.sqlite — a compact copy of the database',
     'dataexp.livelogs_sub':
         'live_log_sessions.csv + live_log_entries.csv (time-series)',
     'dataexp.exporting': 'Exporting: {stage}...',
@@ -1345,52 +1350,60 @@ class S {
     // Data management — category names (+204): the storage counters
     // and the export pick list read these instead of code literals.
     'datamgmt.cat.trips': 'Trips',
-    'datamgmt.cat.snapshots': 'Snapshots',
-    'datamgmt.cat.raw_samples': 'Raw samples',
-    'datamgmt.cat.hal_samples': 'HAL samples',
+    'datamgmt.cat.snapshots': 'Battery history',
+    'datamgmt.cat.raw_samples': 'Adapter measurements',
+    'datamgmt.cat.hal_samples': 'Detailed measurements',
     'datamgmt.cat.sweep_runs': 'Sweep runs',
     'datamgmt.cat.sweep_results': 'Sweep results',
     'datamgmt.cat.livelog_sessions': 'Live Log sessions',
     'dataexp.cleanup_warn': 'Deletion is irreversible. Export your data '
         'before clearing.',
-    'dataexp.clear_samples': 'Clear raw samples',
-    'dataexp.clear_samples_sub': 'Delete all detailed measurements (DID history)',
-    'dataexp.clear_samples_q': 'Delete all raw samples?',
-    'dataexp.clear_samples_desc': 'Trips and Snapshots stay, but detailed '
-        'measurements will be lost. This is the largest table.',
-    'dataexp.n_samples_deleted': '{n} samples deleted',
-    'dataexp.clear_snapshots': 'Clear snapshots',
-    'dataexp.clear_snapshots_sub': 'Empties the long-term charts (Trends)',
-    'dataexp.clear_snapshots_q': 'Delete all snapshots?',
-    'dataexp.clear_snapshots_desc': 'Trends charts (24h / 7d / 30d / 1y / '
-        'all) will be empty. Data starts accumulating again within 2-10 '
-        'minutes.',
-    'dataexp.n_snapshots_deleted': '{n} snapshots deleted',
+    'dataexp.clear_samples': 'Clear adapter measurements',
+    'dataexp.clear_samples_sub':
+        'Detailed records made through an OBD2 adapter',
+    'dataexp.clear_samples_q': 'Delete all adapter measurements?',
+    'dataexp.clear_samples_desc':
+        'Trips and battery history stay, the detailed adapter '
+        'records are lost.',
+    'dataexp.n_samples_deleted': '{n} measurements deleted',
+    'dataexp.clear_snapshots': 'Clear battery history',
+    'dataexp.clear_snapshots_sub':
+        'Empties the battery charts and part of the passport',
+    'dataexp.clear_snapshots_q': 'Delete the whole battery history?',
+    'dataexp.clear_snapshots_desc':
+        'Battery charts in Trends will be empty and the battery '
+        'passport loses its past months. Both start filling again '
+        'from now on.',
+    'dataexp.n_snapshots_deleted': '{n} records deleted',
     // HAL samples retention + manual clear (+205).
     'dataexp.db_size': 'Database size',
-    'dataexp.db_sub': 'Oldest HAL sample: {oldest} · last cleanup: {clean}',
-    'dataexp.hal_retention': 'HAL samples retention',
+    'dataexp.db_sub': 'Oldest measurement: {oldest} · last cleanup: {clean}',
+    'dataexp.hal_retention': 'How long to keep detailed measurements',
     'dataexp.hal_retention_desc':
-        'Samples older than the window are deleted automatically at '
-        'launch and once a day. Detailed charts of older trips are '
-        'lost. Trips, charges and the battery passport stay. HAL '
-        'samples never leave the device.',
+        'Older measurements are deleted by themselves at launch and '
+        'once a day. Detailed charts of older trips are lost. Trips, '
+        'charges and the battery passport stay. These measurements '
+        'never leave the device.',
     'dataexp.retention.unlimited': 'No limit',
     'dataexp.retention.days90': '90 days',
     'dataexp.retention.days30': '30 days',
     'dataexp.retention.days7': '7 days',
-    'dataexp.clear_hal': 'Clear HAL samples',
-    'dataexp.clear_hal_sub': 'The largest table; detailed trip charts are '
-        'built from it',
-    'dataexp.clear_hal_q': 'Delete all HAL samples?',
-    'dataexp.clear_hal_desc': 'Detailed trip charts on this device will be '
-        'lost. HAL samples never leave the device.',
-    'dataexp.n_hal_deleted': 'HAL samples deleted: {n}',
+    'dataexp.clear_hal': 'Clear detailed measurements',
+    'dataexp.clear_hal_sub':
+        'Take the most space; detailed trip charts are built from '
+        'them',
+    'dataexp.clear_hal_q': 'Delete all detailed measurements?',
+    'dataexp.clear_hal_desc':
+        'Detailed trip charts on this device will be lost. They are '
+        'not in the cloud.',
+    'dataexp.n_hal_deleted': 'Detailed measurements deleted: {n}',
     'dataexp.clear_trips': 'Clear all trips',
-    'dataexp.clear_trips_sub': 'Deletes trips + linked samples (cascade)',
-    'dataexp.clear_trips_q': 'Delete all trips and samples?',
-    'dataexp.clear_trips_desc': 'Trip history and all measurements inside '
-        'them will be lost. Snapshots stay.',
+    'dataexp.clear_trips_sub':
+        'Deletes trips and the measurements linked to them',
+    'dataexp.clear_trips_q': 'Delete all trips and measurements?',
+    'dataexp.clear_trips_desc':
+        'Trip history and all measurements inside it will be lost. '
+        'Battery history stays.',
     'dataexp.trips_samples_deleted': '{t} trips and {s} samples deleted',
     'dataexp.clear_sweeps': 'Clear sweep results',
     'dataexp.clear_sweeps_sub': 'Deletes the logs of all DID scans',
@@ -1414,27 +1427,32 @@ class S {
 
     // ── restore from archive (v0.1.81+180) ──
     'dataimp.rep_title': 'Restore report',
-    'dataimp.rep_full': 'Everything the manifest promised is back',
-    'dataimp.rep_short': 'Some tables came back short — see the pairs below',
-    'dataimp.rep_onesided': 'The manifest was unreadable, so only the '
-        'restored counts are known',
+    'dataimp.rep_full': 'Everything from the archive is back',
+    'dataimp.rep_short':
+        'Some of the data did not come back, see the numbers below',
+    'dataimp.rep_onesided':
+        'The archive has no list of contents, so only what came back '
+        'is shown',
     'dataimp.rep_unknown': 'unknown',
     'dataimp.rep_dismiss': 'Got it',
     'dataimp.sec_restore': 'RESTORE FROM ARCHIVE',
     'dataimp.step1': '1. In the car file manager pick the archive, press '
         'Share and choose BZ Companion.',
-    'dataimp.step2': '2. Come back here. The "Archive accepted" bar appears '
-        'at the top — press Restore.',
-    'dataimp.step3': '3. Press "Close app". The database is swapped on the '
-        'next process start, so until the app is closed you still see the '
-        'old data.',
-    'dataimp.phone_note': 'On a phone open "Did not work?" below and use '
-        '"Pick a file myself" to hand the archive over. After Restore press '
-        '"Close app" — the database is swapped on the next process start.',
+    'dataimp.step2':
+        '2. Come back here. "Archive accepted" appears at the top. '
+        'Press Restore.',
+    'dataimp.step3':
+        '3. Press "Close the app now" and open it again. Until then '
+        'you see the old data.',
+    'dataimp.phone_note':
+        'On a phone open "Did not work?" below and press "Choose the '
+        'file myself". After Restore press "Close the app now" and '
+        'open it again.',
     'dataimp.help_title': 'Did not work?',
-    'dataimp.uid_hint': 'A reinstall changes the app identifier, so files '
-        'left by the previous install are unreadable. Hand the archive over '
-        'with Share instead of looking for it on storage.',
+    'dataimp.uid_hint':
+        'After a reinstall the app cannot open files of the previous '
+        'install by itself. Hand the archive over with Share from '
+        'the file manager.',
     'dataimp.find_btn': 'Find archive',
     'dataimp.looking': 'Looking…',
     'dataimp.found_fmt': 'Archive: {size}, exported {at}, schema {schema}\n'
@@ -1443,38 +1461,48 @@ class S {
     'dataimp.no_settings': 'This archive carries no settings',
     'dataimp.restore_btn': 'Restore',
     'dataimp.confirm_q': 'Replace all local data?',
-    'dataimp.confirm_desc': 'Everything currently stored on this device is '
-        'replaced by the archive contents ({summary}). The swap happens on '
-        'the next app start. Device identity and cloud bookkeeping are not '
-        'restored.',
-    'dataimp.staged': 'Queued. Close the app to apply.',
-    'dataimp.stage_failed_fmt': 'Could not queue: {e}',
-    'dataimp.pending_title': 'Restore queued',
+    'dataimp.confirm_desc':
+        'Everything stored on this device now is replaced by the '
+        'archive contents ({summary}). It happens the next time the '
+        'app starts. The cloud connection is not taken from the '
+        'archive.',
+    'dataimp.staged': 'Ready. Close the app and open it again.',
+    'dataimp.stage_failed_fmt': 'Could not prepare the restore: {e}',
+    'dataimp.pending_title': 'The archive is ready to restore',
     'dataimp.pending_sub': 'Applied on the next app start.',
     'dataimp.cancel': 'Cancel',
     'dataimp.close_btn': 'Close the app now',
-    'dataimp.close_note': 'Reopening is not enough on its own: the process outlives the window here, and the swap runs at process start. Closing from this button makes it happen.',
-    'dataimp.bad_fmt': 'Archive unusable: {code} ({detail})',
+    'dataimp.close_note':
+        'Leaving the app is not enough: it keeps running in the '
+        'background. Close it with this button, then open it again.',
+    'dataimp.bad_fmt': 'This archive does not fit: {code} ({detail})',
     'dataimp.pick_btn': 'Choose the file myself',
-    'dataimp.cand_denied': 'no access (written by an earlier install)',
+    'dataimp.cand_denied': 'no access (from a previous install)',
     'dataimp.cand_bad': 'unreadable',
-    'dataimp.denied_hint': 'Uninstalling changes the app id, and files left '
-        'by the previous install stop opening. Use "Choose the file myself" '
-        'and point at the archive — that grant does not depend on the id.',
+    'dataimp.denied_hint':
+        'The app cannot open files of a previous install by itself. '
+        'Press "Choose the file myself" and point at the archive.',
     'dataimp.probe_btn': 'Storage probe',
-    'dataimp.staged_here': 'An archive was received — {size}. It is in the list below; press Restore.',
+    'dataimp.staged_here':
+        'Archive accepted: {size}. It is in the list below, press '
+        'Restore.',
     'dataimp.trace_title': 'Receive and restore log ({n} lines)',
-    'dataimp.trace_empty': 'No lines yet — nothing has been received or restored since this install.',
-    'dataimp.bad_truncated': 'The archive arrived incomplete — the end of '
-        'the zip is missing. Copy it again and hand it over once more.',
-    'dataimp.bad_denied': 'No access to this file. It was written by an '
-        'earlier install; use "Choose the file myself".',
+    'dataimp.trace_empty':
+        'Empty: this install has not received or restored anything '
+        'yet.',
+    'dataimp.bad_truncated':
+        'The archive is incomplete. Copy the file again and hand it '
+        'over once more.',
+    'dataimp.bad_denied':
+        'No access to this file: it is from a previous install. '
+        'Press "Choose the file myself".',
     'dataimp.bad_notfound': 'No archive found. Export one, or point at a '
         'file yourself.',
     'dataimp.bad_cancelled': 'No file was chosen.',
     'dataimp.bad_stage': 'The file could not be copied in. Try handing it '
         'over from the file manager instead.',
-    'dataexp.write_warn_fmt': 'Written file failed its own check: {detail}',
+    'dataexp.write_warn_fmt':
+        'The saved file is damaged, export again: {detail}',
 
     // ── polling diagnostics ──
     'polld.title': 'Polling diagnostics',
@@ -1497,7 +1525,6 @@ class S {
         'polling faster than the cycle refills the cache.',
 
     // ── research tools (Advanced) ──
-    'raw.title': 'Raw Data',
     'raw.ecu_modules': 'ECU MODULES',
     'raw.dids_live': '{n} DIDs · live',
     'raw.no_data': 'No data. Polling has not reached this ECU yet,\nor it is not responding.',
@@ -1507,8 +1534,6 @@ class S {
     'raw.diag_locked':
         'Locked while driving. Diagnostics sweep saturates BLE for several minutes — engage parking (gear = P) to enable.',
     'raw.run_sweep': 'Run sweep',
-    'raw.coming_soon':
-        'Diagnostics UI coming in next release. For now use bz5_scanner CLI on Mac.',
     'raw.ecu_bms_master': 'cells, SOC, pack stats',
     'raw.ecu_vcu': 'gear, odometer, parking',
     'raw.ecu_pdu': 'pack nominal const + PDU temps',
@@ -1623,7 +1648,6 @@ class S {
     'chg.car_load_12v': 'car uses ~{kw} kW (12 V)',
     'chg.kw_into_batt': '{kw} kW into battery',
     'chg.batt_v_none': 'battery —',
-    'chg.collecting': 'collecting… ({n} samples)',
     'chg.power': 'POWER INTO BATTERY',
     'chg.kw_vs_min': 'kW vs minutes',
     'chg.mv_vs_min_spread': 'mV vs min · current spread {s} mV',
@@ -1638,13 +1662,14 @@ class S {
     'chg.since_plugin': 'since plug-in',
     // v0.2.14+213: charging-screen redesign strings.
     'chg.cc_phase': 'Full power',
+    'chg.cells_hdr': 'CELLS, MIN AND MAX',
     // v0.2.15+214: shown instead of the formula note when pack current is
     // being HELD (event-driven signal, gaps of minutes are normal).
     'chg.current_held': 'current data {n} min old',
     'chg.charge_hdr': 'CHARGE',
     'chg.soc_start': 'start {n} %',
     'chg.soc_target': 'target 100 %',
-    'chg.collecting_sub': 'collecting data · {n} of 2 samples',
+    'chg.collecting_sub': 'collecting data · {n} of 2 measurements',
     // v0.2.13+212: shown instead of 'since plug-in' when the session anchor
     // did NOT coincide with a real plug-in (app started or restarted while
     // the car was already charging). The sums are real, their start is not.
@@ -1661,9 +1686,6 @@ class S {
     'chg.counter_hdr': 'COUNTER 0B00',
     'chg.imax_hdr': 'I-MAX SET',
     'chg.lt1min': '<1 min',
-    'chg.eta_m': '~{m} min',
-    'chg.dur_m': '{m} min',
-    'chg.dur_hm': '{h}h {m}m',
     'chg.banner': 'Charging • {detail}',
     'chg.starting': 'starting…',
     'chg.stage_idle': 'Connected, not charging',
@@ -1693,7 +1715,8 @@ class S {
     'status.issue.unmark': 'Not known',
     'status.issue.code': 'Code {id}',
     'status.health.codes': 'The car reports',
-    'status.health.codes_sub': 'code names for this model are not known yet',
+    'status.health.codes_sub':
+        'the meaning of the codes is not known for this model yet',
     'status.issue.seen': 'noticed {time}',
     'status.notices': 'Messages',
     'status.health.unknown': 'Status unknown',
@@ -1708,7 +1731,6 @@ class S {
     'status.entry.title': 'Vehicle status',
     'status.entry.overdue': 'service overdue by {km} km',
     'status.entry.to_service': 'to service {km} km',
-    'status.unit.km': 'km',
   };
 
   // ───────────────────────────── RU ─────────────────────────────
@@ -1720,6 +1742,26 @@ class S {
     'common.ok': 'OK',
     // v0.2.53+252: журнал зарядок, тарифы, регистрация на голове, лимиты.
     'common.when_parked': 'Доступно на стоянке',
+    'u.km': 'км',
+    'u.kmh': 'км/ч',
+    'u.kwh': 'кВт·ч',
+    'u.kw': 'кВт',
+    'u.mv': 'мВ',
+    'u.v': 'В',
+    'u.a': 'А',
+    'u.ah': 'А·ч',
+    'u.mohm': 'МОм',
+    'u.nm': 'Н·м',
+    'u.rpm': 'об/мин',
+    'u.whkm': 'Вт·ч/км',
+    'u.kwh100': 'кВт·ч/100 км',
+    'u.kwh100s': 'кВт·ч/100',
+    'u.h': 'ч',
+    'u.min': 'мин',
+    'u.s': 'с',
+    'u.mb': 'МБ',
+    'u.kb': 'КБ',
+    'common.refresh': 'Обновить',
     'pass.title': 'Паспорт батареи',
     'pass.car_unknown': 'Модель машины неизвестна',
     'pass.made': 'Составлен {date}',
@@ -1732,13 +1774,6 @@ class S {
     'pass.battery_made_type': 'Батарея выпущена: {date}, тип {type}',
     'pass.battery_type': 'Тип батареи: {type}',
     'pass.type_other': 'другой',
-    'pass.u.mv': 'мВ',
-    'pass.u.v': 'В',
-    'pass.u.kw': 'кВт',
-    'pass.u.kwh': 'кВт·ч',
-    'pass.u.ah': 'А·ч',
-    'pass.u.mohm': 'МОм',
-    'pass.u.km': 'км',
     'pass.disclaimer':
         'Составлено приложением по данным автомобиля. Это не заключение '
         'сервиса и не гарантия производителя.',
@@ -1903,20 +1938,20 @@ class S {
         'Для этого аккаунта ссылки сейчас недоступны. Состояние аккаунта: в '
         'настройках.',
     'plink.err_other': 'Сервер ответил ошибкой: {code}',
-    'balert.insulation': 'Изоляция батареи низкая: {v} MΩ',
-    'balert.insulation_usual': 'Изоляция батареи низкая: {v} MΩ, обычно {u}',
-    'balert.spread_usual': 'Разброс ячеек больше обычного: {v} mV, обычно {u}',
+    'balert.insulation': 'Изоляция батареи низкая: {v} МОм',
+    'balert.insulation_usual': 'Изоляция батареи низкая: {v} МОм, обычно {u}',
+    'balert.spread_usual': 'Разброс ячеек больше обычного: {v} мВ, обычно {u}',
     'balert.advice': 'Так уже несколько дней. Стоит сказать об этом на '
         'ближайшем обслуживании.',
     'charges.title': 'Зарядки',
-    'charges.done': 'Зарядка: +{kwh} kWh, {soc}',
+    'charges.done': 'Зарядка: +{kwh} кВт·ч, {soc}',
     'charges.empty':
         'Зарядок пока нет. Они появятся здесь сами после зарядки.',
     'charges.between': 'между {a} и {b}',
-    'charges.peak': 'до {kw} kW',
-    'charges.loss': 'потери {kwh} kWh ({pct} %)',
+    'charges.peak': 'до {kw} кВт',
+    'charges.loss': 'потери {kwh} кВт·ч ({pct} %)',
     'charges.estimate': 'оценка по поездкам',
-    'charges.price': 'Цена 1 kWh',
+    'charges.price': 'Цена за 1 кВт·ч',
     'charges.price_hint': 'Пусто: домашняя цена того дня',
     'charges.billed': 'По счётчику',
     'charges.billed_hint':
@@ -1927,7 +1962,8 @@ class S {
     'charges.hidden': 'Запись скрыта',
     'charges.unhide': 'Вернуть',
     'charges.bad_number':
-        'Проверьте числа: цена и счётчик не бывают отрицательными, счётчик до 300 kWh',
+        'Проверьте числа: цена и счётчик не бывают отрицательными, '
+        'счётчик до 300 кВт·ч',
     'tariff.title': 'Тарифы',
     'tariff.none': 'Цены для зарядок не дома',
     'tariff.hint':
@@ -1938,7 +1974,7 @@ class S {
     'tariff.fast': 'Быстрая станция',
     'tariff.other': 'Другой',
     'tariff.name': 'Название',
-    'tariff.price': 'За 1 kWh',
+    'tariff.price': 'За 1 кВт·ч',
     'tariff.bad': 'У каждого тарифа нужны название и цена',
     // v0.2.56+255: облако для того, кто о нём не знает
     'cloud.hint.text':
@@ -1994,7 +2030,6 @@ class S {
     'settings.section.connection': 'Подключение',
     'settings.datasource.title': 'Откуда брать данные',
     'settings.datasource.subtitle': 'Откуда брать живые значения',
-    'settings.datasource.auto': 'Авто (HAL, при сбое — OBD2)',
     'settings.datasource.hal': 'Из автомобиля',
     'settings.datasource.obd2': 'Через адаптер',
     'settings.datasource.hal_unavailable': 'Данные из автомобиля сейчас недоступны',
@@ -2012,7 +2047,8 @@ class S {
     'settings.datasource.hal_no_platform':
         'На этом устройстве доступен только адаптер',
     'datasource.hal_dead_hint':
-        'HAL-стрим не идёт — Настройки → переключитесь на OBD2 или перезапустите приложение',
+        'Данные из машины не приходят. Перезапустите приложение или '
+        'выберите адаптер в настройках',
     'settings.section.cost': 'Стоимость',
     'settings.section.vehicle': 'Автомобиль',
     'settings.section.app': 'Приложение',
@@ -2036,10 +2072,8 @@ class S {
     'settings.appearance.no_location': 'Нет местоположения, оставлена текущая тема',
     'settings.appearance.locating': 'Определяем местоположение…',
     'settings.appearance.allow_location': 'Разрешить местоположение',
-    'settings.appearance.preview_unit': 'кВт·ч/100 км',
 
     // Settings — connection
-    'settings.adapter.not_connected': 'Не подключен',
     'settings.autoconnect.title': 'Автоподключение при запуске',
     'settings.autoconnect.subtitle':
         'Подключаться к запомненному адаптеру при запуске приложения',
@@ -2047,7 +2081,8 @@ class S {
     'settings.scan.start': 'Найти адаптер',
     'settings.scan.reconnect_last': 'Подключиться к последнему адаптеру',
     'settings.disconnect': 'Отключить',
-    'settings.connected_snack': 'Подключено! Перейдите на Дашборд',
+    'settings.connected_snack':
+        'Подключено. Данные появятся на главном экране',
     // v0.1.29+110: локализованная плашка статуса (были enum-имена)
     'settings.conn.connected': 'Подключено',
     'settings.conn.connecting': 'Подключение…',
@@ -2065,23 +2100,28 @@ class S {
 
     // About — hidden Advanced unlock (v0.1.29+59)
     'about.title': 'О приложении',
-    'about.adv.progress': 'Ещё {n} тапов до Advanced',
-    'about.adv.unlocked': 'Инструменты Advanced разблокированы — в Настройках',
+    'about.adv.progress': 'Ещё {n} нажатий до инструментов разработчика',
+    'about.adv.unlocked': 'Инструменты разработчика открыты, они в настройках',
     // About — тело (v0.1.45+144). 'BZ Companion' не переводим (имя);
     // значение Hardware 'OBD2 Bluetooth adapter' остаётся EN (имя адаптера).
     'about.intro.body':
-        'Приложение-компаньон для электромобилей Toyota/BYD. Читает '
-        'телеметрию машины: здоровье батареи, поездки и зарядку.',
-    'about.disclaimer.label': 'ДИСКЛЕЙМЕР',
+        'Приложение-компаньон для Toyota bZ5 и bZ3. По данным самой '
+        'машины показывает здоровье батареи, поездки, расход и '
+        'зарядки.',
+    'about.disclaimer.label': 'ВАЖНО',
     'about.disclaimer.body':
         'Это не официальный продукт Toyota или BYD. Показания '
-        'информационные и могут быть неточными — не полагайтесь на них '
-        'для решений, связанных с безопасностью, или для разговоров о гарантии.',
+        'справочные и могут быть неточными. Не полагайтесь на них '
+        'там, где речь о безопасности или гарантии.',
     'about.app.label': 'ПРИЛОЖЕНИЕ',
     'about.spec.version': 'Версия',
     'about.spec.source': 'Исходный код',
     'about.spec.license': 'Лицензия',
     'about.spec.hardware': 'Оборудование',
+    'about.hardware_value':
+        'Экран машины bZ5 или bZ3 либо адаптер OBD2 Bluetooth',
+    'about.news': 'Что нового',
+    'about.news_sub': 'Список изменений по версиям',
 
     // Settings — cost
     'settings.cost.per_kwh.title': 'Стоимость 1 кВт·ч',
@@ -2106,33 +2146,33 @@ class S {
     'dialog.currency.quick': 'Быстрый выбор:',
 
     // Settings — vehicle
-    'settings.dtc.title': 'Диагностика (DTC)',
-    'settings.dtc.subtitle': 'Считать коды ошибок со всех ECU (только чтение)',
+    'settings.dtc.title': 'Коды ошибок (DTC)',
+    'settings.dtc.subtitle':
+        'Прочитать коды ошибок машины через адаптер (только чтение)',
     'settings.about.title': 'О приложении',
-    'settings.about.subtitle': 'Информация, лицензия, дисклеймер',
+    'settings.about.subtitle': 'Что нового, версия, лицензия',
 
     // Settings — data
     'settings.data.title': 'Данные и экспорт',
-    'settings.data.subtitle': 'Экспорт поездок, снимков и замеров на флешку или в облако, очистка',
+    'settings.data.subtitle':
+        'Архив на флешку, восстановление из архива, очистка',
 
     // Settings — advanced
     'settings.advanced.title': 'Расширенные',
-    'settings.advanced.subtitle':
-        'Инструменты исследования и диагностики приложения',
-    'settings.rawdata.subtitle': 'Live DID таблица + diagnostics sweep (wide view)',
+    'settings.advanced.subtitle': 'Инструменты разработчика',
+    'settings.rawdata.subtitle': 'Все читаемые значения как есть',
     'settings.ecu.subtitle': 'Реестр DID со всех ECU, live значения',
-    'settings.sweep.subtitle': 'In-car ECU probe — presets и custom диапазоны',
-    'settings.livelog.subtitle': 'Time-series polling до 7 DIDs одновременно',
-    'settings.polldiag.subtitle': 'Счётчики чтения pack current, gaps, null rate',
-    'settings.appdiag.title': 'Журнал приложения и синк',
-    'settings.appdiag.subtitle':
-        'Кольцевой буфер debugPrint + состояние CloudSync (dev)',
+    'settings.sweep.subtitle': 'Поиск значений, которые отдают блоки машины',
+    'settings.livelog.subtitle': 'Запись до 7 значений по времени',
+    'settings.polldiag.subtitle': 'Насколько ровно читается ток батареи',
+    'settings.appdiag.title': 'Журнал приложения и облака',
+    'settings.appdiag.subtitle': 'Что делало приложение, состояние облака',
     'settings.hal.subtitle': 'Нативный BYD HAL — статус, подписки, логи',
     // v0.1.73+172 — путь установки (Расширенные).
     // v0.1.74+173 — выключатель автозапуска (Расширенные, только ГУ).
     'settings.autostart.title': 'Автозапуск приложения',
     'settings.autostart.sub':
-        'Поднимать приложение самостоятельно при пробуждении ГУ',
+        'Запускать приложение само, когда включается экран машины',
     'settings.install.title': 'Путь установки',
     'settings.install.subtitle':
         'Проба системного установщика и установка APK поверх',
@@ -2278,14 +2318,13 @@ class S {
     'pairing.paired_fresh': 'Устройство привязано. Восстанавливаю историю…',
     'pairing.paired_live': 'Привязано! Устройство прикреплено к '
         'аккаунту.',
-    'pairing.restore_status': 'Восстановление',
     'pairing.expired': 'Код истёк (5 минут). Получите новый.',
     'pairing.error': 'Привязка не удалась',
     'pairing.retry': 'Попробовать снова',
     'common.done': 'Готово',
 
     // Cloud backup card
-    'cloud.title': 'Облачный бэкап',
+    'cloud.title': 'Облако',
     'cloud.intro':
         'Поездки, зарядки и история батареи хранятся в облаке и '
         'возвращаются после переустановки приложения или на другом '
@@ -2296,12 +2335,14 @@ class S {
     'cloud.unknown_vehicle': '(неизвестный автомобиль)',
     'cloud.last_sync': 'Последняя синхронизация',
     'cloud.never': 'никогда',
-    'cloud.pending': 'В очереди: {t} поездок, {s} снимков, {w} сканирований, {l} сессий '
-        'опроса',
-    'cloud.unsent_warning': 'Не отправлено в облако: поездок {t}, снимков '
-        '{s}. Не удаляйте приложение, пока они не уйдут.',
+    'cloud.pending':
+        'Ждут отправки: поездок {t}, записей батареи {s}, '
+        'сканирований {w}, сессий опроса {l}',
+    'cloud.unsent_warning':
+        'Не отправлено в облако: поездок {t}, записей батареи {s}. '
+        'Не удаляйте приложение, пока они не уйдут.',
     'cloud.sync_now': 'Синхронизировать',
-    'cloud.force_resync': 'Полный ресинк',
+    'cloud.force_resync': 'Отправить всё заново',
     'cloud.backup_token': 'Сохранить токен',
     'cloud.last_restore': 'Последнее восстановление',
     // Cloud status labels
@@ -2311,12 +2352,12 @@ class S {
     'cloud.status.caught_up': 'Синхронизировано, по расписанию',
     'cloud.status.syncing': 'Синхронизация…',
     'cloud.status.error': 'Ошибка — повтор',
-    'cloud.status.auth_failed': 'Ошибка авторизации — нужна перерегистрация',
+    'cloud.status.auth_failed': 'Сервер не принял вход. Войдите заново',
     // v0.1.34+133: account approval gate
     'cloud.status.pending_approval': 'Ожидает подтверждения',
     'cloud.status.access_denied': 'Доступ закрыт',
     'cloud.status.suspended': 'Доступ приостановлен, данные целы',
-    'dash.account_hint': 'Подробности в Настройках \u2192 Облако',
+    'dash.account_hint': 'Подробности: Настройки \u2192 Облачные сервисы',
     'cloud.status.deletion_pending': 'Аккаунт помечен на удаление',
     // v0.1.42+141: device whoami (GET /v2/device/me)
     'cloud.device_me.linked': 'Привязано к {email}',
@@ -2343,14 +2384,14 @@ class S {
     'pairing.vehicle_required': 'Выберите марку и модель, чтобы продолжить',
     'account.my_vehicle': 'Мой автомобиль',
     // Restore progress lines (inline card)
-    'cloud.restoring.validating': 'Восстановление: проверка токена…',
-    'cloud.restoring.trips': 'Восстановление поездок: {a} новых / {b} получено',
+    'cloud.restoring.validating': 'Восстановление: проверяем доступ…',
+    'cloud.restoring.trips': 'Загрузка поездок: новых {a} из {b}',
     'cloud.restoring.snapshots':
-        'Восстановление снимков: {a} новых / {b} получено (поездок: {c})',
+        'Загрузка истории батареи: новых {a} из {b} (поездок {c})',
     'cloud.restoring.generic': 'Восстановление…',
 
     // Cloud setup dialog
-    'cloud.setup.title': 'Облачный бэкап — настройка',
+    'cloud.setup.title': 'Подключение по токену',
     'cloud.setup.intro':
         'Для тех, кому дали токен настройки. Он одноразовый.',
     'cloud.setup.advanced': 'Дополнительно',
@@ -2365,12 +2406,12 @@ class S {
         'Подключено к {name}. Первая синхронизация пройдёт в фоне.',
 
     // Force resync dialog
-    'cloud.resync.title': 'Полный ресинк?',
-    'cloud.resync.body': 'Повторно выгружает все поездки, снимки, сканирования и сессии опроса '
-        'из локальной базы. Сервер отбрасывает дубли — записи, уже '
-        'существующие там, не задвоятся. Полезно после восстановления из архива. '
-        'Может занять несколько минут.',
-    'cloud.resync.confirm': 'Ресинк',
+    'cloud.resync.title': 'Отправить всё заново?',
+    'cloud.resync.body':
+        'Все поездки, зарядки и история батареи уйдут в облако ещё '
+        'раз. Повторов там не появится. Полезно после восстановления '
+        'из архива. Займёт несколько минут.',
+    'cloud.resync.confirm': 'Отправить',
 
     // Disconnect dialog
     'cloud.disconnect.title': 'Отключиться от облака?',
@@ -2382,35 +2423,29 @@ class S {
 
     // Restore dialog
     'cloud.restore.title': 'Восстановление из облака',
-    'cloud.restore.intro': 'Вставьте токен клиента (client_token) прежнего '
-        'устройства. Владелец сервера может его посмотреть; формат '
-        '<device_id>.<secret>. Текущая облачная идентичность '
-        'будет ЗАМЕНЕНА — выгрузка продолжится от имени '
-        'восстановленного устройства.',
+    'cloud.restore.intro':
+        'Вставьте токен прежнего устройства: вы сохраняли его '
+        'кнопкой «Сохранить токен». Это устройство заберёт его '
+        'историю и продолжит её.',
     'cloud.restore.rejected': 'Токен отклонён',
-    'cloud.restore.replace.title': 'Заменить облачную идентичность?',
+    'cloud.restore.replace.title': 'Заменить подключение этого устройства?',
     'cloud.restore.replace.device': 'Устройство: {id}',
-    'cloud.restore.replace.body': 'После подтверждения:\n'
-        '  • текущий токен заменяется (текущая регистрация '
-        'останется сиротой на сервере — попросите владельца '
-        'отозвать при желании)\n'
-        '  • поездки и снимки подтягиваются с сервера, '
-        'дубли отбрасываются\n'
-        '  • уже восстановленные записи повторно '
-        'не выгружаются',
+    'cloud.restore.replace.body':
+        'После подтверждения:\n  • это устройство продолжит историю '
+        'прежнего\n  • поездки и история батареи загрузятся сюда без '
+        'повторов\n  • нынешнее подключение этого устройства больше '
+        'не используется',
     'cloud.restore.replace.warning':
-        'Если на этой установке уже были поездки после '
-        'переустановки приложения, эти локальные записи '
-        'останутся в приложении, но НЕ будут выгружены '
-        'под восстановленной идентичностью. (Чтобы избежать — '
-        'восстанавливайтесь сразу после переустановки.)',
-    'cloud.restore.replace.note': 'Сканирования и сессии опроса в этой версии НЕ восстанавливаются — '
-        'они доступны только через админ-инспекцию на сервере.',
+        'Поездки, которые уже записаны здесь, останутся на '
+        'устройстве, но в облако не попадут.',
+    'cloud.restore.replace.note':
+        'Записи инструментов разработчика (сканирования и опрос) не '
+        'восстанавливаются.',
     'cloud.restore.confirm': 'Восстановить',
     // Restore progress dialog
-    'cloud.restore.hdr.validating': 'Проверка токена…',
+    'cloud.restore.hdr.validating': 'Проверяем доступ…',
     'cloud.restore.hdr.fetch_trips': 'Загрузка поездок…',
-    'cloud.restore.hdr.fetch_snapshots': 'Загрузка снимков…',
+    'cloud.restore.hdr.fetch_snapshots': 'Загрузка истории батареи…',
     'cloud.restore.hdr.done': 'Восстановление завершено',
     'cloud.restore.hdr.cancelled': 'Восстановление отменено',
     'cloud.restore.hdr.error': 'Ошибка восстановления',
@@ -2437,21 +2472,25 @@ class S {
     'cloud.restore.issue.cancelled':
         'Восстановление из облака остановлено. Включите синхронизацию, '
             'чтобы продолжить.',
-    'cloud.restore.line.trips': 'Поездки: {a} новых / {b} получено',
-    'cloud.restore.line.snapshots': 'Снимки: {a} новых / {b} получено',
-    'cloud.restore.done_snack': 'Восстановлено: {t} поездок, '
-        '{s} снимков добавлено. Облачная синхронизация продолжена.',
+    'cloud.restore.line.trips': 'Поездки: новых {a} из {b}',
+    'cloud.restore.line.snapshots': 'История батареи: новых {a} из {b}',
+    'cloud.restore.done_snack':
+        'Восстановлено: поездок {t}, записей батареи {s}. Облако '
+        'снова включено.',
 
     // Backup token dialog
     'cloud.token.none.title': 'Нет токена для сохранения',
-    'cloud.token.none.body': 'В защищённом хранилище нет активного токена клиента. Сначала '
-        'выполните настройку или восстановление.',
-    'cloud.token.title': 'Сохранить токен клиента',
-    'cloud.token.intro': 'Сохраните этот токен в менеджере паролей. '
-        'Сервер хранит только его отпечаток '
-        'и восстановить токен не может — '
-        'он понадобится для восстановления после переустановки '
-        'на головном устройстве.',
+    'cloud.token.none.body':
+        'Это устройство ещё не подключено к облаку. Сначала '
+        'подключите его.',
+    'cloud.token.title': 'Сохранить токен устройства',
+    'cloud.token.label': 'Токен устройства',
+    'cloud.setup.token_field': 'Токен настройки',
+    'cloud.setup.server_field': 'Адрес сервера',
+    'cloud.token.intro':
+        'Храните этот токен в менеджере паролей: сервер не сможет '
+        'показать его ещё раз. Он нужен, только если восстанавливать '
+        'историю без email.',
     'cloud.token.length': 'Длина: {n} символов',
     'cloud.token.hide': 'Скрыть',
     'cloud.token.reveal': 'Показать',
@@ -2460,20 +2499,21 @@ class S {
 
     // Bridge diagnostic card
     'bridge.title': 'Удалённая диагностика',
-    'bridge.intro': 'Позволяет владельцу сервера присылать диагностические '
-        'команды на это устройство: сканирования и опрос датчиков. '
-        'Использует ту же регистрацию, что и облачный бэкап выше — '
-        'сначала настройте его. По умолчанию выключено.',
-    'bridge.enable': 'Включить удалённую диагностику',
+    'bridge.intro':
+        'Разрешает разработчику запускать проверки на этом '
+        'устройстве через сервер: читать датчики и опрашивать блоки '
+        'машины. Работает после входа в облако. По умолчанию '
+        'выключено.',
+    'bridge.enable': 'Разрешить удалённую диагностику',
     'bridge.stats': 'Выполнено: {a}  ·  Отклонено: {b}',
     'bridge.last': 'Последняя: {kind} ({when})',
     'bridge.status.off': 'Выключено',
-    'bridge.status.register_first': 'Сначала зарегистрируйтесь через облачный бэкап',
+    'bridge.status.register_first': 'Сначала войдите в облако',
     'bridge.status.listening': 'Ожидание команд',
     'bridge.status.executing': 'Выполняется {kind}…',
     'bridge.status.error': 'Ошибка — повтор',
     'bridge.status.auth_failed':
-        'Ошибка авторизации — перерегистрация через облачный бэкап',
+        'Сервер не принял вход. Войдите в облако заново',
 
     // ── v0.1.29+60: driver panels / dashboards ──
     'drv.speed': 'СКОРОСТЬ',
@@ -2485,12 +2525,13 @@ class S {
     'drv.cell.consumption': 'расход',
     'drv.cell.duration': 'длительность',
     'drv.cell.peak': 'макс. скорость',
-    'drv.cell.avg_moving': 'средняя в движении',
     'drv.cell.avg_speed': 'средняя скорость',
     'drv.calculating': 'расчёт…',
     'drv.split_calculating': 'считается…',
     'drv.power': 'Мощность',
     'drv.regen': 'Рекуперация',
+    'drv.bat_s': 'Бат.',
+    'drv.inv_s': 'Инв.',
     'drv.odo': 'Пробег',
     'drv.cell_spread': 'Разброс',
     'drv.hal_extras': 'МОТОР',
@@ -2508,18 +2549,17 @@ class S {
     'dashw.pause_polling': 'Остановить опрос',
     'dashw.start_polling': 'Запустить опрос',
     'dash.range': 'ЗАПАС ХОДА',
-    'dash.packv_live': 'НАПРЯЖЕНИЕ ПАКА · СЕЙЧАС',
+    'dash.packv_live': 'НАПРЯЖЕНИЕ БАТАРЕИ · СЕЙЧАС',
     'dash.nominal': 'НОМИНАЛ',
+    'dash.hv_bus': 'ШИНА',
     'dash.not_charging': 'Не заряжается',
     // v0.2.39+238: зарядка на стоянке по остатку BMS, до первой поездки.
-    'dash.stored': 'Запасено за стоянку: +{n} kWh',
+    'dash.stored': 'Запасено за стоянку: +{n} кВт·ч',
     'dash.charging': 'ЗАРЯДКА',
     'dash.connected': 'Подключено',
     'dash.this_session': 'ЭТА СЕССИЯ',
     'dash.battery': 'БАТАРЕЯ',
     'dash.odometer': 'ПРОБЕГ',
-    'dash.cycles': 'ЦИКЛЫ',
-    'dash.total_energy': 'ЭНЕРГИЯ ВСЕГО',
     'dash.inverter': 'ИНВЕРТОР',
     'dash.pawl_engaged': 'ПАРКОВОЧНЫЙ ЗАМОК',
     'dash.pawl_released': 'ЗАМОК СНЯТ',
@@ -2527,16 +2567,22 @@ class S {
     'dash.pawl_released_sub': 'механический замок выключен',
     'dash.pawl_engaged_long': 'Парковочный замок включён',
     'dash.pawl_released_long': 'Парковочный замок снят',
-    'dash.pack_extremes_loading': 'Экстремумы пака: загрузка…',
-    'dash.pack_extremes': 'ЭКСТРЕМУМЫ ПАКА ({n} ячеек)',
-    'dash.cell_n': 'ячейка #{n}',
-    'dash.cell_dash': 'ячейка #—',
-    'dash.modules_hdr': '{n} МОДУЛЕЙ · МИН..МАКС mV · ТЕМП',
+    'dash.pack_extremes_loading': 'Ячейки: загрузка…',
+    'dash.pack_extremes': 'МИН. И МАКС. ИЗ {n} ЯЧЕЕК',
+    'dash.cell_n': 'ячейка № {n}',
+    'dash.cell_dash': 'ячейка —',
+    'dash.modules_hdr': '{n} МОДУЛЕЙ · МИН…МАКС, мВ · ТЕМП.',
     'dash.gear_hdr': 'ПЕРЕДАЧА',
     'dash.min_hdr': 'МИН',
     'dash.max_hdr': 'МАКС',
     'dash.no_temp': 'нет темп.',
     'dash.find_hint': 'Настройки → Найти адаптер',
+    'dash.phone_start':
+        'На телефон данные машины приходят двумя путями:\n\n• '
+        'приложение стоит на экране машины, и оба устройства в '
+        'облаке: Настройки → Облачные сервисы\n\n• через '
+        'Bluetooth-адаптер OBD2: Настройки → Найти адаптер',
+    'dash.phone_start_title': 'Данных от машины пока нет',
     // v0.1.40+139: стейл-дашборд телефона (последний снапшот).
     'dash.stale.title': 'Последние данные',
     'dash.stale.updated': 'Обновлено {age}',
@@ -2544,26 +2590,31 @@ class S {
     'dash.stale.batt_temp': 'Батарея °C',
     'dash.cells_title': 'Ячейки',
     'dash.range_s': 'Запас',
-    'dash.range_inline': 'Запас ~{n} km',
+    'dash.range_inline': 'Запас {n} км',
     'dash.battery_s': 'Батарея',
     'dash.odometer_s': 'Пробег',
+    'dash.pack_v': 'Напряжение',
+    'dash.gear': 'Передача',
+    'dash.speed': 'Скорость',
     'dash.eta100': 'До 100%',
     // v0.1.44+143: charging-banner session stats.
     'dash.eta80': 'До 80%',
     'dash.chg_delta': '+{d}% за сессию',
     'dash.this_session_inline': 'Эта сессия: ',
     'dash.trip_live': 'Поездка #{id} · идёт',
-    'dash.kwh_used': '{e} kWh израсходовано',
+    'dash.kwh_used': 'израсходовано {e} кВт·ч',
     'dash.consumption_s': 'Расход',
     'dash.cells_balance': 'БАЛАНС ЯЧЕЕК',
 
     'cells.tab_balance': 'Баланс ячеек',
     'cells.tab_thermal': 'Термо',
-    'cells.empty': 'Нет данных. Подключитесь к автомобилю.',
+    'cells.empty': 'Данных от машины пока нет',
     'spread.usual': 'в норме',
     'spread.raised': 'выше обычного',
     'spread.high': 'проверить',
     'spread.unrated': 'без оценки',
+    'spread.usual_low': 'низкий заряд, это обычно',
+    'spread.usual_full': 'полный заряд, это обычно',
     'spread.edge_note':
         'Почти пустая и почти полная батарея всегда показывает больший '
         'разброс.',
@@ -2576,17 +2627,19 @@ class S {
     'cells.modules_hdr': '{m} МОДУЛЕЙ · {c} ЯЧЕЕК ВСЕГО',
     'cells.no_temp_sensor': 'нет датчика темп.',
     // v0.1.29+102: HAL-кумулятив (пара min/max от BMS, без донгла).
-    'cells.hal_cumulative_note':
-        'Минимальное и максимальное напряжение ячейки в пакете.',
     'cells.min_v': 'Мин',
     'cells.max_v': 'Макс',
-    'cells.pack_temp': 'Темп. пакета',
+    'cells.avg_v': 'Средн.',
+    'cells.range_hdr': 'ОТ И ДО',
+    'cells.minmax_hdr': 'МИН…МАКС, мВ · Δ',
+    'cells.pack_temp': 'Темп. батареи',
     // v0.1.43+142 §1
     'cells.insulation': 'Изоляция',
     // v0.1.29+108: честный экран состояния батареи на BZ3 (без донгла).
     'cells.tab_state': 'Состояние батареи',
     'cells.state_intro':
-        'Сводка по батарее в реальном времени. Напряжения по ячейкам — нужен адаптер.',
+        'То, что машина сообщает сейчас. Напряжение каждой отдельной '
+        'ячейки видно только через адаптер.',
     'cells.spread_bar': 'Разброс напряжений ячеек',
     'cells.soc': 'Заряд',
     'cells.soh': 'Здоровье',
@@ -2595,39 +2648,19 @@ class S {
     'hist.hdr': 'ИСТОРИЯ',
     'hist.tab_trips': 'Поездки',
     'hist.tab_trends': 'Тренды',
-    'hist.tab_measure': 'Замеры',
 
     // v0.1.52+151 «Замеры» — скоростной профиль + 0–100
-    'measure.status_idle': 'Сессии нет',
-    'measure.status_running': 'идёт',
-    'measure.status_stopped': 'остановлена, можно сохранить',
-    'measure.min': 'мин',
-    'measure.bands': 'полос',
     'measure.chart_title': 'Расход по полосам скорости',
-    'measure.no_data':
-        'Полос пока нет. Держите ровную скорость от 40 до 180 км/ч, '
-            'и они появятся',
-    'measure.kwh100': 'кВт·ч/100 км',
-    'measure.range_suffix': 'км на заряде',
-    'measure.m': 'м',
     'measure.s': 'с',
     'measure.z100_title': 'Замеры 0–100',
-    'measure.z100_best': 'Лучший',
-    'measure.z100_none':
-        'Разгонов до сотни пока нет. Считаются только те, что дошли '
-            'до 100',
     'measure.z100_sec': 'с',
     'measure.band': 'Полоса',
     // v0.1.94+193 — настоящее окно полосы, выведенное из
     // kBandHalfWidthKmh. Шесть км/ч из десяти не принадлежат никакой
     // полосе, и без этой строки замерший бар читается как сбой прибора.
     'measure.band_window': '{lo}–{hi} км/ч',
-    'measure.cold_pack': 'холодная батарея',
-    'measure.temp_passport': 'Температура батареи: мин / сред / макс',
     'measure.sleep_note':
         'Пока экран головного устройства спит, замер не идёт',
-    'measure.maturing': 'Полосы зреют',
-    'measure.of': 'из',
     // +163 «Замеры по контракту, заход A»: статус-чип §6.2, карточки
     // полос §6.1, пустые состояния 2d/3d, 0–100 §6.6, намерение п.6.
     'measure.chip_rec': 'Запись, {v} км/ч',
@@ -2704,7 +2737,6 @@ class S {
     'atlas.title': 'Атлас',
     'atlas.months_full': 'январь,февраль,март,апрель,май,июнь,июль,'
         'август,сентябрь,октябрь,ноябрь,декабрь',
-    'atlas.kmh': 'км/ч',
     'atlas.snap_one': 'замер',
     'atlas.snap_few': 'замера',
     'atlas.snap_many': 'замеров',
@@ -2713,10 +2745,6 @@ class S {
     'atlas.pending_note': 'Клетка с пунктиром и числом уже набрала свои '
         'две минуты. Полноценной она станет, когда поездка закончится',
     'measure.intent_title': 'В следующей поездке',
-    'measure.intent_at': 'при температуре снаружи',
-    'measure.intent_note': 'Ровное время в этой клетке продолжится с '
-        'прошлой поездки. Секунд и процентов здесь нет: цель названа '
-        'скоростью и температурой',
     'measure.intent_take': 'Взять',
     'measure.intent_other': 'Другая клетка',
     'measure.intent_taken': 'Намерение взято: {v} км/ч при {w}',
@@ -2740,8 +2768,8 @@ class S {
     'atlas.session_many': 'поездок',
     'atlas.counts_view': '{n} {cells}, {m} {bands}',
     'atlas.season_ctx':
-        '{month}, снаружи от {lo} до {hi}°. Холодные столбцы '
-        'откроются зимой',
+        '{month}, снаружи от {lo} до {hi}°. Остальные столбцы '
+        'откроются в другую погоду',
     'atlas.season_ctx_nr':
         '{month}. Столбцы по температуре откроются '
         'по мере езды',
@@ -2753,8 +2781,9 @@ class S {
     'atlas.legend_five': '5 поездок',
     'atlas.legend_fifteen': '15 поездок',
     'atlas.legend_marks': 'чем больше поездок, тем точнее число',
-    'atlas.speed_cost': '{slow} вместо {fast} km/h: на остатке заряда на '
-        '{km} km дальше (по замерам при {temp} °C)',
+    'atlas.speed_cost':
+        '{slow} вместо {fast} км/ч: на остатке заряда на {km} км '
+        'дальше (по замерам при {temp} °C)',
     'trip.reason_usual': 'Обычный расход',
     'trip.reason_more': 'Расход на {n} % выше обычного',
     'trip.reason_less': 'Расход на {n} % ниже обычного',
@@ -2762,7 +2791,7 @@ class S {
     'trip.reason_climate_less': 'меньше ушло на климат',
     'trip.reason_speed_more': 'скорость выше',
     'trip.reason_speed_less': 'скорость ниже',
-    'trip.reason_note': 'Обычный: за 100 km до этой поездки',
+    'trip.reason_note': 'Обычный: за 100 км до этой поездки',
     'atlas.grid_note': 'Пунктиром показаны соседние клетки: их можно '
         'открыть следующими. Пустое место значит, что туда ещё не ездили',
     'atlas.window_rare': 'редкая погода, снаружи {w}°',
@@ -2823,7 +2852,9 @@ class S {
     'hist.energy_used': 'ЭНЕРГИЯ',
     'hist.avg_cons': 'СРЕДНИЙ РАСХОД',
     'hist.peak_power': 'ПИК МОЩНОСТИ',
-    'hist.peak_kw': 'ПИК kW',
+    'hist.peak_kw': 'ПИК, кВт',
+    'hist.avg_hdr': 'СРЕДНИЙ',
+    'hist.time_hdr': 'ВРЕМЯ',
     'hist.time': 'ВРЕМЯ',
     'hist.dist': 'ДИСТ',
     'hist.avg': 'СРЕДН',
@@ -2832,42 +2863,37 @@ class S {
 
     // ── trends ──
     'trends.empty_title': 'Нет поездок за этот период',
-    'trends.empty_hint': 'Тренды строятся по завершённым поездкам. Сделайте поездку с '
-        'подключённым адаптером — итоги, расход и графики появятся здесь.',
+    'trends.w30': '30 дней',
+    'trends.w365': 'Год',
+    'trends.wall': 'Всё',
+    'trends.empty_hint':
+        'Тренды строятся по завершённым поездкам. Съездите '
+        'куда-нибудь, и здесь появятся итоги, расход и графики.',
     'trends.total_fmt': 'итого {km} км · {n} поезд.',
     'trends.cost_total_fmt': 'итого {c} {v} · {n} мес',
-    'trends.avg_cons_fmt': 'средн. {x} кВт·ч/100км · {n} поезд.',
-    'trends.avg_regen_fmt': 'средн. {x}% · {n} поезд.',
-    'trends.soh_fmt': 'было {a}% → сейчас {b}% · {n} точ.',
     'trends.sec_totals': 'Итоги за период',
     'trends.sec_cumulative': 'Накопительно',
     'trends.sec_efficiency': 'Эффективность вождения',
     'trends.sec_health': 'Здоровье батареи',
     'trends.cumulative_dist': 'Пробег накопительно',
     'trends.cumulative_dist_sub': 'км нарастающим итогом',
-    'trends.km': 'км',
     'trends.cost_by_month': 'Затраты по месяцам',
     'trends.cost_by_month_sub': '{v} за энергию',
-    'trends.avg_cons': 'Средний расход',
-    'trends.kwh100': 'кВт·ч/100км',
-    'trends.regen_share': 'Доля рекуперации',
-    'trends.regen_share_sub': '% возвращённой энергии',
-    'trends.soh_sub': '% ёмкости · медленная деградация',
     // v0.1.31+130 (Trends v2): периодные бары + SOH-комбо + разбаланс.
     'trends.cons_by_period': 'Расход по периодам',
-    'trends.cons_by_period_sub': 'кВт·ч/100км · взвешенное среднее на бар',
+    'trends.cons_by_period_sub': 'кВт·ч/100 км · среднее за период',
     'trends.regen_by_period': 'Рекуперация по периодам',
-    'trends.regen_by_period_sub': '% возвращённой энергии на бар',
+    'trends.regen_by_period_sub': '% возвращённой энергии за период',
     'trends.cell_spread': 'Разброс ячеек',
     'trends.cell_spread_sub': 'пик поездки под нагрузкой; у краёв заряда всегда больше',
-    'trends.mv': 'мВ',
-    'trends.soh_combo_sub': 'точки = Ah-метод · линия = BMS',
+    'trends.soh_combo_sub':
+        'точки: замер на зарядке · линия: данные машины (BMS)',
     'trends.soh_accumulating': 'Ah: накапливается · BMS: {c}%',
     'trends.soh_combo_fmt': 'Ah: {a}→{b}% ({n} изм.) · BMS: {c}%',
-    'trends.avg_cons_period_fmt': 'средн. {x} кВт·ч/100км',
-    'trends.avg_regen_period_fmt': 'средн. {x}% · {n} период.',
+    'trends.avg_cons_period_fmt': 'средн. {x} кВт·ч/100 км',
+    'trends.avg_regen_period_fmt': 'средн. {x}%',
     'trends.coverage_fmt': 'одометр {x} км · записано {y} км ({z}%)',
-    'trends.est_range_fmt': '≈ {n} км на 100%',
+    'trends.est_range_fmt': '{n} км на 100%',
     'trends.cell_spread_fmt': 'было {a} → сейчас {b} мВ · {n} поезд.',
     'trends.cell_spread_peak': ' · пик {p} мВ',
     'trends.m_dist': 'Пробег',
@@ -2882,20 +2908,20 @@ class S {
     'trip.title': 'Поездка #{id}',
     'trip.soc_vs_time': 'SOC во времени',
     'trip.battery_temp': 'Температура батареи',
-    'trip.pack_v_filtered': 'Напряжение пака (фильтр.)',
+    'trip.pack_v_filtered': 'Напряжение батареи (сглажено)',
     // v0.1.29+128: графики из снапшотов
-    'trip.chart_src_snapshots': '· BMS-снапшоты (~1/мин)',
+    'trip.chart_src_snapshots': '· точка в минуту',
     // v0.1.43+142 §4
-    'trip.chart_src_series': '· сжатый ряд',
+    'trip.chart_src_series': '· сокращённая запись',
     // v0.1.43+142 §2
     'soh.computed_at': 'оценка: {age}',
     'soh.recomputed_snack': 'SOH пересчитан: {pct}%',
+    'soh.need_wider': 'зарядите на {min} %',
+    'soh.need_wider_last': 'было {last} %, нужно {min} %',
     // v0.2.3+202
-    'soh.need_wider': 'нужен охват заряда {min} %',
-    'soh.need_wider_last': 'охват {last} % из нужных {min} %',
     'trip.chart_error': 'График не загрузился',
     'trip.charging_power': 'Мощность зарядки',
-    'trip.power_profile': 'Мощность / реген',
+    'trip.power_profile': 'Мощность / рекуперация',
     'trip.energy_split': 'Куда ушла энергия',
     'trip.split_motion': 'Движение',
     'trip.split_climate': 'Климат и подогрев',
@@ -2913,9 +2939,10 @@ class S {
     'trip.split_from_battery': 'Из батареи по току',
     'trip.split_note': 'Оценка по току батареи, точнее на длинных поездках',
     'trip.traction': 'Тяга',
-    'trip.regen': 'Реген',
+    'trip.regen': 'Рекуперация',
     'trip.regen_recovered': '⚡ {kwh} кВт·ч в батарею · пик {peak} кВт',
     'trip.completed': 'ЗАВЕРШЕНА',
+    'trip.active': 'ИДЁТ',
     'trip.running_suffix': ' (идёт)',
     'trip.total_suffix': ' всего',
     'trip.m_distance': 'Расстояние',
@@ -2926,11 +2953,10 @@ class S {
     'trip.m_temp_range': 'Диапазон темп. батареи',
     'trip.m_cell_spread': 'Макс. разброс ячеек',
     'trip.m_peak_speed': 'Макс. скорость',
-    'trip.m_avg_moving': 'Средняя в движении',
     'trip.m_avg_speed': 'Средняя скорость',
     'trip.m_time_moving': 'Движение / простой',
     'trip.m_energy_precise': 'Энергия (точный SOC)',
-    'trip.m_samples': 'Записано сэмплов',
+    'trip.m_samples': 'Записано замеров',
     'trip.metrics_hdr': 'МЕТРИКИ ПОЕЗДКИ',
     'trip.odometer_hdr': 'ПРОБЕГ',
     'trip.time_breakdown': 'СТРУКТУРА ВРЕМЕНИ',
@@ -2938,112 +2964,128 @@ class S {
     'trip.idle_fmt': 'Простой  {d}',
     'trip.speed_dist': 'РАСПРЕДЕЛЕНИЕ СКОРОСТИ',
     'trip.no_speed_data': 'Нет данных скорости за поездку',
-    'trip.no_samples': 'Сэмплы за поездку не записаны вовсе\n'
-        '(детект поездки или опрос были неактивны)',
-    'trip.all_idle': 'Все сэмплы на 0 km/h (стоянка)',
+    'trip.all_idle': 'Машина стояла всю запись',
     'trip.only_n_points': 'Только {n} точка(и)',
 
     // ── diagnostics (DTC) ──
     'dtc.not_connected': 'Не подключено. Подключите адаптер в Настройках.',
     'dtc.json_copied': 'JSON скопирован в буфер обмена',
-    'dtc.title': 'Диагностика (DTC)',
+    'dtc.title': 'Коды ошибок (DTC)',
     'dtc.copy_json': 'Копировать JSON',
-    'dtc.scan_hdr': 'СКАН DTC',
-    'dtc.scanning_cur': 'Сканирую: {cur}',
-    'dtc.last_scan': 'Последний скан: {t}',
-    'dtc.scan_desc': 'Считать коды ошибок с 9 ECU. Только чтение.',
-    'dtc.scanning': 'Сканирую…',
+    'dtc.scan_hdr': 'КОДЫ ОШИБОК',
+    'dtc.scanning_cur': 'Читаю: {cur}',
+    'dtc.last_scan': 'Прочитано: {t}',
+    'dtc.scan_desc':
+        'Прочитать коды ошибок из 9 блоков машины. Только чтение.',
+    'dtc.errors': 'Не удалось прочитать:',
+    'dtc.scanning': 'Читаю…',
     'dtc.run_again': 'Повторить',
-    'dtc.run_scan': 'Запустить скан',
-    'dtc.progress': '{a} / {b} ECU',
+    'dtc.run_scan': 'Прочитать',
+    'dtc.progress': '{a} из {b} блоков',
     'dtc.active_found': 'Найдено активных ошибок: {n}',
-    'dtc.clean_no_active': 'Чисто (активных ошибок нет)',
-    'dtc.all_clean': 'Все ECU чистые',
-    'dtc.summary': 'Блоков: {e} · активных: {a} · готовность: {r} · с записями: {i}',
-    'dtc.n_active': '{n} активных ошибок',
-    'dtc.n_readiness': '{n} флагов готовности',
-    'dtc.probe_error': 'ошибка пробы',
-    'dtc.clean': 'чисто',
-    'dtc.ext_session': 'Расширенная сессия не открыта',
-    'dtc.no_dtc': 'Нет DTC',
-    'dtc.tap_run': 'Нажмите «Запустить скан», чтобы считать DTC',
-    'dtc.scan_takes': 'Сканирование занимает ~30 секунд. Опрос приостанавливается на время '
-        'скана, чтобы не нагружать BLE.',
-    'dtc.flags_hdr': 'Значение статус-флагов:',
-    'dtc.flag_active': 'Активная — ошибка присутствует прямо сейчас',
-    'dtc.flag_readiness': 'Готовность — самопроверка ещё не выполнена (это не ошибка)',
+    'dtc.clean_no_active': 'Активных ошибок нет',
+    'dtc.all_clean': 'Ни в одном блоке ошибок нет',
+    'dtc.summary':
+        'блоков: {e} · активных: {a} · не проверено: {r} · с '
+        'записями: {i}',
+    'dtc.n_active': 'активных ошибок: {n}',
+    'dtc.n_readiness': 'не проверено: {n}',
+    'dtc.probe_error': 'не ответил',
+    'dtc.clean': 'ошибок нет',
+    'dtc.ext_session': 'Блок ответил не полностью',
+    'dtc.no_dtc': 'Ошибок нет',
+    'dtc.tap_run': 'Нажмите «Прочитать», чтобы увидеть коды ошибок',
+    'dtc.scan_takes':
+        'Чтение занимает около 30 секунд. Остальной опрос на это '
+        'время остановлен.',
+    'dtc.flags_hdr': 'Что значат отметки:',
+    'dtc.flag_active': 'Активная: ошибка есть прямо сейчас',
+    'dtc.flag_readiness':
+        'Не проверено: блок ещё не закончил самопроверку, это не '
+        'ошибка',
 
     // ── data & export ──
     'dataexp.sec_storage': 'ХРАНИЛИЩЕ',
     'dataexp.sec_export': 'ЭКСПОРТ',
     'dataexp.sec_cleanup': 'ОЧИСТКА',
     'dataexp.counting': 'Подсчёт...',
-    'dataexp.export_intro': 'Создаёт zip-архив со всеми выбранными данными и '
-        'открывает системное меню "Поделиться". Можно сохранить файл через '
-        '"Проводник" на флешку, отправить в облако или мессенджер.',
+    'dataexp.export_intro':
+        'Создаёт zip-архив с выбранными данными и открывает '
+        'системное меню «Поделиться». Архив можно сохранить через '
+        'проводник на флешку, отправить в облако или мессенджер.',
     'dataexp.trips_sub': 'trips.csv — открывается в Excel/Numbers',
-    'dataexp.snapshots_sub': 'snapshots.csv — данные для долговременных графиков',
+    'dataexp.snapshots_sub': 'snapshots.csv — история батареи',
     'dataexp.samples_sub': 'samples.sqlite — компактная копия базы, открывается в DB Browser',
     'dataexp.livelogs_sub': 'live_log_sessions.csv + live_log_entries.csv (опрос по времени)',
     'dataexp.exporting': 'Экспорт: {stage}...',
     'dataexp.share_btn': 'Поделиться',
     'dataexp.save_btn': 'Сохранить в Downloads',
-    'dataexp.hu_note': 'Файл появится в системной папке Downloads. Откройте '
-        'его штатным проводником машины и скопируйте на флешку.',
+    'dataexp.hu_note':
+        'Файл появится в папке Downloads. Откройте её проводником '
+        'машины и скопируйте файл на флешку.',
     'dataexp.pick_title': 'Что включить ({n} из 5)',
     // Страница данных — имена категорий (+204): счётчики хранилища
     // и список экспорта читают их вместо литералов в коде.
     'datamgmt.cat.trips': 'Поездки',
-    'datamgmt.cat.snapshots': 'Снимки',
-    'datamgmt.cat.raw_samples': 'Сырые замеры',
-    'datamgmt.cat.hal_samples': 'Замеры HAL',
+    'datamgmt.cat.snapshots': 'История батареи',
+    'datamgmt.cat.raw_samples': 'Замеры адаптера',
+    'datamgmt.cat.hal_samples': 'Подробные замеры',
     'datamgmt.cat.sweep_runs': 'Запуски сканирования',
     'datamgmt.cat.sweep_results': 'Результаты сканирования',
     'datamgmt.cat.livelog_sessions': 'Сессии журнала опроса',
     'dataexp.cleanup_warn': 'Удаление данных безвозвратно. Перед очисткой '
         'рекомендуем сделать экспорт.',
-    'dataexp.clear_samples': 'Очистить сырые замеры',
-    'dataexp.clear_samples_sub': 'Удалить все детальные замеры (история DID)',
-    'dataexp.clear_samples_q': 'Удалить все сырые замеры?',
-    'dataexp.clear_samples_desc': 'Поездки и снимки сохранятся, но детальные замеры будут утеряны. Это '
-        'самая объёмная таблица.',
+    'dataexp.clear_samples': 'Очистить замеры адаптера',
+    'dataexp.clear_samples_sub':
+        'Подробные записи, сделанные через адаптер OBD2',
+    'dataexp.clear_samples_q': 'Удалить все замеры адаптера?',
+    'dataexp.clear_samples_desc':
+        'Поездки и история батареи сохранятся, подробные записи '
+        'адаптера пропадут.',
     'dataexp.n_samples_deleted': 'Удалено замеров: {n}',
-    'dataexp.clear_snapshots': 'Очистить снимки',
-    'dataexp.clear_snapshots_sub': 'Очистит долговременные графики (Тренды)',
-    'dataexp.clear_snapshots_q': 'Удалить все снимки?',
-    'dataexp.clear_snapshots_desc': 'Графики Трендов (сутки / неделя / месяц / год / всё) будут пустыми. Данные '
-        'начнут накапливаться заново через 2-10 минут.',
-    'dataexp.n_snapshots_deleted': 'Удалено снимков: {n}',
+    'dataexp.clear_snapshots': 'Очистить историю батареи',
+    'dataexp.clear_snapshots_sub': 'Очистит графики батареи и часть паспорта',
+    'dataexp.clear_snapshots_q': 'Удалить всю историю батареи?',
+    'dataexp.clear_snapshots_desc':
+        'Графики батареи в «Трендах» станут пустыми, а паспорт '
+        'батареи потеряет прошлые месяцы. Дальше всё начнёт копиться '
+        'заново.',
+    'dataexp.n_snapshots_deleted': 'Удалено записей: {n}',
     // Ротация замеров HAL + ручная очистка (+205).
     'dataexp.db_size': 'Размер базы',
     'dataexp.db_sub': 'Самый старый замер: {oldest} · последняя чистка: {clean}',
-    'dataexp.hal_retention': 'Хранение замеров HAL',
+    'dataexp.hal_retention': 'Сколько хранить подробные замеры',
     'dataexp.hal_retention_desc':
-        'Замеры старше окна удаляются автоматически при запуске и раз '
-        'в сутки. Детальные графики старых поездок пропадут. Поездки, '
-        'зарядки и паспорт батареи остаются. В облако замеры HAL не '
-        'выгружаются.',
+        'Замеры старше этого срока удаляются сами при запуске и раз '
+        'в сутки. Подробные графики старых поездок пропадут. '
+        'Поездки, зарядки и паспорт батареи остаются. В облако '
+        'подробные замеры не уходят.',
     'dataexp.retention.unlimited': 'Без ограничения',
     'dataexp.retention.days90': '90 суток',
     'dataexp.retention.days30': '30 суток',
     'dataexp.retention.days7': '7 суток',
-    'dataexp.clear_hal': 'Очистить замеры HAL',
-    'dataexp.clear_hal_sub': 'Самая объёмная таблица; из неё строятся '
-        'детальные графики поездок',
-    'dataexp.clear_hal_q': 'Удалить все замеры HAL?',
-    'dataexp.clear_hal_desc': 'Детальные графики поездок на этом устройстве '
-        'будут утеряны. В облако замеры HAL не выгружаются.',
-    'dataexp.n_hal_deleted': 'Удалено замеров HAL: {n}',
+    'dataexp.clear_hal': 'Очистить подробные замеры',
+    'dataexp.clear_hal_sub':
+        'Занимают больше всего места; по ним строятся подробные '
+        'графики поездок',
+    'dataexp.clear_hal_q': 'Удалить все подробные замеры?',
+    'dataexp.clear_hal_desc':
+        'Подробные графики поездок на этом устройстве пропадут. В '
+        'облаке их нет.',
+    'dataexp.n_hal_deleted': 'Удалено подробных замеров: {n}',
     'dataexp.clear_trips': 'Очистить все поездки',
     'dataexp.clear_trips_sub': 'Удаляет поездки и связанные с ними замеры',
     'dataexp.clear_trips_q': 'Удалить все поездки и замеры?',
-    'dataexp.clear_trips_desc': 'История поездок и все замеры в них будут утеряны. Снимки останутся.',
+    'dataexp.clear_trips_desc':
+        'История поездок и все замеры в ней пропадут. История '
+        'батареи останется.',
     'dataexp.trips_samples_deleted': 'Удалено поездок: {t}, замеров: {s}',
     'dataexp.clear_sweeps': 'Очистить результаты сканирований',
     'dataexp.clear_sweeps_sub': 'Удалит журналы всех DID-сканирований',
     'dataexp.clear_sweeps_q': 'Удалить все результаты сканирований?',
-    'dataexp.clear_sweeps_desc': 'История DID-сканирований в машине будет утеряна. Полезно, если '
-        'результаты занимают много места.',
+    'dataexp.clear_sweeps_desc':
+        'История сканирований пропадёт. Полезно, если она занимает '
+        'много места.',
     'dataexp.runs_results_deleted': 'Удалено запусков: {r}, результатов: {s}',
     'dataexp.clear_livelogs': 'Очистить сессии журнала опроса',
     'dataexp.clear_livelogs_sub': 'Удалит все записи опроса по времени',
@@ -3052,38 +3094,40 @@ class S {
         'экспортировать данные.',
     'dataexp.sessions_entries_deleted': 'Удалено сессий: {a}, записей: {b}',
     'dataexp.saved_fmt': 'Сохранено ({size}): {summary}\nПуть: {path}',
-    'dataexp.shared_fmt': 'Поделено ({size}): {summary}',
+    'dataexp.shared_fmt': 'Отправлено ({size}): {summary}',
     'dataexp.share_cancelled_fmt':
-        'Архив создан ({size}): {summary}. Поделиться отменено.',
+        'Архив создан ({size}): {summary}. Отправка отменена.',
     'dataexp.error_fmt': 'Ошибка: {e}',
     'dataexp.export_failed_fmt': 'Экспорт не удался: {e}',
     'common.delete': 'Удалить',
 
     // ── восстановление из архива (v0.1.81+180) ──
     'dataimp.rep_title': 'Отчёт о восстановлении',
-    'dataimp.rep_full': 'Всё, что обещал манифест, на месте',
-    'dataimp.rep_short': 'Часть таблиц вернулась не полностью — пары чисел '
-        'ниже',
-    'dataimp.rep_onesided': 'Манифест не прочитался, поэтому известно только '
-        'восстановленное',
+    'dataimp.rep_full': 'Всё из архива на месте',
+    'dataimp.rep_short': 'Часть данных не вернулась, числа ниже',
+    'dataimp.rep_onesided':
+        'В архиве нет описи, поэтому показано только то, что '
+        'вернулось',
     'dataimp.rep_unknown': 'неизвестно',
     'dataimp.rep_dismiss': 'Понятно',
     'dataimp.sec_restore': 'ВОССТАНОВЛЕНИЕ ИЗ АРХИВА',
     'dataimp.step1': '1. В проводнике машины выберите архив, нажмите '
         '«Поделиться» и укажите BZ Companion.',
-    'dataimp.step2': '2. Вернитесь сюда. Сверху появится полоса «Принят '
-        'архив» — нажмите «Восстановить».',
-    'dataimp.step3': '3. Нажмите «Закрыть приложение». База подменяется при '
-        'следующем запуске процесса, поэтому до закрытия вы видите прежние '
-        'данные.',
-    'dataimp.phone_note': 'На телефоне откройте «Не получилось?» ниже и '
-        'отдайте архив кнопкой «Выбрать файл самому». После «Восстановить» '
-        'нажмите «Закрыть приложение» — база подменяется при следующем '
-        'запуске процесса.',
+    'dataimp.step2':
+        '2. Вернитесь сюда. Сверху появится «Архив принят». Нажмите '
+        '«Восстановить».',
+    'dataimp.step3':
+        '3. Нажмите «Закрыть приложение» и откройте его снова. До '
+        'этого вы видите прежние данные.',
+    'dataimp.phone_note':
+        'На телефоне откройте «Не получилось?» ниже и нажмите '
+        '«Выбрать файл самому». После «Восстановить» нажмите '
+        '«Закрыть приложение» и откройте его снова.',
     'dataimp.help_title': 'Не получилось?',
-    'dataimp.uid_hint': 'После переустановки идентификатор приложения '
-        'меняется, и файлы прежней установки прочитать нельзя. Отдавайте '
-        'архив через «Поделиться», а не ищите его в хранилище.',
+    'dataimp.uid_hint':
+        'После переустановки приложение не может само открыть файлы '
+        'прежней установки. Отдайте архив из проводника через '
+        '«Поделиться».',
     'dataimp.find_btn': 'Найти архив',
     'dataimp.looking': 'Ищу…',
     'dataimp.found_fmt': 'Архив: {size}, выгружен {at}, схема {schema}\n'
@@ -3092,39 +3136,47 @@ class S {
     'dataimp.no_settings': 'В этом архиве настроек нет',
     'dataimp.restore_btn': 'Восстановить',
     'dataimp.confirm_q': 'Заменить все локальные данные?',
-    'dataimp.confirm_desc': 'Всё, что сейчас хранится на устройстве, '
-        'заменяется содержимым архива ({summary}). Замена произойдёт при '
-        'следующем запуске приложения. Привязка устройства и учёт облака '
-        'не восстанавливаются.',
-    'dataimp.staged': 'Запланировано. Закройте приложение для применения.',
-    'dataimp.stage_failed_fmt': 'Не удалось запланировать: {e}',
-    'dataimp.pending_title': 'Восстановление запланировано',
+    'dataimp.confirm_desc':
+        'Всё, что сейчас хранится на устройстве, заменится '
+        'содержимым архива ({summary}). Это произойдёт при следующем '
+        'запуске приложения. Подключение к облаку из архива не '
+        'берётся.',
+    'dataimp.staged': 'Готово. Закройте приложение и откройте снова.',
+    'dataimp.stage_failed_fmt': 'Не удалось подготовить восстановление: {e}',
+    'dataimp.pending_title': 'Архив готов к восстановлению',
     'dataimp.pending_sub': 'Применится при следующем запуске.',
     'dataimp.cancel': 'Отменить',
     'dataimp.close_btn': 'Закрыть приложение',
-    'dataimp.close_note': 'Просто открыть заново недостаточно: процесс здесь живёт дольше окна, а обмен происходит при старте процесса. Эта кнопка снимает его наверняка.',
-    'dataimp.bad_fmt': 'Архив не годен: {code} ({detail})',
+    'dataimp.close_note':
+        'Просто выйти из приложения недостаточно: оно продолжает '
+        'работать в фоне. Закройте его этой кнопкой и откройте снова.',
+    'dataimp.bad_fmt': 'Этот архив не подходит: {code} ({detail})',
     'dataimp.pick_btn': 'Выбрать файл самому',
-    'dataimp.cand_denied': 'нет доступа (написан прежней установкой)',
+    'dataimp.cand_denied': 'нет доступа (от прежней установки)',
     'dataimp.cand_bad': 'не читается',
-    'dataimp.denied_hint': 'Удаление меняет идентификатор приложения, и файлы '
-        'от прежней установки перестают открываться. Нажмите «Выбрать файл '
-        'самому» и укажите архив — этот доступ от идентификатора не зависит.',
+    'dataimp.denied_hint':
+        'Файлы прежней установки приложение само открыть не может. '
+        'Нажмите «Выбрать файл самому» и укажите архив.',
     'dataimp.probe_btn': 'Проба хранилища',
-    'dataimp.staged_here': 'Принят архив — {size}. Он в списке ниже, нажмите «Восстановить».',
+    'dataimp.staged_here':
+        'Архив принят: {size}. Он в списке ниже, нажмите '
+        '«Восстановить».',
     'dataimp.trace_title': 'Журнал приёма и восстановления ({n} строк)',
-    'dataimp.trace_empty': 'Строк пока нет — с этой установки ничего не принимали и не восстанавливали.',
-    'dataimp.bad_truncated': 'Архив передан не целиком — конца zip нет. '
-        'Скопируйте файл заново и отдайте ещё раз.',
-    'dataimp.bad_denied': 'К этому файлу нет доступа: его написала прежняя '
-        'установка. Нажмите «Выбрать файл самому».',
+    'dataimp.trace_empty':
+        'Пусто: эта установка ещё ничего не принимала и не '
+        'восстанавливала.',
+    'dataimp.bad_truncated':
+        'Архив неполный. Скопируйте файл заново и отдайте ещё раз.',
+    'dataimp.bad_denied':
+        'К этому файлу нет доступа: он от прежней установки. Нажмите '
+        '«Выбрать файл самому».',
     'dataimp.bad_notfound': 'Архив не найден. Сделайте экспорт или укажите '
         'файл сами.',
     'dataimp.bad_cancelled': 'Файл не выбран.',
     'dataimp.bad_stage': 'Файл не удалось принять. Попробуйте отдать его '
         'из проводника через «Поделиться».',
-    'dataexp.write_warn_fmt': 'Записанный файл не прошёл самопроверку: '
-        '{detail}',
+    'dataexp.write_warn_fmt':
+        'Записанный файл повреждён, повторите экспорт: {detail}',
 
     // ── polling diagnostics ──
     'polld.title': 'Диагностика опроса',
@@ -3146,7 +3198,6 @@ class S {
         'быстрее, чем цикл наполняет кэш.',
 
     // ── research tools (Advanced) ──
-    'raw.title': 'Raw Data',
     'raw.ecu_modules': 'МОДУЛИ ECU',
     'raw.dids_live': '{n} DIDs · live',
     'raw.no_data': 'Нет данных. Polling ещё не достиг этого ECU,\nили он не отвечает.',
@@ -3156,8 +3207,6 @@ class S {
     'raw.diag_locked':
         'Заблокировано в движении. Diagnostics sweep насыщает BLE на несколько минут — включите парковку (gear = P).',
     'raw.run_sweep': 'Запустить sweep',
-    'raw.coming_soon':
-        'UI диагностики появится в следующем релизе. Пока используйте bz5_scanner CLI на Mac.',
     'raw.ecu_bms_master': 'ячейки, SOC, статистика пака',
     'raw.ecu_vcu': 'передача, одометр, парковка',
     'raw.ecu_pdu': 'номиналы пака + температуры PDU',
@@ -3235,7 +3284,7 @@ class S {
     'hist.soc_over_time': 'SOC во времени',
     'hist.collecting': 'Накопление данных...',
     'hist.battery_temp': 'Температура батареи',
-    'hist.pack_voltage': 'Напряжение пака',
+    'hist.pack_voltage': 'Напряжение батареи',
 
     // v0.2.44+243: мощность пака на зарядке — то, что идёт в батарею, а не
     // отдача зарядного: на включённой машине часть берут её потребители
@@ -3262,23 +3311,21 @@ class S {
     // v0.2.17+216: время считается по мощности, накопления данных нет.
     'chg.eta_wait': 'ждём мощность и уровень заряда',
     'chg.eta_note': 'по текущей мощности · к концу медленнее',
-    // Единицы латиницей, как везде в приложении (kW, V, A, mV).
-    'chg.batt_v': 'батарея {v} V',
-    'chg.batt_va': 'батарея {v} V · {a} A',
+    'chg.batt_v': 'батарея {v} В',
+    'chg.batt_va': 'батарея {v} В · {a} А',
     // v0.2.44+243: потребители машины на зарядке (12 В — живое, климат —
     // до подключения).
-    'chg.car_load': 'машина потребляет ~{kw} kW',
-    'chg.car_load_12v': 'машина потребляет ~{kw} kW (12 В)',
-    'chg.kw_into_batt': '{kw} kW в батарею',
+    'chg.car_load': 'машина потребляет ~{kw} кВт',
+    'chg.car_load_12v': 'машина потребляет ~{kw} кВт (12 В)',
+    'chg.kw_into_batt': '{kw} кВт в батарею',
     'chg.batt_v_none': 'батарея —',
-    'chg.collecting': 'накопление… ({n} сэмплов)',
     'chg.power': 'МОЩНОСТЬ В БАТАРЕЮ',
-    'chg.kw_vs_min': 'kW по минутам',
-    'chg.mv_vs_min_spread': 'mV по мин · разброс {s} mV',
-    'chg.mv_vs_min': 'mV по мин',
+    'chg.kw_vs_min': 'кВт по минутам',
+    'chg.mv_vs_min_spread': 'мВ по минутам · разброс {s} мВ',
+    'chg.mv_vs_min': 'мВ по минутам',
     'chg.bat_temp': 'ТЕМП БАТАРЕИ',
-    'chg.c_vs_min_now': '°C по мин · сейчас {t} °C',
-    'chg.c_vs_min': '°C по мин',
+    'chg.c_vs_min_now': '°C по минутам · сейчас {t} °C',
+    'chg.c_vs_min': '°C по минутам',
     'chg.charged': 'ЗАРЯЖЕНО',
     'chg.stored': 'ЗАПАСЕНО',
     'chg.stored_hint': 'за стоянку · оценка BMS',
@@ -3286,13 +3333,14 @@ class S {
     'chg.since_plugin': 'с момента подключения',
     // v0.2.14+213: строки редизайна экрана зарядки.
     'chg.cc_phase': 'Полная мощность',
+    'chg.cells_hdr': 'ЯЧЕЙКИ, МИН. И МАКС.',
     // v0.2.15+214: ставится вместо строки формулы, когда ток пака
     // УДЕРЖИВАЕТСЯ (сигнал событийный, разрывы в минуты — норма).
     'chg.current_held': 'данные тока {n} мин назад',
     'chg.charge_hdr': 'ЗАРЯД',
     'chg.soc_start': 'старт {n} %',
     'chg.soc_target': 'цель 100 %',
-    'chg.collecting_sub': 'сбор данных · {n} из 2 сэмплов',
+    'chg.collecting_sub': 'сбор данных · {n} из 2 замеров',
     // v0.2.13+212: ставится вместо «с момента подключения», когда якорь
     // сессии не совпал с втычкой (приложение поднялось или перезапустилось
     // уже на зарядке). Цифры настоящие, а вот их начало — нет.
@@ -3300,9 +3348,10 @@ class S {
     // v0.1.29+94: per-module UDS charge logger
     'chg.log.idle': 'Лог модулей на заряде',
     'chg.log.active': 'Лог модулей — ИДЁТ ЗАПИСЬ',
-    'chg.log.hint': 'Запусти ДО подключения зарядки (поймает исходный уровень и старт '
-        'тока)',
-    'chg.log.stats': '{rows} строк · ~{pass}с на проход модулей',
+    'chg.log.hint':
+        'Запустите до подключения зарядки: так запишутся исходный '
+        'уровень и начало тока',
+    'chg.log.stats': '{rows} строк · ~{pass} с на проход модулей',
     'chg.log.start': 'Старт лога',
     'chg.log.stop': 'Стоп лога',
     'chg.session': 'СЕССИЯ',
@@ -3310,9 +3359,6 @@ class S {
     'chg.counter_hdr': 'СЧЁТЧИК 0B00',
     'chg.imax_hdr': 'ЛИМИТ ТОКА',
     'chg.lt1min': '<1 мин',
-    'chg.eta_m': '~{m} мин',
-    'chg.dur_m': '{m} мин',
-    'chg.dur_hm': '{h}ч {m}м',
     'chg.banner': 'Зарядка • {detail}',
     'chg.starting': 'запуск…',
     // v0.2.37+236: этапы без тока (таблица Друга 3, 21.11).
@@ -3343,7 +3389,8 @@ class S {
     'status.issue.unmark': 'Снять отметку',
     'status.issue.code': 'Код {id}',
     'status.health.codes': 'Машина сообщает',
-    'status.health.codes_sub': 'названия кодов этой модели пока неизвестны',
+    'status.health.codes_sub':
+        'что значат коды у этой модели, пока неизвестно',
     'status.issue.seen': 'замечено {time}',
     'status.notices': 'Сообщения',
     'status.health.unknown': 'Статус неизвестен',
@@ -3358,7 +3405,6 @@ class S {
     'status.entry.title': 'Состояние авто',
     'status.entry.overdue': 'ТО просрочено на {km} км',
     'status.entry.to_service': 'до ТО {km} км',
-    'status.unit.km': 'км',
   };
 }
 

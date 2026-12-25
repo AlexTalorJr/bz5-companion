@@ -2,6 +2,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/chart_axis.dart';
+import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
 import '../../services/charge_state.dart';
 import '../../services/connection.dart';
@@ -459,7 +461,7 @@ class _TopHeroRow extends StatelessWidget {
           // экране, вторые по величине идут 32.
           valueSize: wide ? 76 : 64,
           valueColor: kw > 0 ? context.colors.fg.amberAccent : context.colors.fg.grey,
-          unit: 'kW',
+          unit: U.kw,
           notes: [
             // v0.2.17+216: «HV bus» — жаргон; водителю это напряжение батареи.
             hv == null
@@ -507,7 +509,7 @@ class _TopHeroRow extends StatelessWidget {
         flex: 22,
         child: _HeroTile(
           caption: S.of('chg.eta100'),
-          value: etaEff == null ? '— : —' : _formatEta(etaEff),
+          value: etaEff == null ? '— : —' : etaText(etaEff, approx: true),
           valueSize: 30,
           valueColor: context.colors.fg.lightBlueAccent,
           notes: [
@@ -550,15 +552,6 @@ class _TopHeroRow extends StatelessWidget {
           ),
         ),
     ];
-  }
-
-  static String _formatEta(int seconds) {
-    if (seconds < 60) return S.of('chg.lt1min');
-    final m = seconds ~/ 60;
-    if (m < 60) return S.of('chg.eta_m').replaceFirst('{m}', '$m');
-    final h = m ~/ 60;
-    final mm = m % 60;
-    return '~${h}h ${mm}m';
   }
 }
 
@@ -720,19 +713,20 @@ class _PowerChart extends StatelessWidget {
         LineChartData(
           minY: 0,
           maxY: maxKw * 1.1 + 1,
-          // v0.2.15+214: границы передаём в хелпер осей — шаг меток считается
-          // от них, иначе fl_chart дублирует подписи на узком диапазоне.
           // v0.2.14+213: горизонтальная сетка и рамка слева-снизу — без них
           // значение не привязано ни к чему. Вертикальные линии не рисуем:
           // ось времени и так подписана снизу.
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
+            horizontalInterval: niceStep(maxKw * 1.1 + 1),
             getDrawingHorizontalLine: (_) => FlLine(
                 color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(context.colors, unit: '', minY: 0, maxY: maxKw * 1.1 + 1),
+              _axisTitles(context.colors,
+                  minY: 0, maxY: maxKw * 1.1 + 1,
+                  maxX: spots.last.x),
           borderData: FlBorderData(
             show: true,
             border: Border(
@@ -790,7 +784,7 @@ class _CellVChart extends StatelessWidget {
         : null;
 
     return _ChartCard(
-      title: 'CELL V min / max',
+      title: S.of('chg.cells_hdr'),
       subtitle: spread != null
           ? S.of('chg.mv_vs_min_spread').replaceFirst('{s}', '$spread')
           : S.of('chg.mv_vs_min'),
@@ -805,11 +799,14 @@ class _CellVChart extends StatelessWidget {
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
+            horizontalInterval: niceStep(hi - lo + 2 * pad),
             getDrawingHorizontalLine: (_) => FlLine(
                 color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(context.colors, unit: '', minY: lo - pad, maxY: hi + pad),
+              _axisTitles(context.colors,
+                  minY: lo - pad, maxY: hi + pad,
+                  maxX: minSpots.last.x),
           borderData: FlBorderData(
             show: true,
             border: Border(
@@ -883,11 +880,14 @@ class _TempChart extends StatelessWidget {
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
+            horizontalInterval: niceStep(hi - lo + 2 * pad),
             getDrawingHorizontalLine: (_) => FlLine(
                 color: context.colors.chart.white.withValues(alpha: 0.05), strokeWidth: 1),
           ),
           titlesData:
-              _axisTitles(context.colors, unit: '', minY: lo - pad, maxY: hi + pad),
+              _axisTitles(context.colors,
+                  minY: lo - pad, maxY: hi + pad,
+                  maxX: spots.last.x),
           borderData: FlBorderData(
             show: true,
             border: Border(
@@ -917,9 +917,9 @@ class _TempChart extends StatelessWidget {
 }
 
 FlTitlesData _axisTitles(AppColors colors, {
-  required String unit,
   required double minY,
   required double maxY,
+  required double maxX,
 }) {
   return FlTitlesData(
     rightTitles:
@@ -934,33 +934,29 @@ FlTitlesData _axisTitles(AppColors colors, {
       sideTitles: SideTitles(
         showTitles: true,
         reservedSize: 54,
-        // v0.2.15+214: шага не было, и fl_chart расставлял метки по своему
-        // усмотрению — при узком диапазоне выходили ДУБЛИ, налезающие друг
-        // на друга: «4.2» поверх «4.0» на мощности, «3262» поверх «3260» на
-        // ячейках, «23 23 22 22» на температуре (фото 28.08). Шаг в четверть
-        // диапазона даёт пять уровней и гарантирует, что соседние метки
-        // различаются после округления.
-        interval: (maxY - minY) <= 0 ? null : (maxY - minY) / 4,
-        getTitlesWidget: (v, _) => Text(
-          v.toStringAsFixed(v.abs() < 10 ? 1 : 0),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: colors.fg.grey),
-        ),
+        // v0.2.57+256: шаг круглый, концы оси вне шага без подписи —
+        // раньше у края стояли две подписи вплотную (data/chart_axis.dart).
+        interval: niceStep(maxY - minY),
+        getTitlesWidget: (v, meta) => _axisLabel(colors, v, meta),
       ),
     ),
     bottomTitles: AxisTitles(
       sideTitles: SideTitles(
         showTitles: true,
         reservedSize: 24,
-        getTitlesWidget: (v, _) => Text(
-          v.toStringAsFixed(0),
-          maxLines: 1,
-          style: TextStyle(fontSize: 13, color: colors.fg.grey),
-        ),
+        // Первые минуты — целыми минутами, без «0.01».
+        interval: niceStep(maxX < 5 ? 5 : maxX),
+        getTitlesWidget: (v, meta) => _axisLabel(colors, v, meta),
       ),
     ),
   );
+}
+
+Widget _axisLabel(AppColors colors, double v, TitleMeta meta) {
+  final label = stepLabel(v, meta.appliedInterval);
+  if (label == null) return const SizedBox.shrink();
+  return Text(label,
+      maxLines: 1, style: TextStyle(fontSize: 13, color: colors.fg.grey));
 }
 
 // ────────────────────── Bottom summary strip ──────────────────────
@@ -992,7 +988,7 @@ class _BottomSummaryStrip extends StatelessWidget {
         : hal.halChargeSessionStartedAt;
     final durationStr = start == null
         ? '—'
-        : _fmtDuration(DateTime.now().difference(start));
+        : durText(DateTime.now().difference(start));
     // v0.2.13+212 (развилка 2.4, решение владельца): живую сессию через
     // рестарт НЕ восстанавливаем — вместо этого подписываем суммы честно.
     // Спрашиваем ТОТ ЖЕ источник, что дал якорь выше (правило +209 «один
@@ -1019,7 +1015,7 @@ class _BottomSummaryStrip extends StatelessWidget {
         label: S.of('chg.charged'),
         // v0.2.37+236: один знак — счётчик 0x2D0 идёт шагом 0.1 кВт·ч.
         value: chargedKwh != null
-            ? '${chargedKwh.toStringAsFixed(1)} kWh'
+            ? '${chargedKwh.toStringAsFixed(1)} ${U.kwh}'
             : '—',
         hint: chargedFromStart ? '' : sinceLaunchHint,
       ),
@@ -1041,7 +1037,7 @@ class _BottomSummaryStrip extends StatelessWidget {
       if (stored != null)
         _Metric(
           label: S.of('chg.stored'),
-          value: '+${stored.toStringAsFixed(1)} kWh',
+          value: '+${stored.toStringAsFixed(1)} ${U.kwh}',
           hint: S.of('chg.stored_hint'),
         ),
       // +210: счётчик 0B00 и лимит тока — величины UDS-опроса через донгл;
@@ -1060,9 +1056,9 @@ class _BottomSummaryStrip extends StatelessWidget {
         _Metric(
           label: S.of('chg.imax_hdr'),
           value: maxCurrent != null
-              ? '${maxCurrent.toStringAsFixed(0)} A'
+              ? '${maxCurrent.toStringAsFixed(0)} ${U.a}'
               : '—',
-          hint: '782/000C · CC→CV trigger',
+          hint: '',
         ),
       ],
     ];
@@ -1088,16 +1084,6 @@ class _BottomSummaryStrip extends StatelessWidget {
               ),
       ),
     );
-  }
-
-  static String _fmtDuration(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes % 60;
-    if (h == 0) return S.of('chg.dur_m').replaceFirst('{m}', '$m');
-    return S
-        .of('chg.dur_hm')
-        .replaceFirst('{h}', '$h')
-        .replaceFirst('{m}', '$m');
   }
 }
 

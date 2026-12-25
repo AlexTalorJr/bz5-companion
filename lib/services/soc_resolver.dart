@@ -17,6 +17,7 @@ library;
 
 import 'connection.dart';
 import 'hal_telemetry_service.dart';
+import '../l10n/format.dart';
 
 /// User-facing SOC in %, per the SocSource preference.
 ///
@@ -56,8 +57,8 @@ double? resolveUiSocPct(HalTelemetryService hal, ConnectionService svc) {
 String? remainingEnergyLabel(HalTelemetryService hal) {
   final r = hal.halRemainingShown;
   final kwh = r.kwh;
-  if (kwh != null) return '${kwh.toStringAsFixed(1)} kWh';
-  return r.expected ? '— kWh' : null;
+  if (kwh != null) return '${kwh.toStringAsFixed(1)} ${U.kwh}';
+  return r.expected ? '— ${U.kwh}' : null;
 }
 
 /// FP-safe split of a SOC value into the big integer part and the small

@@ -30,6 +30,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/charge_state.dart';
 import '../services/connection.dart';
@@ -240,10 +241,6 @@ class _ChargingBanner extends StatelessWidget {
     if (soc != null) {
       parts.add('${soc.toStringAsFixed(0)}%');
     }
-    if (etaSec != null && etaSec > 0) {
-      final m = (etaSec / 60).round();
-      parts.add(m >= 60 ? '~${m ~/ 60}h ${m % 60}m' : '~${m}m');
-    }
     // v0.2.37+236: этап без тока называется словами — «запуск…» при
     // законченной зарядке было бы неправдой. Этап решает сервис; без
     // потока HAL (телефон с донглом) он null, и строка прежняя.
@@ -255,9 +252,10 @@ class _ChargingBanner extends StatelessWidget {
       _ => null,
     };
     if (stageWord != null) {
-      parts
-        ..removeWhere((p) => p.startsWith('~'))
-        ..insert(0, stageWord);
+      parts.insert(0, stageWord);
+    } else if (etaSec != null && etaSec > 0) {
+      // Время до конца — только у идущей зарядки.
+      parts.add(etaText(etaSec, approx: true));
     }
     final detail = parts.isEmpty ? S.of('chg.starting') : parts.join(' • ');
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/account_auth_service.dart';
 import '../services/cloud_sync_service.dart';
@@ -228,7 +229,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 .read<AccountAuthService>()
                 .requestOtp(_emailCtrl.text),
         child: Text(locked
-            ? '${S.of('account.locked_for')} ${auth.lockSecondsLeft}s'
+            ? '${S.of('account.locked_for')} ${auth.lockSecondsLeft} ${U.s}'
             : S.of('account.send_code')),
       ),
       if (err.isNotEmpty) ...[
@@ -278,9 +279,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 .read<AccountAuthService>()
                 .requestOtp(auth.email ?? _emailCtrl.text),
         child: Text(locked
-            ? '${S.of('account.locked_for')} ${auth.lockSecondsLeft}s'
+            ? '${S.of('account.locked_for')} ${auth.lockSecondsLeft} ${U.s}'
             : resendLeft > 0
-                ? '${S.of('account.resend_in')} ${resendLeft}s'
+                ? '${S.of('account.resend_in')} $resendLeft ${U.s}'
                 : S.of('account.resend')),
       ),
       const SizedBox(height: 4),
@@ -480,15 +481,20 @@ class _AccountScreenState extends State<AccountScreen> {
     final revoked = d.revokedAt != null;
     final hb = d.lastHeartbeatAt;
     final hbStr = hb == null ? '—' : hb.toString().substring(0, 16);
+    final kind = switch (d.kind) {
+      'headunit' => S.of('pairing.kind_headunit'),
+      'phone' => S.of('pairing.kind_phone'),
+      _ => d.kind ?? d.id,
+    };
     return Card(
       child: ListTile(
         leading: Icon(
           d.kind == 'headunit' ? Icons.directions_car : Icons.smartphone,
           color: revoked ? context.colors.fg.grey : context.colors.fg.lightBlueAccent,
         ),
-        title: Text(d.displayName ?? d.kind ?? d.id),
+        title: Text(d.displayName ?? kind),
         subtitle: Text(
-          '${d.kind ?? '?'} · ${d.lastClientVersion ?? '—'} · '
+          '$kind · ${d.lastClientVersion ?? '—'} · '
           '${S.of('account.last_heartbeat')}: $hbStr'
           '${revoked ? ' · ${S.of('account.revoked')}' : ''}',
           style: const TextStyle(fontSize: 12),

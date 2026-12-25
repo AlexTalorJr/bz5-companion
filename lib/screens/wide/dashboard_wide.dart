@@ -65,7 +65,7 @@ class DashboardWideScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('BZ Companion · Dashboard'),
+        title: Text('BZ Companion · ${S.of('nav.vehicle')}'),
         actions: [
           if (isParked) ...[
             const _ParkedChip(),
@@ -361,7 +361,7 @@ class _SocHero extends StatelessWidget {
                         Text(S.of('dash.range'),
                             style: TextStyle(
                                 fontSize: 12, color: context.colors.fg.grey)),
-                        Text(rangeKm == null ? '~— km' : '~${rangeKm!.toInt()} km',
+                        Text(rangeKm == null ? '— ${U.km}' : '${rangeKm!.toInt()} ${U.km}',
                             style: const TextStyle(
                                 fontSize: 32, fontWeight: FontWeight.w300)),
                         if (remaining != null)
@@ -448,7 +448,7 @@ class _PackVoltageHero extends StatelessWidget {
               children: [
                 Text(
                   packFromCells != null
-                      ? '${packFromCells!.toStringAsFixed(1)} V'
+                      ? '${packFromCells!.toStringAsFixed(1)} ${U.v}'
                       : '—',
                   style: TextStyle(
                       fontSize: 48,
@@ -461,10 +461,10 @@ class _PackVoltageHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (hvBusV != null) ...[
-                      Text('HV BUS',
+                      Text(S.of('dash.hv_bus'),
                           style: TextStyle(
                               fontSize: 11, color: context.colors.fg.grey)),
-                      Text('${hvBusV!.toStringAsFixed(1)} V',
+                      Text('${hvBusV!.toStringAsFixed(1)} ${U.v}',
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w300)),
                       const SizedBox(height: 6),
@@ -473,7 +473,7 @@ class _PackVoltageHero extends StatelessWidget {
                       Text(S.of('dash.nominal'),
                           style: TextStyle(
                               fontSize: 11, color: context.colors.fg.grey)),
-                      Text('${nominalV!.toStringAsFixed(1)} V',
+                      Text('${nominalV!.toStringAsFixed(1)} ${U.v}',
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w300,
@@ -567,11 +567,7 @@ class _ChargingPanel extends StatelessWidget {
 
     // v0.1.44+143 §A3: ETA to 80% (Q1 yes) and 100%. v0.2.17+216: числа
     // приходят из resolveEtaSeconds, здесь только формат.
-    String fmtH(double h) {
-      final hours = h.floor();
-      final mins = ((h - hours) * 60).round();
-      return hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
-    }
+    String fmtH(double h) => etaText(h * 3600);
 
     final parts = <String>[
       if (storedKwh != null)
@@ -579,8 +575,8 @@ class _ChargingPanel extends StatelessWidget {
       if (socPct != null)
         '${socPct!.toStringAsFixed(1)}%'
             '${socDeltaPct != null ? ' (+${socDeltaPct!.toStringAsFixed(1)})' : ''}',
-      if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} A',
-      if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} V',
+      if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} ${U.a}',
+      if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} ${U.v}',
       if (batteryTempC != null) tempText(batteryTempC!),
       if (etaH80 != null) '→80% ${fmtH(etaH80!)}',
       if (etaH100 != null) '→100% ${fmtH(etaH100!)}',
@@ -611,7 +607,7 @@ class _ChargingPanel extends StatelessWidget {
                               fontSize: 12)),
                       Text(
                         powerKw > 0.1
-                            ? '${powerKw.toStringAsFixed(1)} kW'
+                            ? '${powerKw.toStringAsFixed(1)} ${U.kw}'
                             : S.of('dash.connected'),
                         style: const TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w400),
@@ -627,7 +623,7 @@ class _ChargingPanel extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 11, color: context.colors.fg.lightBlueAccent)),
                       // v0.2.37+236: один знак, как на экране зарядки.
-                      Text('${chargedSession!.toStringAsFixed(1)} kWh',
+                      Text('${chargedSession!.toStringAsFixed(1)} ${U.kwh}',
                           style: const TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w400)),
                     ],
@@ -789,7 +785,7 @@ class _MiddleColumn extends StatelessWidget {
                         color: context.colors.fg.blue,
                         label: S.of('dash.odometer'),
                         value: odo != null ? odo.toStringAsFixed(1) : '—',
-                        unit: 'km',
+                        unit: U.km,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -801,7 +797,7 @@ class _MiddleColumn extends StatelessWidget {
                         value: insulation != null
                             ? insulation.toStringAsFixed(1)
                             : '—',
-                        unit: 'MΩ',
+                        unit: U.mohm,
                         sub: _insulNote(insulation, insulBase, isCharging),
                       ),
                     ),
@@ -824,7 +820,7 @@ class _MiddleColumn extends StatelessWidget {
                         value: vehicleSpeed != null
                             ? vehicleSpeed.toStringAsFixed(0)
                             : '—',
-                        unit: 'km/h',
+                        unit: U.kmh,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1599,6 +1595,8 @@ class _PackExtremesPanel extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Row(
+              // Подпись разброса бывает в две строки: числа остаются в ряд.
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                     child: _ExtremeTile(
@@ -1630,7 +1628,7 @@ class _PackExtremesPanel extends StatelessWidget {
                                   color: quality.color)),
                           Padding(
                             padding: EdgeInsets.only(bottom: 3, left: 3),
-                            child: Text('mV',
+                            child: Text(U.mv,
                                 style: TextStyle(
                                     fontSize: 11, color: context.colors.fg.grey)),
                           ),
@@ -1678,7 +1676,7 @@ class _ExtremeTile extends StatelessWidget {
                     fontSize: 24, fontWeight: FontWeight.w400)),
             Padding(
               padding: EdgeInsets.only(bottom: 3, left: 3),
-              child: Text('mV',
+              child: Text(U.mv,
                   style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
             ),
           ],
@@ -1735,7 +1733,7 @@ class _HalPackTempPanel extends StatelessWidget {
                           fontSize: 11,
                           letterSpacing: 1.0,
                           color: context.colors.fg.grey)),
-                  Text('${insulationMOhm.toStringAsFixed(1)} MΩ',
+                  Text('${insulationMOhm.toStringAsFixed(1)} ${U.mohm}',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,

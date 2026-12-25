@@ -38,6 +38,11 @@ _pv_m = re.search(r"version:\s*(\d+\.\d+\.\d+\+(\d+))", (root / 'pubspec.yaml').
 full_ver, pv = _pv_m.group(1), _pv_m.group(2)
 
 
+# v0.2.57+256: единица в строке экрана — U.x, а не литерал (часть EC).
+def _u256(lit):
+    return lit if int(pv) < 256 else '${U.' + {'kWh': 'kwh'}[lit] + '}'
+
+
 # v0.2.48+247: цвета экранов — токены темы (lib/theme/app_colors.dart).
 # Гейты, которые искали цвет текстом, с +247 ищут ссылку на токен.
 # _atl(имя) — ссылка на токен атласа, _tok(группа, имя) — на токен
@@ -3956,7 +3961,10 @@ if int(pv) >= 139:
         fail('AL1 HU gate missing or after FutureBuilder')
     # AL2: empty DB (no snapshot) falls back to the OLD stub — the Q2
     # decision; "connect adapter" stays the fresh-install guidance.
-    if 'if (s == null) return _NotConnected(halDead: widget.halDead);' \
+    # +256: телефону без единого снимка — своё объяснение (phone: true).
+    if ('if (s == null) return _NotConnected(halDead: widget.halDead);'
+        if int(pv) < 256 else
+        'if (s == null) return _NotConnected(halDead: widget.halDead, phone: true);') \
        in _dash:
         ok('AL2 empty DB → old _NotConnected stub preserved')
     else:
@@ -5433,7 +5441,8 @@ if int(pv) >= 151:
                 # на месте — он ещё может понадобиться, если у какого-то
                 # экрана подробностей не будет.
                 # +253: +1 ключ atlas.speed_cost («100 вместо 120»).
-                if int(pv) >= 253:
+                # +256: −1 atlas.kmh (единицы — u.*).
+                if 253 <= int(pv) < 256:
                     _az10_atlas = 106
                 elif int(pv) >= 199:
                     _az10_atlas = 104
@@ -5572,7 +5581,7 @@ if int(pv) >= 151:
                                 'независим', 'Альманах')
                                if w in _ru_own]
                 if not _dead_words and \
-                   "'atlas.kmh': 'км/ч'" in l10n and \
+                   ("'atlas.kmh': 'км/ч'" if int(pv) < 256 else "'u.kmh': 'км/ч'") in l10n and \
                    "'atlas.months_full'" in l10n and \
                    l10n.count("'atlas.months_full'") == 2 and \
                    "'atlas.tab_arc': 'Здоровье батареи'" in l10n and \
@@ -6155,8 +6164,8 @@ if int(pv) >= 165:
         _bd_ru.get('atlas.counts_view') == '{n} {cells}, {m} {bands}' and
         'просмотр' not in (_bd_ru.get('atlas.counts_view') or '') and
         'view' not in (_bd_en.get('atlas.counts_view') or '') and
-        _bd_ru.get('measure.kwh100') == 'кВт·ч/100 км' and
-        _bd_en.get('measure.kwh100') == 'kWh/100 km' and
+        _bd_ru.get('measure.kwh100' if int(pv) < 256 else 'u.kwh100') == 'кВт·ч/100 км' and
+        _bd_en.get('measure.kwh100' if int(pv) < 256 else 'u.kwh100') == 'kWh/100 km' and
         _bd_ru.get('measure.range_est') == 'около {km} км' and
         _bd_en.get('measure.range_est') == 'about {km} km' and
         'запаса' in (_bd_ru.get('measure.card_matured') or '') and
@@ -12298,7 +12307,8 @@ if int(pv) >= 214:
     # («4.2» поверх «4.0», «23 23 22 22»). И строка формулы обещала окно
     # 10 минут при константе 5, а на 13 dp обрезалась ровно на этом числе.
     _cq3_bits = [
-        'interval: (maxY - minY) <= 0 ? null : (maxY - minY) / 4,' in _cq_view,
+        # +256: шаг круглый, концы оси вне шага без подписи (EC6).
+        ('interval: (maxY - minY) <= 0 ? null : (maxY - minY) / 4,' if int(pv) < 256 else 'interval: niceStep(maxY - minY),') in _cq_view,
         'required double minY,' in _cq_view,
         # v0.2.16+215: окна больше нет вовсе — наклон убран, подпись под
         # мощностью говорит, что это V×I пака. Игла на ФОРМУ ОБЪЯВЛЕНИЯ:
@@ -13356,7 +13366,7 @@ if int(pv) >= 223:
     _cy2 = [
         'final current = resolvePackCurrent(hal, svc);' in _cy_dp,
         # +229: один знак после запятой (pack_current шаг 0.1 А).
-        ("if (current != null)\nText(' · ${current.amps.round()} A'," if int(pv) < 229 else "if (current != null)\nText(' · ${current.amps.toStringAsFixed(1)} A',") in _cy_dp,
+        ("if (current != null)\nText(' · ${current.amps.round()} A'," if int(pv) < 229 else "if (current != null)\nText(' · ${current.amps.toStringAsFixed(1)} A'," if int(pv) < 256 else "if (current != null)\nText(' · ${current.amps.toStringAsFixed(1)} ${U.a}',") in _cy_dp,
         ('color: current.held\n? ' + _tok('fg', 'grey', 'Colors.grey') + '\n: current.amps < -3\n? ' + _tok('fg', 'greenAccent', 'Colors.greenAccent')) in _cy_dp,
     ]
     if all(_cy2): ok('CY2 the speed strip shows signed pack current next to the voltage, regen green, held grey')
@@ -13585,7 +13595,7 @@ if int(pv) >= 226:
         'final packKwh = pack != null && pack > 0 ? pack : null;' in _da_td,
         'final total = packKwh ?? used ?? sum;' in _da_td,
         'final packLoss = packKwh != null && used != null ? used - packKwh : null;' in _da_td,
-        "if (packLoss != null)" in _da_td and "Text(S.of('trip.split_pack_loss'))" in _da_td and "Text('${packLoss.toStringAsFixed(2)} kWh')," in _da_td,
+        "if (packLoss != null)" in _da_td and "Text(S.of('trip.split_pack_loss'))" in _da_td and "Text('${packLoss.toStringAsFixed(2)} " + _u256('kWh') + "')," in _da_td,
         _da_l10n.count("'trip.split_pack_loss':") == 2,
     ]
     if all(_da4): ok('DA4 split card parts scale to the pack energy; the pack-loss/SOC-error line is trip energy minus pack energy, shown only when both exist; both languages')
@@ -14416,7 +14426,7 @@ if int(pv) >= 234:
     # DI4: КАРТОЧКА ПО ВАРИАНТУ 1. Итог по SOC; энергия пака — строкой
     # «из батареи по току»; разница подписана честно; рекуперация — в батарею.
     _di4 = [
-        "if (packKwh != null)\nPadding(" in _di_td and "Expanded(child: Text(S.of('trip.split_from_battery'))),\nText('${packKwh.toStringAsFixed(2)} kWh')," in _di_td,
+        "if (packKwh != null)\nPadding(" in _di_td and "Expanded(child: Text(S.of('trip.split_from_battery'))),\nText('${packKwh.toStringAsFixed(2)} " + _u256('kWh') + "')," in _di_td,
         _di_l10n.count("'trip.split_from_battery':") == 2 and "'trip.split_pack_loss': 'Разница с расходом по SOC'," in _di_l10n,
         "'trip.regen_recovered': '⚡ {kwh} кВт·ч в батарею · пик {peak} кВт'," in _di_l10n,
     ]
@@ -14685,7 +14695,7 @@ if int(pv) >= 236:
         "if (_chargedCounter.isOpen) _logChargedSessionEnd('stream stopped');\n_chargedCounter.forget();" in _dk_hts,
         -1 < _dk3_rng < _dk_on.find('_updateHalCharge();\n_feedChargeIntegral();') and '_chargedCounter.addIntegral(halPowerKw, (nowMs - last) / 1000.0);' in _dk_hts and 'final nowMs = _halDiagClock.elapsedMilliseconds;\nfinal last = _chargeIntegralLastMs;' in _dk_hts,
         "debugPrint('Charge: counter session end ($why) '" in _dk_hts and "debugPrint('Charge: counter and V*I integral DIVERGE '" in _dk_hts and "debugPrint('Charge: counter session open '" in _dk_hts,
-        'bool get halChargedFromStart => _chargedCounter.kwh != null\n? _chargedCounter.fromStart\n: _halChargeSessionFromStart;' in _dk_hts and 'final bool chargedFromStart =\nsvcOwnsSession ? fromStart : hal.halChargedFromStart;' in _dk_view and "? '${chargedKwh.toStringAsFixed(1)} kWh'" in _dk_view and all("Text('${chargedSession!.toStringAsFixed(1)} kWh'," in _dj_rd(f) for f in ('lib/screens/dashboard.dart', 'lib/screens/wide/dashboard_wide.dart')),
+        'bool get halChargedFromStart => _chargedCounter.kwh != null\n? _chargedCounter.fromStart\n: _halChargeSessionFromStart;' in _dk_hts and 'final bool chargedFromStart =\nsvcOwnsSession ? fromStart : hal.halChargedFromStart;' in _dk_view and "? '${chargedKwh.toStringAsFixed(1)} " + _u256('kWh') + "'" in _dk_view and all("Text('${chargedSession!.toStringAsFixed(1)} " + _u256('kWh') + "'," in _dj_rd(f) for f in ('lib/screens/dashboard.dart', 'lib/screens/wide/dashboard_wide.dart')),
         _dk3_m is not None and _dk3_m.returncode == 0 and 'mirror +236:' in _dk3_m.stdout,
         "expect(step(15, 3), ChargeStage.plugged); // 135 с согласования" in _dk_t1 and "expect(step(15, 3), ChargeStage.finished); // кабель в порту" in _dk_t1 and "test('DC 20.11: 1.3 до вставки, 14.0 в конце — +12.7', () {" in _dk_t1 and 'expect(c.kwh, closeTo(12.7, 1e-9));' in _dk_t1 and 'expect(c.resets, 1);' in _dk_t1,
     ]
@@ -16086,8 +16096,8 @@ if int(pv) >= 249:
     # — один экран); «Как в системе» только где доступно; время по часам
     # Android; строки в обеих картах.
     _dv9_keys = ('title', 'light', 'dark', 'auto', 'auto_sub', 'system', 'system_sub', 'now_light', 'now_dark',
-                 'sunrise', 'sunset', 'now', 'next', 'polar_day', 'polar_night', 'no_location', 'locating', 'preview_unit',
-                 'allow_location')
+                 'sunrise', 'sunset', 'now', 'next', 'polar_day', 'polar_night', 'no_location', 'locating',
+                 'allow_location') + (('preview_unit',) if int(pv) < 256 else ())
     _dv9 = [
         'const AppearanceTile(),' in _dv_st and "import '../widgets/appearance_settings.dart';" in _dt_raw('lib/screens/settings.dart') and
         'return const SettingsScreen();' in _dt_raw('lib/screens/wide/settings_wide.dart'),
@@ -16313,7 +16323,7 @@ if int(pv) >= 251:
     # четыре экрана берут одну подпись.
     _dx2 = [
         "expected: kwh != null ||\n(_running && halValue('gb_remaining_energy_kwh') != null) ||\n(useHalForRange && _rangeRemainingKwh == null)," in _dx_ht,
-        "if (kwh != null) return '${kwh.toStringAsFixed(1)} kWh';\nreturn r.expected ? '— kWh' : null;" in _dx_sr,
+        ("if (kwh != null) return '${kwh.toStringAsFixed(1)} " + _u256('kWh') + "';\nreturn r.expected ? '— " + _u256('kWh') + "' : null;") in _dx_sr,
         all('remainingEnergyLabel(hal)' in _dx_rd(f) for f in ('lib/screens/wide/dashboard_wide.dart', 'lib/screens/wide/driver_view_wide.dart', 'lib/screens/driver_view_tall.dart', 'lib/screens/dashboard.dart')),
         all('if (remaining != null) remaining' in _dx_rd(f) for f in ('lib/screens/wide/driver_view_wide.dart', 'lib/screens/driver_view_tall.dart', 'lib/screens/dashboard.dart')) and 'if (remaining != null)\nText(remaining!,' in _dx_dw,
     ]
@@ -16696,7 +16706,7 @@ if int(pv) >= 254:
     # EA4: ОДНА НОРМА РАЗБРОСА. Порогов на экранах нет, у краёв заряда
     # оценки нет, предупреждение — выше обычного для LFP.
     _ea4 = [
-        'const double kRestSpreadUsualMv = 30;' in _ea_no and 'const double kLiveSpreadUsualMv = 50;' in _ea_no and 'const double kLiveSpreadHighMv = 100;' in _ea_no and 'if (socPct == null || socPct < 20 || socPct >= 90) {\nreturn SpreadLevel.unrated;' in _ea_no,
+        'const double kRestSpreadUsualMv = 30;' in _ea_no and 'const double kLiveSpreadUsualMv = 50;' in _ea_no and 'const double kLiveSpreadHighMv = 100;' in _ea_no and ('if (socPct == null || socPct < 20 || socPct >= 90) {\nreturn SpreadLevel.unrated;' if int(pv) < 256 else 'if (mv <= kLiveSpreadUsualMv) return SpreadLevel.usual;\nif (socPct == null) return SpreadLevel.unrated;') in _ea_no,
         all('spreadQuality(' in _ea(f) for f in ('lib/screens/dashboard.dart', 'lib/screens/wide/dashboard_wide.dart', 'lib/screens/cells.dart')),
         'x.v > kRestSpreadUsualMv &&' in _ea('lib/services/battery_alerts.dart'),
         not any(k in _dt_raw('lib/l10n/strings.dart') for k in ("'dash.excellent", "'dash.poor", "'dash.fair", "'pass.trend_same'")),
@@ -16769,7 +16779,7 @@ if int(pv) >= 255:
     _eb2 = [
         not _eb2_bad,
         "DateFormat(pattern, S.locale == 'ru' ? 'ru' : 'en').format(t)" in _eb_fm,
-        sum(v.count("localDate('d MMM") for v in _eb_all.values()) == 10,
+        sum(v.count("localDate('d MMM") for v in _eb_all.values()) == (10 if int(pv) < 256 else 11),
     ]
     if all(_eb2): ok('EB2 worded dates follow the language of the app')
     else: fail(f'EB2 dates drifted: {_eb2} {_eb2_bad}')
@@ -16827,6 +16837,113 @@ if int(pv) >= 255:
     else: fail(f'EB6 texts, tests or scenes drifted: {_eb6}')
 else:
     ok(f"Part EB skipped (build +{pv}, temperature sign, passport places and the cloud reminder land in +255)")
+
+# ─────────────── Part EC — +256: единицы и тексты на языке приложения, «Что нового», край заряда, оси ───────────────
+if int(pv) >= 256:
+    _ec = _dx_rd
+    _ec_adv = ('hal_test', 'sweep', 'live_log', 'raw_data', 'ecu_', 'polling_diag', 'app_diag', 'native_explorer', 'install')
+    _ec_scr = {str(p.relative_to(root)): _ec(str(p.relative_to(root)))
+               for d in ('lib/screens', 'lib/widgets') for p in (root / d).rglob('*.dart')
+               if not any(a in p.name for a in _ec_adv)}
+    _ec_l = _dt_raw('lib/l10n/strings.dart')
+    _ec_cut = _ec_l.index('_ru = {')
+    _ec_map = []
+    for _part in (_ec_l[:_ec_cut], _ec_l[_ec_cut:]):
+        _ec_map.append({m.group(1): ''.join(a or b for a, b in re.findall(r"'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"", m.group(2)))
+                        for m in re.finditer(r"^    '([^']+)':((?:\s*(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"))+),", _part, re.M)})
+    _ec_en, _ec_ru = _ec_map
+    _ec_fm = _ec('lib/l10n/format.dart')
+    _ec_unit = r'(?:km/h|kWh(?:/100 ?km|/100)?|Wh/km|kW|km|mV|MΩ|rpm|Nm|MB|KB)'
+
+    # EC1: ЕДИНИЦЫ. Экран берёт единицу из U; литерала с латинской единицей
+    # на обычных экранах нет, в русских строках тоже. Инструменты
+    # разработчика (sw, ll, polld, raw) не в счёт.
+    _ec1_bad = sorted(f for f, v in _ec_scr.items()
+                      if re.search(r"(?:\}|\$\w+|—|') ?" + _ec_unit + r"(?=['* )·])", v))
+    _ec1_ru = sorted(k for k, v in _ec_ru.items()
+                     if not k.startswith(('sw.', 'll.', 'polld.', 'raw.'))
+                     and re.search(r'\b' + _ec_unit + r'\b', re.sub(r'\{\w+\}', '', v)))
+    _ec1_k = re.findall(r"static String get \w+ => S\.of\('(u\.\w+)'\);", _ec_fm)
+    _ec1 = [
+        not _ec1_bad,
+        not _ec1_ru,
+        len(_ec1_k) == 17 and all(k in _ec_en and k in _ec_ru for k in _ec1_k),
+        not [f for f, v in _ec_scr.items() if re.search(r"\}h |\}m'|\}s'", v)],
+    ]
+    if all(_ec1): ok('EC1 units and durations follow the language of the app: one source, no Latin unit left on an ordinary screen or in a Russian string')
+    else: fail(f'EC1 units drifted: {_ec1} {_ec1_bad} {_ec1_ru}')
+
+    # EC2: ТАБЛИЦА СТРОК. Один набор ключей и подстановок в обоих языках;
+    # каждый ключ кем-то читается (в том числе функциями самой таблицы).
+    _ec2_tail = re.sub(r"^    '[^']+':", '', _ec_l, flags=re.M)
+    _ec2_code = _ec2_tail + ''.join(p.read_text() for p in (root / 'lib').rglob('*.dart')
+                                    if p.name != 'strings.dart' and not p.name.endswith('.g.dart'))
+    _ec2_ph = lambda v: sorted(set(re.findall(r'\{\w+\}', v)))
+    _ec2_dead = sorted(k for k in _ec_en if "'" + k + "'" not in _ec2_code)
+    # Названия языков пишутся одинаково и живут только в английской карте.
+    _ec2_diff = sorted((set(_ec_en) ^ set(_ec_ru)) - {'settings.language.en', 'settings.language.ru'}) + sorted(k for k in _ec_en if k in _ec_ru and _ec2_ph(_ec_en[k]) != _ec2_ph(_ec_ru[k]))
+    if len(_ec_en) > 1000 and not _ec2_dead and not _ec2_diff: ok('EC2 string table: the same keys and placeholders in both languages, no key without a reader')
+    else: fail(f'EC2 string table drifted: {len(_ec_en)} dead {_ec2_dead[:6]} differ {_ec2_diff[:6]}')
+
+    # EC3: ЗАПАС ХОДА БЕЗ «~»; время до конца зарядки — через etaText.
+    _ec3_f = ('lib/screens/dashboard.dart', 'lib/screens/wide/dashboard_wide.dart', 'lib/screens/driver_view_tall.dart', 'lib/screens/wide/driver_view_wide.dart')
+    _ec3 = [
+        not [f for f in _ec3_f if re.search(r"'~ ?(?:—|\$\{range)", _ec_scr[f])],
+        all(re.search(r"'\$\{rangeKm!?\.toInt\(\)\} \$\{U\.km\}'", _ec_scr[f]) for f in _ec3_f),
+        all(not re.search('[~≈]', m[k]) for m in _ec_map for k in ('dash.range_inline', 'trends.est_range_fmt')),
+        'etaText(etaSec, approx: true)' in _ec_scr['lib/widgets/charging_banner.dart'] and 'etaText(etaEff, approx: true)' in _ec_scr['lib/screens/wide/charging_view_wide.dart'],
+    ]
+    if all(_ec3): ok('EC3 range is shown without the approximation sign, charging time keeps it through one function')
+    else: fail(f'EC3 range or charging time drifted: {_ec3}')
+
+    # EC4: КРАЙ ЗАРЯДА. Свои слова до 200 мВ; выше замеров нет — без оценки.
+    _ec4 = [
+        'const double kEdgeSpreadUsualMv = 200;' in _ec('lib/data/cell_spread_norm.dart') and 'if (socPct < 20 || socPct >= 90) {\nif (mv > kEdgeSpreadUsualMv) return SpreadLevel.unrated;\nreturn socPct < 20 ? SpreadLevel.usualLow : SpreadLevel.usualFull;\n}' in _ec('lib/data/cell_spread_norm.dart'),
+        "S.of('spread.usual_full')" in _ec('lib/widgets/spread_quality.dart') and "S.of('spread.usual_low')" in _ec('lib/widgets/spread_quality.dart'),
+        'const {SpreadLevel.usualLow, SpreadLevel.usualFull}\n.contains(spreadLevel(spreadMv, soc));' in _ec_scr['lib/screens/cells.dart'],
+        'expect(spreadLevel(201, 100), SpreadLevel.unrated);' in _dt_raw('test/passport_254_test.dart'),
+    ]
+    if all(_ec4): ok('EC4 cell spread near empty and full is named usual up to 200 mV, above it there is no rating')
+    else: fail(f'EC4 spread near the edges drifted: {_ec4}')
+
+    # EC5: «ЧТО НОВОГО». Верхняя запись — текущая версия; окна при запуске
+    # нет: прежняя версия на голове неизвестна.
+    _ec5_n = _dt_raw('lib/l10n/release_notes.dart')
+    _ec5_v = re.search(r"ReleaseNote\._\('([\d.]+)'", _ec5_n)
+    _ec5 = [
+        _ec5_v is not None and _ec5_v.group(1) == re.search(r'^version: ([\d.]+)\+', _dt_raw('pubspec.yaml'), re.M).group(1),
+        'MaterialPageRoute(builder: (_) => const ReleaseNotesScreen()),' in _ec_scr['lib/screens/about.dart'] and '_NewsCard(),' in _ec_scr['lib/screens/about.dart'],
+        [f for f, v in _ec_scr.items() if 'ReleaseNotesScreen(' in v] == ['lib/screens/about.dart', 'lib/screens/release_notes.dart'] or sorted(f for f, v in _ec_scr.items() if 'ReleaseNotesScreen(' in v) == ['lib/screens/about.dart', 'lib/screens/release_notes.dart'],
+    ]
+    if all(_ec5): ok('EC5 the list of changes opens from About and starts with the current version')
+    else: fail(f'EC5 list of changes drifted: {_ec5}')
+
+    # EC6: ОСИ ЗАРЯДКИ. Круглый шаг, конец оси вне шага без подписи, сетка
+    # стоит на том же шаге.
+    _ec6_v = _ec_scr['lib/screens/wide/charging_view_wide.dart']
+    _ec6 = [
+        _ec6_v.count('getTitlesWidget: (v, meta) => _axisLabel(colors, v, meta),') == 2 and _ec6_v.count('horizontalInterval: niceStep(') == 3,
+        'final label = stepLabel(v, meta.appliedInterval);\nif (label == null) return const SizedBox.shrink();' in _ec6_v,
+        'if ((n - n.round()).abs() > 1e-6) return null;' in _ec('lib/data/chart_axis.dart'),
+        "test('шаг оси: круглый, без подписей вплотную'" in _dt_raw('test/texts_256_test.dart'),
+    ]
+    if all(_ec6): ok('EC6 charge charts: round axis steps, no two labels side by side, the grid stands on the labels')
+    else: fail(f'EC6 chart axes drifted: {_ec6}')
+
+    # EC7: НОВЫЙ ЧЕЛОВЕК, ДАТЫ, СЦЕНЫ.
+    _ec7_h = _dt_raw('test/golden/support/golden_harness.dart')
+    _ec7_s = _dt_raw('test/golden/new_256_test.dart')
+    _ec7 = [
+        "? 'dash.phone_start'" in _ec_scr['lib/screens/dashboard.dart'] and "'Cycles'" not in _ec_scr['lib/screens/dashboard.dart'] and 'cycleCount' not in _ec_scr['lib/screens/dashboard.dart'],
+        "return DateFormat(pattern, 'en_US').format(t);" in _ec_fm and "test('дата без загруженных месяцев не бросает'" in _dt_raw('test/texts_256_test.dart'),
+        "await initializeDateFormatting('ru');" in _ec7_h.split('Future<void> pumpGolden(')[1],
+        "@Tags(['golden'])\nlibrary;" in _ec7_s and all("'" + n + "', " in _ec7_s for n in ('about', 'release_notes', 'trends_empty', 'cells_full', 'dashboard_full', 'phone_start', 'phone_drive')),
+        'cloudRestoreHeader(' in _ec_scr['lib/screens/settings.dart'] and 'cloudRestoreHeader(' in _ec_scr['lib/screens/pairing.dart'],
+    ]
+    if all(_ec7): ok('EC7 a phone without data says where data comes from, dates never throw, new scenes exist')
+    else: fail(f'EC7 first run, dates or scenes drifted: {_ec7}')
+else:
+    ok(f"Part EC skipped (build +{pv}, units, texts and the list of changes land in +256)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

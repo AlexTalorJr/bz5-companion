@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/dilink_vehicles.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/battery_alerts.dart';
 import '../services/battery_code_service.dart';
@@ -257,10 +258,10 @@ class _BatteryPassportScreenState extends State<BatteryPassportScreen> {
               else ...[
                 _row('pass.soh_car', data.sohPct, '%'),
                 _row('pass.soh_ah_plain', data.sohMeasured?.median, '%', 1),
-                _row('pass.spread', data.rest?.spreadMv, 'mV'),
-                _row('pass.insulation', data.insulationMohm, 'MΩ', 1),
+                _row('pass.spread', data.rest?.spreadMv, U.mv),
+                _row('pass.insulation', data.insulationMohm, U.mohm, 1),
                 _row('pass.dc', data.charges?.dc.count.toDouble(), ''),
-                _row('pass.odometer', data.odometerKm, 'km'),
+                _row('pass.odometer', data.odometerKm, U.km),
                 const SizedBox(height: 8),
                 if (_vin != null || code != null)
                   SwitchListTile(

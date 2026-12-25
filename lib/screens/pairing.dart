@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/locale_service.dart';
+import '../widgets/cloud_restore_text.dart';
 import '../widgets/vehicle_descriptor_picker.dart';
 import '../theme/app_colors.dart';
 
@@ -155,7 +157,7 @@ class _PairingScreenState extends State<PairingScreen> {
       const SizedBox(height: 12),
       Center(
         child: Text(
-          '${S.of('pairing.expires_in')} ${cs.pairSecondsLeft}s',
+          '${S.of('pairing.expires_in')} ${cs.pairSecondsLeft} ${U.s}',
           style: TextStyle(color: context.colors.fg.grey),
         ),
       ),
@@ -177,7 +179,6 @@ class _PairingScreenState extends State<PairingScreen> {
 
   List<Widget> _paired(CloudSyncService cs) {
     final fresh = cs.pairMintedFresh;
-    final rs = cs.restoreStatus;
     final rp = cs.restoreProgress;
     return [
       ListTile(
@@ -198,10 +199,18 @@ class _PairingScreenState extends State<PairingScreen> {
       if (fresh) ...[
         const SizedBox(height: 8),
         Text(
-          '${S.of('pairing.restore_status')}: ${rs.name}\n'
-          'trips ${rp.tripsInserted}/${rp.tripsFetched} · '
-          'snapshots ${rp.snapshotsInserted}/${rp.snapshotsFetched}',
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          [
+            cloudRestoreHeader(cs.restoreStatus, rp.phase),
+            S
+                .of('cloud.restore.line.trips')
+                .replaceFirst('{a}', '${rp.tripsInserted}')
+                .replaceFirst('{b}', '${rp.tripsFetched}'),
+            S
+                .of('cloud.restore.line.snapshots')
+                .replaceFirst('{a}', '${rp.snapshotsInserted}')
+                .replaceFirst('{b}', '${rp.snapshotsFetched}'),
+          ].join('\n'),
+          style: const TextStyle(fontSize: 13),
         ),
         if (cs.restoreIssueKey != null && !cs.isRestoring)
           Text(S.of(cs.restoreIssueKey!),

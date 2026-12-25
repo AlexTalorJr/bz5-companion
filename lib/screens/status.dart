@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/car_issues.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/car_status_service.dart';
 import '../services/connection.dart';
@@ -337,7 +338,7 @@ class _MaintenanceCard extends StatelessWidget {
                             ? context.colors.fg.orangeAccent
                             : null)),
                 const SizedBox(width: 8),
-                Text(S.of('status.unit.km'),
+                Text(U.km,
                     style: TextStyle(
                         fontSize: 16, color: Theme.of(context).hintColor)),
               ],
@@ -363,14 +364,14 @@ class _MaintenanceCard extends StatelessWidget {
                   context,
                   S.of('status.service.threshold'),
                   threshold != null
-                      ? '${_grouped(threshold)} ${S.of('status.unit.km')}'
+                      ? '${_grouped(threshold)} ${U.km}'
                       : '—',
                 ),
                 _miniStat(
                   context,
                   S.of('status.service.odometer'),
                   odometerKm != null
-                      ? '${_grouped(odometerKm!.round())} ${S.of('status.unit.km')}'
+                      ? '${_grouped(odometerKm!.round())} ${U.km}'
                       : '—',
                   alignEnd: true,
                 ),
@@ -456,8 +457,8 @@ class _SourceFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = lastFetch;
     final stamp = t == null
-        ? ''
-        : ' · ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+        ? '—'
+        : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
     return Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -465,7 +466,7 @@ class _SourceFooter extends StatelessWidget {
           Icon(Icons.storage,
               size: 13, color: Theme.of(context).disabledColor),
           const SizedBox(width: 5),
-          Text('car_status$stamp',
+          Text(S.of('dash.stale.updated').replaceFirst('{age}', stamp),
               style: TextStyle(
                   fontSize: 11, color: Theme.of(context).disabledColor)),
         ],

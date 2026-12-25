@@ -124,12 +124,12 @@ class _HalCumulativeView extends StatelessWidget {
     final soc = socForSpread(hal, svc);
     final quality = spreadQuality(context.colors, spreadMv, soc);
     final color = quality.color;
-    // У краёв заряда вместо оценки — почему её нет.
+    // Больше обычного из-за края заряда — словами, почему.
     final atEdge = spreadMv != null &&
-        soc != null &&
-        spreadLevel(spreadMv, soc) == SpreadLevel.unrated;
+        const {SpreadLevel.usualLow, SpreadLevel.usualFull}
+            .contains(spreadLevel(spreadMv, soc));
 
-    String mv(double? v) => v == null ? '—' : '${(v * 1000).toInt()} mV';
+    String mv(double? v) => v == null ? '—' : '${(v * 1000).toInt()} ${U.mv}';
     String idx(double? v) => v == null ? '' : '#${v.toInt()}';
 
     // Cell / module counts — live BMS facts on BZ3 (packCellCount 790/0B03,
@@ -170,7 +170,7 @@ class _HalCumulativeView extends StatelessWidget {
                             letterSpacing: 1.0,
                             color: context.colors.fg.grey)),
                     Text(
-                      spreadMv == null ? '—' : '${spreadMv.toInt()} mV',
+                      spreadMv == null ? '—' : '${spreadMv.toInt()} ${U.mv}',
                       style: TextStyle(
                           fontSize: 16,
                           color: color,
@@ -258,7 +258,7 @@ class _HalCumulativeView extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 12, color: context.colors.fg.grey)),
                       Text(
-                        '${insulationMOhm.toStringAsFixed(1)} MΩ',
+                        '${insulationMOhm.toStringAsFixed(1)} ${U.mohm}',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -398,10 +398,10 @@ class _SummaryHeader extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _StatColumn(label: 'Min', value: '$lo mV'),
-                _StatColumn(label: 'Avg', value: '${avg.toInt()} mV'),
-                _StatColumn(label: 'Max', value: '$hi mV'),
-                _StatColumn(label: 'Δ', value: '$spread mV', color: quality.color),
+                _StatColumn(label: S.of('cells.min_v'), value: '$lo ${U.mv}'),
+                _StatColumn(label: S.of('cells.avg_v'), value: '${avg.toInt()} ${U.mv}'),
+                _StatColumn(label: S.of('cells.max_v'), value: '$hi ${U.mv}'),
+                _StatColumn(label: 'Δ', value: '$spread ${U.mv}', color: quality.color),
               ],
             ),
             const Divider(height: 24),
@@ -468,11 +468,12 @@ class _CellsHeatmap extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('M${(i ~/ 2) + 1}.${i % 2 == 0 ? "min" : "max"}',
+              Text('M${(i ~/ 2) + 1} '
+                  '${i % 2 == 0 ? S.of('cells.min_v') : S.of('cells.max_v')}',
                   style: TextStyle(fontSize: 10, color: context.colors.fg.white70)),
               Text('$v',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.colors.fg.white)),
-              Text('mV', style: TextStyle(fontSize: 10, color: context.colors.fg.white70)),
+              Text(U.mv, style: TextStyle(fontSize: 10, color: context.colors.fg.white70)),
             ],
           ),
         );
@@ -541,7 +542,7 @@ class _ThermalView extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryTile(
-                label: 'RANGE',
+                label: S.of('cells.range_hdr'),
                 value: rangeText,
                 color: context.colors.fg.white,
               ),
@@ -585,7 +586,7 @@ class _ThermalView extends StatelessWidget {
                     // delta (both in mV), neither is a temperature
                     // reading. Per-module temperature is shown
                     // inside the bar to the left.
-                    Text('MIN..MAX mV · Δ',
+                    Text(S.of('cells.minmax_hdr'),
                         style: TextStyle(fontSize: 9, letterSpacing: 0.3, color: context.colors.fg.grey)),
                   ],
                 ),
@@ -955,14 +956,14 @@ class _PackExtremesCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ExtremesStat(
-                    label: 'MIN',
+                    label: S.of('dash.min_hdr'),
                     valueMv: minV.toInt(),
                     cellIndex: minIdx,
                   ),
                 ),
                 Expanded(
                   child: _ExtremesStat(
-                    label: 'MAX',
+                    label: S.of('dash.max_hdr'),
                     valueMv: maxV.toInt(),
                     cellIndex: maxIdx,
                   ),
@@ -981,7 +982,7 @@ class _PackExtremesCard extends StatelessWidget {
                           ),
                           children: [
                             TextSpan(text: '$spread', style: TextStyle(color: quality.color)),
-                            TextSpan(text: ' mV',
+                            TextSpan(text: ' ${U.mv}',
                                 style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
                           ],
                         ),
@@ -1027,7 +1028,7 @@ class _ExtremesStat extends StatelessWidget {
             ),
             children: [
               TextSpan(text: '$valueMv'),
-              TextSpan(text: ' mV',
+              TextSpan(text: ' ${U.mv}',
                   style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
             ],
           ),

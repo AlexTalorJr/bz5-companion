@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/charge_cost.dart';
 import '../services/charge_journal.dart';
@@ -119,7 +120,7 @@ class _MonthHeader extends StatelessWidget {
           ),
           Text(
               [
-                '${kwh.toStringAsFixed(0)} kWh',
+                '${kwh.toStringAsFixed(0)} ${U.kwh}',
                 if (money != null) cost.formatAmount(money),
               ].join(' · '),
               style: TextStyle(fontSize: 13, color: context.colors.fg.grey)),
@@ -143,11 +144,10 @@ class _ChargeRow extends StatelessWidget {
           .replaceFirst('{a}', a)
           .replaceFirst('{b}', b);
     }
-    final min = c.endedAt.difference(c.startedAt).inMinutes;
     final same = c.startedAt.day == c.endedAt.day &&
         c.startedAt.month == c.endedAt.month;
     return '$a – ${same ? DateFormat('HH:mm').format(c.endedAt) : b}'
-        ' · ${min >= 60 ? '${min ~/ 60}h ${min % 60}m' : '${min}m'}';
+        ' · ${durText(c.endedAt.difference(c.startedAt))}';
   }
 
   @override
@@ -190,7 +190,7 @@ class _ChargeRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        '+${c.energyKwh.toStringAsFixed(1)} kWh · '
+                        '+${c.energyKwh.toStringAsFixed(1)} ${U.kwh} · '
                         '${chargeSocSpan(c)}',
                         style: const TextStyle(fontSize: 16)),
                     const SizedBox(height: 2),
@@ -320,7 +320,7 @@ class _ChargeDialogState extends State<_ChargeDialog> {
     final home = cost.homePriceAt(c.startedAt);
     const decimal = TextInputType.numberWithOptions(decimal: true);
     return AlertDialog(
-      title: Text('+${c.energyKwh.toStringAsFixed(1)} kWh · '
+      title: Text('+${c.energyKwh.toStringAsFixed(1)} ${U.kwh} · '
           '${chargeSocSpan(c)}'),
       content: SizedBox(
         width: 460,
@@ -363,7 +363,7 @@ class _ChargeDialogState extends State<_ChargeDialog> {
                     labelText: S.of('charges.billed'),
                     helperText: S.of('charges.billed_hint'),
                     helperMaxLines: 2,
-                    suffixText: 'kWh'),
+                    suffixText: U.kwh),
               ),
               const SizedBox(height: 8),
               TextField(

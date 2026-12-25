@@ -106,7 +106,7 @@ class _Pdf {
     return v < 0 && s != '0' ? '\u2212$s' : s;
   }
 
-  /// Число с единицей: [unit] — ключ `pass.u.*`.
+  /// Число с единицей: [unit] — ключ `u.*`.
   static String _with(double v, String unit, [int digits = 1]) =>
       '${_num(v, digits)}\u00a0${S.of(unit)}';
 
@@ -281,7 +281,7 @@ class _Pdf {
     final facts = <pw.Widget>[
       if (rest != null)
         _fact(
-            _with(rest.spreadMv, 'pass.u.mv'),
+            _with(rest.spreadMv, 'u.mv'),
             S.of('pass.spread'),
             _f('pass.spread_note', {'n': '${rest.days}'}) +
                 (_rated && rest.spreadMv <= kRestSpreadUsualMv
@@ -289,7 +289,7 @@ class _Pdf {
                     : '')),
       if (p.insulationMohm != null)
         _fact(
-            _with(p.insulationMohm!, 'pass.u.mohm'),
+            _with(p.insulationMohm!, 'u.mohm'),
             S.of('pass.insulation'),
             _f('pass.insulation_note', {
               'n': '${p.insulationDays}',
@@ -314,7 +314,7 @@ class _Pdf {
                 {'ac': '${ch.ac.count}', 'un': '${ch.unknown.count}'})),
       if (p.dcPeakKw != null)
         _fact(
-            _with(p.dcPeakKw!, 'pass.u.kw'),
+            _with(p.dcPeakKw!, 'u.kw'),
             S.of('pass.peak'),
             p.dcPeakSoc == null
                 ? _date(p.dcPeakAt!)
@@ -385,10 +385,10 @@ class _Pdf {
                 bottom: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
           top(S.of('pass.odometer'),
-              p.odometerKm == null ? null : _with(p.odometerKm!, 'pass.u.km')),
+              p.odometerKm == null ? null : _with(p.odometerKm!, 'u.km')),
           if (spec != null) ...[
-            top(S.of('pass.capacity'), _with(spec.kwh, 'pass.u.kwh', 2)),
-            top(S.of('pass.capacity_ah'), _with(spec.ah.toDouble(), 'pass.u.ah')),
+            top(S.of('pass.capacity'), _with(spec.kwh, 'u.kwh', 2)),
+            top(S.of('pass.capacity_ah'), _with(spec.ah.toDouble(), 'u.ah')),
             top(S.of('pass.cells'), '${spec.cells}, LFP'),
           ],
         ]),
@@ -509,8 +509,8 @@ class _Pdf {
           pw.Positioned(
               left: 0, bottom: 20 + y(g) - 5, child: _small('${_num(g)} %')),
         pw.Positioned(
-            left: left, bottom: 0, child: _small(_with(from, 'pass.u.km'))),
-        pw.Positioned(right: 0, bottom: 0, child: _small(_with(to, 'pass.u.km'))),
+            left: left, bottom: 0, child: _small(_with(from, 'u.km'))),
+        pw.Positioned(right: 0, bottom: 0, child: _small(_with(to, 'u.km'))),
       ]),
     );
   }
@@ -572,8 +572,8 @@ class _Pdf {
       if (r == null) _noData() else
         _table([
           ['', S.of('pass.value'), S.of('pass.when')],
-          [S.of('pass.min_v'), '${_num(r.minV, 3)} ${S.of('pass.u.v')}', _date(r.minAt)],
-          [S.of('pass.max_v'), '${_num(r.maxV, 3)} ${S.of('pass.u.v')}', _date(r.maxAt)],
+          [S.of('pass.min_v'), '${_num(r.minV, 3)} ${S.of('u.v')}', _date(r.minAt)],
+          [S.of('pass.max_v'), '${_num(r.maxV, 3)} ${S.of('u.v')}', _date(r.maxAt)],
         ], const [
           3,
           2,
@@ -621,7 +621,7 @@ class _Pdf {
   List<pw.Widget> _chargesAndUse() {
     final c = p.charges, r = p.rest, m = p.sohMeasured;
     final labels = [for (final x in p.months) _month(x)];
-    String kwh(ChargeKindSum k) => _with(k.kwh, 'pass.u.kwh', 2);
+    String kwh(ChargeKindSum k) => _with(k.kwh, 'u.kwh', 2);
     final sources = <String>[
       if (p.fromAt != null)
         _f('pass.src_period',

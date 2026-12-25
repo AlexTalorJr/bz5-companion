@@ -165,9 +165,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
     if (c == null) return '—';
     final b = c.sizeBytes;
     if (b >= 1024 * 1024) {
-      return '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+      return '${(b / (1024 * 1024)).toStringAsFixed(1)} ${S.of('u.mb')}';
     }
-    return '${(b / 1024).toStringAsFixed(0)} KB';
+    return '${(b / 1024).toStringAsFixed(0)} ${S.of('u.kb')}';
   }
 
   Future<void> _refreshTrace() async {
@@ -417,7 +417,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                 title: Text(S.of('dataexp.db_size')),
                 subtitle: Text(_storageLine(_storage!)),
                 trailing: Text(
-                    '${(_storage!.bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+                    '${(_storage!.bytes / (1024 * 1024)).toStringAsFixed(1)} ${S.of('u.mb')}',
                     style: const TextStyle(
                         fontFeatures: [FontFeature.tabularFigures()])),
               ),

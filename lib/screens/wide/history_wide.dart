@@ -309,9 +309,9 @@ class _TripsListColumnState extends State<_TripsListColumn> {
                 isActive
                     ? S
                         .of('hist.active_fmt')
-                        .replaceFirst('{dur}', _fmtDuration(duration))
-                    : '${_fmtDuration(duration)}'
-                      '${dist != null ? ' · ${dist.toStringAsFixed(1)} km' : ''}',
+                        .replaceFirst('{dur}', durText(duration))
+                    : '${durText(duration)}'
+                      '${dist != null ? ' · ${dist.toStringAsFixed(1)} ${U.km}' : ''}',
                 style: TextStyle(
                   fontSize: 11,
                   color: isActive ? context.colors.fg.greenAccent : null,
@@ -385,7 +385,7 @@ class _SelectedTripDetail extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 4),
-                      Text(_fmtDuration(duration),
+                      Text(durText(duration),
                           style: TextStyle(
                               fontSize: 13, color: context.colors.fg.grey)),
                     ],
@@ -393,17 +393,17 @@ class _SelectedTripDetail extends StatelessWidget {
                 ),
                 _bigMetric(context.colors, S.of('hist.distance'),
                     trip.distanceKm != null
-                        ? '${trip.distanceKm!.toStringAsFixed(1)} km'
+                        ? '${trip.distanceKm!.toStringAsFixed(1)} ${U.km}'
                         : '—'),
                 _bigMetric(context.colors, S.of('hist.energy'),
                     trip.energyUsedKwh != null
-                        ? '${trip.energyUsedKwh!.toStringAsFixed(2)} kWh'
+                        ? '${trip.energyUsedKwh!.toStringAsFixed(2)} ${U.kwh}'
                         : '—'),
-                _bigMetric(context.colors, 'AVG',
+                _bigMetric(context.colors, S.of('hist.avg_hdr'),
                     trip.avgConsumptionKwh100km != null
                         ? '${trip.avgConsumptionKwh100km!.toStringAsFixed(1)}'
                         : '—',
-                    unit: 'kWh/100'),
+                    unit: U.kwh100s),
               ],
             ),
           ),
@@ -469,7 +469,7 @@ class _SelectedTripDetail extends StatelessWidget {
               snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
               color: context.colors.fg.yellowAccent,
-              unit: 'V',
+              unit: U.v,
               // No valueTransform — registry decoder already applies scale.
               svc: svc,
             ),
@@ -570,8 +570,8 @@ class _ActiveTripWideView extends StatelessWidget {
           children: [
             Expanded(
                 child: _HugeMetric(
-                    label: 'TIME',
-                    value: _fmtDuration(duration),
+                    label: S.of('hist.time_hdr'),
+                    value: durText(duration, seconds: true),
                     color: context.colors.fg.white)),
             const SizedBox(width: 12),
             Expanded(
@@ -580,7 +580,7 @@ class _ActiveTripWideView extends StatelessWidget {
                     value: svc.tripDistanceKm != null
                         ? svc.tripDistanceKm!.toStringAsFixed(1)
                         : '—',
-                    unit: 'km',
+                    unit: U.km,
                     color: context.colors.fg.white)),
             const SizedBox(width: 12),
             Expanded(
@@ -589,7 +589,7 @@ class _ActiveTripWideView extends StatelessWidget {
                     value: svc.tripEnergyUsedKwh != null
                         ? svc.tripEnergyUsedKwh!.toStringAsFixed(2)
                         : '—',
-                    unit: 'kWh',
+                    unit: U.kwh,
                     color: context.colors.fg.yellowAccent)),
           ],
         ),
@@ -603,7 +603,7 @@ class _ActiveTripWideView extends StatelessWidget {
                     value: svc.tripAvgConsumptionKwh100km != null
                         ? svc.tripAvgConsumptionKwh100km!.toStringAsFixed(1)
                         : '—',
-                    unit: 'kWh/100km',
+                    unit: U.kwh100,
                     color: context.colors.fg.greenAccent)),
             const SizedBox(width: 12),
             Expanded(
@@ -612,7 +612,7 @@ class _ActiveTripWideView extends StatelessWidget {
                     value: svc.tripPeakPowerKw != null
                         ? svc.tripPeakPowerKw!.toStringAsFixed(1)
                         : '—',
-                    unit: 'kW',
+                    unit: U.kw,
                     color: context.colors.fg.orangeAccent)),
             const SizedBox(width: 12),
             Expanded(
@@ -966,7 +966,7 @@ class _ChartCard extends StatelessWidget {
               showTitles: true,
               reservedSize: 22,
               getTitlesWidget: (v, _) => Text(
-                '${(v / 60).round()}m',
+                '${(v / 60).round()} ${U.min}',
                 style: TextStyle(fontSize: 10, color: colors.fg.grey),
               ),
             ),
@@ -989,11 +989,6 @@ class _ChartCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _fmtDuration(Duration d) {
-  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-  return '${d.inMinutes}m ${d.inSeconds % 60}s';
 }
 
 /// v0.1.29+113: Tesla-style trip power profile. Replaces the HV-bus voltage
@@ -1126,7 +1121,7 @@ class _PowerBarCard extends StatelessWidget {
                             letterSpacing: 1.5,
                             color: context.colors.fg.grey)),
                     const Spacer(),
-                    Text('kW',
+                    Text(U.kw,
                         style: TextStyle(
                             fontSize: 10, color: context.colors.fg.grey)),
                   ],

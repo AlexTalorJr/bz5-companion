@@ -283,16 +283,16 @@ class _ActiveTripCard extends StatelessWidget {
               Row(
                 children: [
                   _MetricChip(
-                      label: S.of('hist.time'), value: _fmtDuration(duration)),
+                      label: S.of('hist.time'), value: durText(duration)),
                   _MetricChip(
                       label: S.of('hist.dist'),
                       value: dist != null
-                          ? '${dist.toStringAsFixed(1)} km'
+                          ? '${dist.toStringAsFixed(1)} ${U.km}'
                           : '—'),
                   _MetricChip(
                       label: S.of('hist.energy'),
                       value: energy != null
-                          ? '${energy.toStringAsFixed(2)} kWh'
+                          ? '${energy.toStringAsFixed(2)} ${U.kwh}'
                           : '—'),
                 ],
               ),
@@ -302,7 +302,7 @@ class _ActiveTripCard extends StatelessWidget {
                   _MetricChip(
                       label: S.of('hist.avg'),
                       value: cons != null
-                          ? '${cons.toStringAsFixed(1)} kWh/100'
+                          ? '${cons.toStringAsFixed(1)} ${U.kwh100s}'
                           : '—'),
                   _MetricChip(
                       label: S.of('hist.peak_kw'),
@@ -371,19 +371,19 @@ class _TripCard extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: [
-                  _SmallChip(text: _fmtDuration(duration)),
+                  _SmallChip(text: durText(duration)),
                   if (distance != null)
-                    _SmallChip(text: '${distance.toStringAsFixed(1)} km'),
+                    _SmallChip(text: '${distance.toStringAsFixed(1)} ${U.km}'),
                   if (energy != null)
-                    _SmallChip(text: '${energy.toStringAsFixed(2)} kWh'),
+                    _SmallChip(text: '${energy.toStringAsFixed(2)} ${U.kwh}'),
                   if (consumption != null)
-                    _SmallChip(text: '${consumption.toStringAsFixed(1)} kWh/100'),
+                    _SmallChip(text: '${consumption.toStringAsFixed(1)} ${U.kwh100s}'),
                   if (trip.maxBatteryTempC != null)
                     _SmallChip(
                         text: S.of('hist.max_temp_chip').replaceFirst(
                             '{t}', tempNum(trip.maxBatteryTempC!))),
                   if (trip.maxCellSpreadMv != null)
-                    _SmallChip(text: 'Δ${trip.maxCellSpreadMv!.toStringAsFixed(0)}mV'),
+                    _SmallChip(text: 'Δ${trip.maxCellSpreadMv!.toStringAsFixed(0)} ${U.mv}'),
                 ],
               ),
             ],
@@ -448,9 +448,4 @@ class _SmallChip extends StatelessWidget {
               fontFeatures: [FontFeature.tabularFigures()])),
     );
   }
-}
-
-String _fmtDuration(Duration d) {
-  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-  return '${d.inMinutes}m ${d.inSeconds % 60}s';
 }

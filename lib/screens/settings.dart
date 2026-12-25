@@ -11,6 +11,7 @@ import '../services/connection.dart';
 import '../services/locale_service.dart';
 import '../services/native_detector.dart';
 import '../widgets/appearance_settings.dart';
+import '../widgets/cloud_restore_text.dart';
 import '../widgets/passport_entry.dart';
 import '../widgets/responsive.dart';
 import '../services/cost_settings.dart';
@@ -1783,9 +1784,8 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             TextField(
               controller: tokenCtrl,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Setup token',
-                hintText: 'e.g. n0u…',
+              decoration: InputDecoration(
+                labelText: S.of('cloud.setup.token_field'),
               ),
             ),
             const SizedBox(height: 8),
@@ -1797,8 +1797,8 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               children: [
                 TextField(
                   controller: urlCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Bridge URL',
+                  decoration: InputDecoration(
+                    labelText: S.of('cloud.setup.server_field'),
                     hintText: 'https://carbridge.neardo.work',
                   ),
                 ),
@@ -2037,8 +2037,8 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
             TextField(
               controller: tokenCtrl,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Client token',
+              decoration: InputDecoration(
+                labelText: S.of('cloud.token.label'),
                 hintText: 'uuid.secret',
               ),
             ),
@@ -2169,29 +2169,7 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               st == CloudRestoreStatus.cancelled ||
               st == CloudRestoreStatus.error ||
               st == CloudRestoreStatus.idle;
-          String header;
-          switch (st) {
-            case CloudRestoreStatus.preflight:
-              header = S.of('cloud.restore.hdr.validating');
-              break;
-            case CloudRestoreStatus.fetching:
-              header = p.phase == 'snapshots'
-                  ? S.of('cloud.restore.hdr.fetch_snapshots')
-                  : S.of('cloud.restore.hdr.fetch_trips');
-              break;
-            case CloudRestoreStatus.done:
-              header = S.of('cloud.restore.hdr.done');
-              break;
-            case CloudRestoreStatus.cancelled:
-              header = S.of('cloud.restore.hdr.cancelled');
-              break;
-            case CloudRestoreStatus.error:
-              header = S.of('cloud.restore.hdr.error');
-              break;
-            case CloudRestoreStatus.idle:
-              header = S.of('cloud.restore.hdr.finished');
-              break;
-          }
+          final header = cloudRestoreHeader(st, p.phase);
           return AlertDialog(
             title: Text(header),
             content: Column(

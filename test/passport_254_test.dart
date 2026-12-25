@@ -419,14 +419,22 @@ void main() {
     });
   });
 
-  test('норма разброса: у краёв заряда оценки нет', () {
+  test('норма разброса: у краёв заряда своя мерка', () {
     expect(spreadLevel(50, 60), SpreadLevel.usual);
     expect(spreadLevel(51, 60), SpreadLevel.raised);
     expect(spreadLevel(100, 20), SpreadLevel.raised);
     expect(spreadLevel(101, 89.9), SpreadLevel.high);
-    expect(spreadLevel(128, 90), SpreadLevel.unrated);
-    expect(spreadLevel(5, 19.9), SpreadLevel.unrated);
-    expect(spreadLevel(5, null), SpreadLevel.unrated);
+    // v0.2.57+256: до 50 мВ — норма при любом заряде, больше — край.
+    expect(spreadLevel(50, 100), SpreadLevel.usual);
+    expect(spreadLevel(5, 19.9), SpreadLevel.usual);
+    expect(spreadLevel(50, null), SpreadLevel.usual);
+    expect(spreadLevel(51, null), SpreadLevel.unrated);
+    expect(spreadLevel(51, 90), SpreadLevel.usualFull);
+    expect(spreadLevel(200, 100), SpreadLevel.usualFull);
+    expect(spreadLevel(60, 19.9), SpreadLevel.usualLow);
+    // Больше, чем видели у края: ни «обычно», ни тревоги.
+    expect(spreadLevel(201, 100), SpreadLevel.unrated);
+    expect(spreadLevel(201, 5), SpreadLevel.unrated);
   });
 
   test('запоздавшие строки не сбивают день, перевод часов назад виден', () {

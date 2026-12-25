@@ -3,6 +3,10 @@
 /// До +255 плюс был вписан в строки («+−4°C»), дробь отбрасывалась
 /// (−4,6 показывалась как −4), диапазон через тире читался как минус
 /// («-4–-1»), а месяцы в русском языке оставались английскими.
+///
+/// v0.2.57+256 — единицы измерения ([U]) и длительность ([durText]) тоже
+/// отсюда. До +256 «km», «kWh» и «1h 20m» были вписаны в строки экранов и
+/// в русском интерфейсе стояли рядом с «км» и «кВт·ч».
 library;
 
 import 'package:intl/intl.dart';
@@ -36,6 +40,49 @@ String localDate(String pattern, DateTime t) {
   try {
     return DateFormat(pattern, S.locale == 'ru' ? 'ru' : 'en').format(t);
   } catch (_) {
-    return DateFormat(pattern, 'en').format(t);
+    // Без загрузки данных intl знает только en_US: просто 'en' тоже
+    // бросает LocaleDataException.
+    return DateFormat(pattern, 'en_US').format(t);
   }
 }
+
+/// Единицы измерения на языке приложения. Экран берёт единицу только
+/// отсюда: литерал в строке экрана остаётся английским в русском языке.
+abstract final class U {
+  static String get km => S.of('u.km');
+  static String get kmh => S.of('u.kmh');
+  static String get kwh => S.of('u.kwh');
+  static String get kw => S.of('u.kw');
+  static String get mv => S.of('u.mv');
+  static String get v => S.of('u.v');
+  static String get a => S.of('u.a');
+  static String get ah => S.of('u.ah');
+  static String get mohm => S.of('u.mohm');
+  static String get nm => S.of('u.nm');
+  static String get rpm => S.of('u.rpm');
+  static String get whkm => S.of('u.whkm');
+
+  /// Расход полностью и коротко, для плашек списка: «кВт·ч/100».
+  static String get kwh100 => S.of('u.kwh100');
+  static String get kwh100s => S.of('u.kwh100s');
+  static String get h => S.of('u.h');
+  static String get min => S.of('u.min');
+  static String get s => S.of('u.s');
+}
+
+/// Длительность: «1 ч 20 мин», «20 мин», «45 с». [seconds] — для идущей
+/// поездки, где меньше часа нужны и секунды: «20 мин 5 с».
+String durText(Duration d, {bool seconds = false}) {
+  final m = d.inMinutes % 60;
+  final s = '${d.inSeconds % 60} ${U.s}';
+  if (d.inHours > 0) return '${d.inHours} ${U.h} $m ${U.min}';
+  if (m == 0) return s;
+  return seconds ? '$m ${U.min} $s' : '$m ${U.min}';
+}
+
+/// Сколько осталось до конца зарядки: «4 ч 9 мин», меньше минуты словами.
+/// [approx] ставит «~»: оценка по текущей мощности.
+String etaText(num seconds, {bool approx = false}) => seconds < 60
+    ? S.of('chg.lt1min')
+    : '${approx ? '~' : ''}'
+        '${durText(Duration(minutes: (seconds / 60).round()))}';

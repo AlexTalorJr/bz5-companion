@@ -44,7 +44,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Reload',
+            tooltip: S.of('common.refresh'),
             onPressed: () => setState(() {}),
           ),
         ],
@@ -147,7 +147,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
                 color: context.colors.fg.yellowAccent,
-                unit: 'V',
+                unit: U.v,
                 // No valueTransform — registry decoder already applies scale 0.025
                 // (per v0.1.9 hotfix 2026-05-17). Values in Sample.numericValue
                 // are already in volts.
@@ -163,7 +163,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 snapshotField: 'chargingPowerKw',
                 hideWhenEmpty: true,
                 color: context.colors.fg.cyanAccent,
-                unit: 'kW',
+                unit: U.kw,
                 svc: svc,
               ),
               _PowerBarCard(trip: trip, svc: svc),
@@ -248,7 +248,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             snapshotField: 'packVoltageV',
                 seriesName: 'pack_voltage_v',
             color: context.colors.fg.yellowAccent,
-            unit: 'V',
+            unit: U.v,
             svc: svc,
           ),
         ),
@@ -261,7 +261,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           snapshotField: 'chargingPowerKw',
           hideWhenEmpty: true,
           color: context.colors.fg.cyanAccent,
-          unit: 'kW',
+          unit: U.kw,
           svc: svc,
         ),
         _PowerBarCard(trip: trip, svc: svc),
@@ -303,7 +303,7 @@ class TripSummaryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('ACTIVE',
+                  Text(S.of('trip.active'),
                       style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,
@@ -329,7 +329,7 @@ class TripSummaryCard extends StatelessWidget {
                     fontSize: 18, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
             Text(
-              _fmtDuration(duration) +
+              durText(duration) +
                   (isActive
                       ? S.of('trip.running_suffix')
                       : S.of('trip.total_suffix')),
@@ -378,10 +378,10 @@ class DerivedMetricsCard extends StatelessWidget {
 
     final rows = <Widget>[
       _MetricRow(S.of('trip.m_distance'),
-          dist != null ? '${dist.toStringAsFixed(2)} km' : '—'),
+          dist != null ? '${dist.toStringAsFixed(2)} ${U.km}' : '—'),
       _MetricRow(S.of('trip.m_energy_used'),
           trip.energyUsedKwh != null
-              ? '${trip.energyUsedKwh!.toStringAsFixed(2)} kWh'
+              ? '${trip.energyUsedKwh!.toStringAsFixed(2)} ${U.kwh}'
               : '—'),
       // v0.1.27: Total cost row. Hidden when tariff is not configured
       // (showing "Total cost: —" would just be noise; users who
@@ -392,7 +392,7 @@ class DerivedMetricsCard extends StatelessWidget {
         _MetricRow(S.of('trip.m_total_cost'), cost.formatAmount(totalCost)),
       _MetricRow(S.of('trip.m_avg_cons'),
           trip.avgConsumptionKwh100km != null
-              ? '${trip.avgConsumptionKwh100km!.toStringAsFixed(1)} kWh/100km'
+              ? '${trip.avgConsumptionKwh100km!.toStringAsFixed(1)} ${U.kwh100}'
               : '—'),
       _MetricRow('SOC',
           (trip.startSoc != null && trip.endSoc != null)
@@ -410,7 +410,7 @@ class DerivedMetricsCard extends StatelessWidget {
               : '—'),
       _MetricRow(S.of('trip.m_cell_spread'),
           trip.maxCellSpreadMv != null
-              ? '${trip.maxCellSpreadMv!.toStringAsFixed(0)} mV'
+              ? '${trip.maxCellSpreadMv!.toStringAsFixed(0)} ${U.mv}'
               : '—'),
       // v0.1.27: removed Peak power / Peak regen rows and their
       // italic explanatory note. Peak power was an HV-bus-sag
@@ -424,7 +424,7 @@ class DerivedMetricsCard extends StatelessWidget {
       // Remove the "DID not identified" placeholder when value present.
       _MetricRow(S.of('trip.m_peak_speed'),
           trip.peakSpeedKmh != null
-              ? '${trip.peakSpeedKmh!.toStringAsFixed(0)} km/h'
+              ? '${trip.peakSpeedKmh!.toStringAsFixed(0)} ${U.kmh}'
               : '—'),
       // v0.1.22 / v0.1.29+91: overall average speed INCLUDING stops, computed
       // from the stored distance and wall-clock duration (distance ÷ elapsed).
@@ -434,7 +434,7 @@ class DerivedMetricsCard extends StatelessWidget {
           (trip.distanceKm != null &&
                   trip.distanceKm! > 0 &&
                   tripDuration.inSeconds > 0)
-              ? '${(trip.distanceKm! / tripDuration.inSeconds * 3600.0).toStringAsFixed(0)} km/h'
+              ? '${(trip.distanceKm! / tripDuration.inSeconds * 3600.0).toStringAsFixed(0)} ${U.kmh}'
               : '—'),
       _MetricRow(S.of('trip.m_time_moving'),
           (trip.movingSeconds != null || trip.idleSeconds != null)
@@ -445,7 +445,7 @@ class DerivedMetricsCard extends StatelessWidget {
       // an idea of measurement noise (typically ±5%).
       _MetricRow(S.of('trip.m_energy_precise'),
           trip.energyFromSocKwh != null
-              ? '${trip.energyFromSocKwh!.toStringAsFixed(2)} kWh'
+              ? '${trip.energyFromSocKwh!.toStringAsFixed(2)} ${U.kwh}'
               : '—'),
       _MetricRow(S.of('trip.m_samples'), '${trip.sampleCount}'),
     ];
@@ -506,14 +506,14 @@ class OdometerRangeCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     start != null && end != null
-                        ? '${start.toStringAsFixed(1)} — ${end.toStringAsFixed(1)} km'
+                        ? '${start.toStringAsFixed(1)} — ${end.toStringAsFixed(1)} ${U.km}'
                         : '—',
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w400),
                   ),
                   if (delta != null) ...[
                     const SizedBox(height: 2),
-                    Text('Δ ${delta.toStringAsFixed(2)} km',
+                    Text('Δ ${delta.toStringAsFixed(2)} ${U.km}',
                         style: TextStyle(
                             fontSize: 13, color: context.colors.fg.grey)),
                   ],
@@ -754,23 +754,6 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
     return hal.map((s) => s.numericValue).toList();
   }
 
-  /// v0.1.29+30: when there are no 740/0008 speed samples, load a
-  /// breakdown of what DID samples DID get recorded for this trip, so
-  /// "No speed data" tells us WHY: was the whole trip un-sampled (then
-  /// all counts are 0 → trip detection / polling issue), or just the
-  /// PDU/740 path silent (then 790/* counts are non-zero but 740 is 0
-  /// → PDU read path issue). Loaded lazily only on the empty branch.
-  Future<Map<String, int>> _loadSampleBreakdown() async {
-    final db = Provider.of<ConnectionService>(context, listen: false).db;
-    final all = await db.getSamplesForTrip(widget.tripId);
-    final byKey = <String, int>{};
-    for (final s in all) {
-      final key = '${s.ecuTx}/${s.did}';
-      byKey[key] = (byKey[key] ?? 0) + 1;
-    }
-    return byKey;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -815,39 +798,11 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
                   }
 
                   if (counts == null) {
-                    // No raw samples AND no restorable histogram → show
-                    // the diagnostic breakdown (why is it empty?).
+                    // No raw samples AND no restorable histogram.
                     return Center(
-                      child: FutureBuilder<Map<String, int>>(
-                        future: _loadSampleBreakdown(),
-                        builder: (c, bSnap) {
-                          if (!bSnap.hasData) {
-                            return Text(S.of('trip.no_speed_data'),
-                                style: TextStyle(color: ctx.colors.fg.grey));
-                          }
-                          final bd = bSnap.data!;
-                          if (bd.isEmpty) {
-                            return Text(
-                                S.of('trip.no_samples'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: ctx.colors.fg.grey));
-                          }
-                          final has740 = bd.keys.any((k) => k.startsWith('740/'));
-                          final lines = (bd.entries.toList()
-                                ..sort((a, b) => b.value.compareTo(a.value)))
-                              .take(6)
-                              .map((e) => '${e.key}: ${e.value}')
-                              .join('\n');
-                          return Text(
-                            'No 740/0008 speed samples'
-                            '${has740 ? "" : " (PDU 740 silent all trip)"}.\n'
-                            'Recorded DIDs:\n$lines',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: ctx.colors.fg.grey, fontSize: 11),
-                          );
-                        },
-                      ),
+                      child: Text(S.of('trip.no_speed_data'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: ctx.colors.fg.grey)),
                     );
                   }
 
@@ -1000,7 +955,7 @@ class SpeedHistogramCardState extends State<SpeedHistogramCard> {
               ),
             ),
             const SizedBox(height: 4),
-            Text('km/h',
+            Text(U.kmh,
                 style: TextStyle(fontSize: 11, color: context.colors.fg.grey)),
           ],
         ),
@@ -1329,7 +1284,7 @@ class _ChartCard extends StatelessWidget {
               reservedSize: 22,
               getTitlesWidget: (value, _) {
                 final mins = (value / 60).round();
-                return Text('${mins}m',
+                return Text('$mins ${U.min}',
                     style: TextStyle(fontSize: 10, color: colors.fg.grey));
               },
             ),
@@ -1365,20 +1320,11 @@ class _ChartCard extends StatelessWidget {
   }
 }
 
-String _fmtDuration(Duration d) {
-  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-  return '${d.inMinutes}m ${d.inSeconds % 60}s';
-}
-
 /// v0.1.22: format an integer-seconds duration coming from Trip
-/// columns (movingSeconds, idleSeconds). Returns `—` for null,
-/// short form for sub-minute (avoids "0m 12s" for an idle blip).
+/// columns (movingSeconds, idleSeconds). Returns `—` for null.
 String _fmtDur(int? seconds) {
   if (seconds == null || seconds <= 0) return '—';
-  final d = Duration(seconds: seconds);
-  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-  if (d.inMinutes > 0) return '${d.inMinutes}m';
-  return '${d.inSeconds}s';
+  return durText(Duration(seconds: seconds));
 }
 
 /// v0.2.23+222: «Куда ушла энергия» — три части из EnergySplitService.
@@ -1468,7 +1414,7 @@ class EnergySplitCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(children: [
                   Expanded(child: Text(S.of('trip.split_from_battery'))),
-                  Text('${packKwh.toStringAsFixed(2)} kWh'),
+                  Text('${packKwh.toStringAsFixed(2)} ${U.kwh}'),
                 ]),
               ),
             for (final p in parts)
@@ -1479,7 +1425,7 @@ class EnergySplitCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(child: Text(p.$1)),
                   Text('${(p.$2 * 100).round()} %   '
-                      '${(p.$2 * total).toStringAsFixed(2)} kWh'),
+                      '${(p.$2 * total).toStringAsFixed(2)} ${U.kwh}'),
                 ]),
               ),
             if (packLoss != null)
@@ -1488,7 +1434,7 @@ class EnergySplitCard extends StatelessWidget {
                 child: Row(children: [
                   const SizedBox(width: 16),
                   Expanded(child: Text(S.of('trip.split_pack_loss'))),
-                  Text('${packLoss.toStringAsFixed(2)} kWh'),
+                  Text('${packLoss.toStringAsFixed(2)} ${U.kwh}'),
                 ]),
               ),
             const SizedBox(height: 6),
@@ -1631,7 +1577,7 @@ class _PowerBarCard extends StatelessWidget {
                             letterSpacing: 1.5,
                             color: context.colors.fg.grey)),
                     const Spacer(),
-                    Text('kW',
+                    Text(U.kw,
                         style: TextStyle(
                             fontSize: 10, color: context.colors.fg.grey)),
                   ],

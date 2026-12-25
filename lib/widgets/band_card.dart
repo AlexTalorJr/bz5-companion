@@ -29,6 +29,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/atlas_projection.dart' show atlasWindowLabel;
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/speed_profile_service.dart';
 import '../theme/app_colors.dart';
@@ -297,7 +298,7 @@ class BandCard extends StatelessWidget {
     // Диапазон приклеен к единице, а не живёт отдельным `Text`: два
     // куска в столбик снова разошлись бы по ширине, и обрезался бы тот,
     // что длиннее. Один кусок — один обрыв, видимый многоточием.
-    final unit = S.of('measure.kwh100');
+    final unit = U.kwh100;
     final range = (!bz3 && cons != null && cons > 0.5)
         ? S
             .of('measure.range_est')

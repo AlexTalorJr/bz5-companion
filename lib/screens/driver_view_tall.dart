@@ -325,8 +325,8 @@ class _GearSocCardTall extends StatelessWidget {
                       child: Text(
                           [
                             rangeKm == null
-                                ? '~ — km'
-                                : '~ ${rangeKm.toInt()} km',
+                                ? '— ${U.km}'
+                                : '${rangeKm.toInt()} ${U.km}',
                             if (remaining != null) remaining,
                           ].join(' · '),
                           style: TextStyle(
@@ -391,7 +391,7 @@ class _PowerCardTallState extends State<_PowerCardTall> {
     final String dirLabel =
         flowDir == -1 ? S.of('drv.regen') : S.of('drv.power');
     final String scaleLabel =
-        '+${hist.dischargeScale.round()} / −${hist.regenScale.round()} kW';
+        '+${hist.dischargeScale.round()} / −${hist.regenScale.round()} ${U.kw}';
 
     return Card(
       child: Padding(
@@ -436,7 +436,7 @@ class _PowerCardTallState extends State<_PowerCardTall> {
                     const SizedBox(width: 6),
                     Padding(
                       padding: EdgeInsets.only(bottom: 7),
-                      child: Text('kW',
+                      child: Text(U.kw,
                           style:
                               TextStyle(fontSize: 18, color: context.colors.fg.grey)),
                     ),
@@ -656,20 +656,20 @@ class _BottomStatusGridTall extends StatelessWidget {
     final hasTrip = svc.currentTripId != null;
     final batTempStr = (() {
       if (hal.useHalForBatteryTemp && hal.halBatteryTempC != null) {
-        return 'Bat ${tempText(hal.halBatteryTempC!)}';
+        return '${S.of('drv.bat_s')} ${tempText(hal.halBatteryTempC!)}';
       }
       if (hasTrip && svc.tripMinTempC != null && svc.tripMaxTempC != null) {
-        return 'Bat ${tempRange(svc.tripMinTempC!, svc.tripMaxTempC!)}';
+        return '${S.of('drv.bat_s')} ${tempRange(svc.tripMinTempC!, svc.tripMaxTempC!)}';
       }
       final cur = svc.readNumeric('790', '002F');
-      return cur != null ? 'Bat ${tempText(cur)}' : 'Bat —';
+      return cur != null ? '${S.of('drv.bat_s')} ${tempText(cur)}' : '${S.of('drv.bat_s')} —';
     })();
 
     final odoStr = odo != null
-        ? '${S.of('drv.odo')} ${odo.toStringAsFixed(1)} km'
+        ? '${S.of('drv.odo')} ${odo.toStringAsFixed(1)} ${U.km}'
         : '${S.of('drv.odo')} —';
     final spreadStr = spread != null
-        ? '${S.of('drv.cell_spread')} ${spread.abs().round()} mV'
+        ? '${S.of('drv.cell_spread')} ${spread.abs().round()} ${U.mv}'
         : '${S.of('drv.cell_spread')} —';
 
     Widget cell(String text) => Text(

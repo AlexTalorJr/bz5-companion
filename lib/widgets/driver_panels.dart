@@ -143,7 +143,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
           SizedBox(width: compact ? 4 : 8),
           Padding(
             padding: EdgeInsets.only(bottom: compact ? (roomy ? 12 : 6) : 28),
-            child: Text('km/h',
+            child: Text(U.kmh,
                 style: TextStyle(
                     fontSize: unitFontSize,
                     color: context.colors.fg.grey,
@@ -162,10 +162,10 @@ class SpeedAndStatusStrip extends StatelessWidget {
           SizedBox(width: compact ? 3 : 4),
           Text(
               packFromCells != null
-                  ? '${packFromCells.toStringAsFixed(1)} V'
+                  ? '${packFromCells.toStringAsFixed(1)} ${U.v}'
                   : hvBus != null
-                      ? '${hvBus.toStringAsFixed(1)} V*'
-                      : '— V',
+                      ? '${hvBus.toStringAsFixed(1)} ${U.v}*'
+                      : '— ${U.v}',
               style: TextStyle(
                   fontSize: statusFontSize,
                   fontWeight: FontWeight.w400,
@@ -178,7 +178,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
           // десятые равномерны, сотых нет). Строка в FittedBox, лишние
           // символы ужмутся, а не обрежутся.
           if (current != null)
-            Text(' · ${current.amps.toStringAsFixed(1)} A',
+            Text(' · ${current.amps.toStringAsFixed(1)} ${U.a}',
                 style: TextStyle(
                     fontSize: statusFontSize,
                     fontWeight: FontWeight.w400,
@@ -192,8 +192,8 @@ class SpeedAndStatusStrip extends StatelessWidget {
           SizedBox(width: compact ? 3 : 4),
           Text(
               batTemp != null
-                  ? 'Bat ${tempText(batTemp, unit: '°')}'
-                  : 'Bat —',
+                  ? '${S.of('drv.bat_s')} ${tempText(batTemp, unit: '°')}'
+                  : '${S.of('drv.bat_s')} —',
               style: TextStyle(
                   fontSize: statusFontSize,
                   fontWeight: FontWeight.w400,
@@ -205,8 +205,8 @@ class SpeedAndStatusStrip extends StatelessWidget {
           Text(
               halInvActive
                   ? (inverterTempC != null
-                      ? 'Inv ${tempText(inverterTempC, unit: '°')}'
-                      : 'Inv —')
+                      ? '${S.of('drv.inv_s')} ${tempText(inverterTempC, unit: '°')}'
+                      : '${S.of('drv.inv_s')} —')
                   : (pdu1 != null && pdu2 != null
                       ? 'PDU ${tempText(pdu1, unit: '°')}/${tempText(pdu2, unit: '°')}'
                       : pdu1 != null
@@ -378,7 +378,7 @@ class TripMetricsPanel extends StatelessWidget {
         Expanded(
           child: TripCell(
               value: distStr,
-              unit: 'km',
+              unit: U.km,
               label: S.of('drv.cell.distance'),
               valueFontSize: cellFontSize,
               labelFontSize: labelFontSize,
@@ -389,7 +389,7 @@ class TripMetricsPanel extends StatelessWidget {
               value: energyUsed != null
                   ? energyUsed.toStringAsFixed(2)
                   : '—',
-              unit: 'kWh',
+              unit: U.kwh,
               label: S.of('drv.cell.energy'),
               valueFontSize: cellFontSize,
               labelFontSize: labelFontSize,
@@ -402,7 +402,7 @@ class TripMetricsPanel extends StatelessWidget {
                   : (consumption != null
                       ? consumption.toStringAsFixed(1)
                       : '—'),
-              unit: tripAgeSec < 120 ? S.of('drv.calculating') : 'kWh/100km',
+              unit: tripAgeSec < 120 ? S.of('drv.calculating') : U.kwh100,
               label: S.of('drv.cell.consumption'),
               valueFontSize: cellFontSize,
               labelFontSize: labelFontSize,
@@ -422,7 +422,7 @@ class TripMetricsPanel extends StatelessWidget {
       children: [
         Expanded(
           child: TripCell(
-              value: dur != null ? _fmtDur(dur) : '—',
+              value: dur != null ? durText(dur, seconds: true) : '—',
               unit: '',
               label: S.of('drv.cell.duration'),
               valueFontSize: cellFontSize,
@@ -434,7 +434,7 @@ class TripMetricsPanel extends StatelessWidget {
               value: peakKmh != null
                   ? peakKmh.toStringAsFixed(0)
                   : '—',
-              unit: 'km/h',
+              unit: U.kmh,
               label: S.of('drv.cell.peak'),
               valueFontSize: cellFontSize,
               labelFontSize: labelFontSize,
@@ -445,7 +445,7 @@ class TripMetricsPanel extends StatelessWidget {
               value: avgSpeedKmh != null
                   ? avgSpeedKmh.toStringAsFixed(0)
                   : '—',
-              unit: 'km/h',
+              unit: U.kmh,
               label: S.of('drv.cell.avg_speed'),
               valueFontSize: cellFontSize,
               labelFontSize: labelFontSize,
@@ -523,11 +523,6 @@ class TripMetricsPanel extends StatelessWidget {
         }),
       ),
     );
-  }
-
-  static String _fmtDur(Duration d) {
-    if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
-    return '${d.inMinutes}m ${d.inSeconds % 60}s';
   }
 }
 
@@ -633,7 +628,7 @@ class ParkedClimateRow extends StatelessWidget {
                   letterSpacing: 1.2,
                   color: context.colors.fg.grey)),
           const SizedBox(width: 10),
-          Text('${now.toStringAsFixed(1)} kW',
+          Text('${now.toStringAsFixed(1)} ${U.kw}',
               style: TextStyle(
                   fontSize: fs,
                   color: context.colors.chart.splitClimate,
@@ -641,11 +636,11 @@ class ParkedClimateRow extends StatelessWidget {
           const Spacer(),
           Text(
               '${S.of('drv.parked_climate_mean')} '
-              '${mean.toStringAsFixed(1)} kW · '
-              '${m.energyKwh.toStringAsFixed(2)} kWh'
+              '${mean.toStringAsFixed(1)} ${U.kw} · '
+              '${m.energyKwh.toStringAsFixed(2)} ${U.kwh}'
               // v0.2.38+237: бортовая сеть 12 В — «Прочее», оценка.
               '${board == null ? '' : ' · ${S.of('trip.split_other')} '
-                  '${board.toStringAsFixed(1)} kW '
+                  '${board.toStringAsFixed(1)} ${U.kw} '
                   '(${S.of('trip.split_estimate')})'}',
               style: TextStyle(
                   fontSize: fs,
@@ -910,19 +905,19 @@ class HalExtrasPanel extends StatelessWidget {
 
     final tripA =
         cell('drv.cell.trip_a',
-            v('trip_a', hal.halTripAKm, (x) => x.toStringAsFixed(1)), 'km');
+            v('trip_a', hal.halTripAKm, (x) => x.toStringAsFixed(1)), U.km);
     final tripB = cell('drv.cell.trip_b',
-        v('trip_b', hal.halTripBKm, (x) => x.toStringAsFixed(1)), 'km');
+        v('trip_b', hal.halTripBKm, (x) => x.toStringAsFixed(1)), U.km);
     final rpm = cell('drv.cell.motor_rpm',
-        v('motor_rpm', hal.halMotorRpm, (x) => x.toStringAsFixed(0)), 'rpm');
+        v('motor_rpm', hal.halMotorRpm, (x) => x.toStringAsFixed(0)), U.rpm);
     final torque = cell(
         'drv.cell.motor_torque',
         v('motor_torque', hal.halMotorTorqueNm, (x) => x.toStringAsFixed(0)),
-        'Nm');
+        U.nm);
     final mPower = cell(
         'drv.cell.battery_power',
         v('battery_power_kw', hal.halBatteryPowerKw, (x) => x.toStringAsFixed(0)),
-        'kW');
+        U.kw);
     final motorTemp = cell('drv.cell.motor_temp',
         v('motor_temp', hal.halMotorTempC, tempNum), '°C');
     final invTemp = cell(
