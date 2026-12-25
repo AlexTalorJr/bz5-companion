@@ -35,6 +35,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/cost_settings.dart';
@@ -191,7 +192,7 @@ class SpeedAndStatusStrip extends StatelessWidget {
           SizedBox(width: compact ? 3 : 4),
           Text(
               batTemp != null
-                  ? 'Bat ${batTemp.toInt()}°'
+                  ? 'Bat ${tempText(batTemp, unit: '°')}'
                   : 'Bat —',
               style: TextStyle(
                   fontSize: statusFontSize,
@@ -204,12 +205,12 @@ class SpeedAndStatusStrip extends StatelessWidget {
           Text(
               halInvActive
                   ? (inverterTempC != null
-                      ? 'Inv ${inverterTempC.toInt()}°'
+                      ? 'Inv ${tempText(inverterTempC, unit: '°')}'
                       : 'Inv —')
                   : (pdu1 != null && pdu2 != null
-                      ? 'PDU ${pdu1.toInt()}°/${pdu2.toInt()}°'
+                      ? 'PDU ${tempText(pdu1, unit: '°')}/${tempText(pdu2, unit: '°')}'
                       : pdu1 != null
-                          ? 'PDU ${pdu1.toInt()}°/—'
+                          ? 'PDU ${tempText(pdu1, unit: '°')}/—'
                           : 'PDU —'),
               style: TextStyle(
                   fontSize: statusFontSize,
@@ -923,11 +924,10 @@ class HalExtrasPanel extends StatelessWidget {
         v('battery_power_kw', hal.halBatteryPowerKw, (x) => x.toStringAsFixed(0)),
         'kW');
     final motorTemp = cell('drv.cell.motor_temp',
-        v('motor_temp', hal.halMotorTempC, (x) => x.toStringAsFixed(0)), '°C');
+        v('motor_temp', hal.halMotorTempC, tempNum), '°C');
     final invTemp = cell(
         'drv.cell.inverter_temp',
-        v('inverter_temp', hal.halInverterTempC,
-            (x) => x.toStringAsFixed(0)),
+        v('inverter_temp', hal.halInverterTempC, tempNum),
         '°C');
 
     return Card(

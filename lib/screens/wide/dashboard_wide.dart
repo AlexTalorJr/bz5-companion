@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/car_issues.dart';
+import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
 import '../../services/connection.dart';
 import '../../services/hal_telemetry_service.dart';
@@ -11,6 +12,7 @@ import '../../services/soc_resolver.dart';
 import '../../services/locale_service.dart';
 import '../../services/car_status_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/passport_entry.dart';
 import '../../widgets/spread_quality.dart';
 import '../status.dart';
 
@@ -579,7 +581,7 @@ class _ChargingPanel extends StatelessWidget {
             '${socDeltaPct != null ? ' (+${socDeltaPct!.toStringAsFixed(1)})' : ''}',
       if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} A',
       if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} V',
-      if (batteryTempC != null) '${batteryTempC!.toStringAsFixed(0)}°C',
+      if (batteryTempC != null) tempText(batteryTempC!),
       if (etaH80 != null) '→80% ${fmtH(etaH80!)}',
       if (etaH100 != null) '→100% ${fmtH(etaH100!)}',
     ];
@@ -771,7 +773,7 @@ class _MiddleColumn extends StatelessWidget {
                         color: context.colors.fg.orange,
                         label: S.of('dash.battery'),
                         value:
-                            tempRaw != null ? '${tempRaw.toInt()}°C' : '—',
+                            tempRaw != null ? tempText(tempRaw) : '—',
                       ),
                     ),
                   ],
@@ -837,7 +839,7 @@ class _MiddleColumn extends StatelessWidget {
                               color: context.colors.fg.deepOrangeAccent,
                               label: S.of('dash.inverter'),
                               value: inverterTempC != null
-                                  ? '${inverterTempC.toInt()}°C'
+                                  ? tempText(inverterTempC)
                                   : '—',
                             )
                           : _PduTempsCard(t1: pduTemp1, t2: pduTemp2),
@@ -1089,7 +1091,7 @@ class _PduTempsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      t != null ? t.toInt().toString() : '—',
+                      t != null ? tempNum(t) : '—',
                       style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w300,
@@ -1342,7 +1344,10 @@ class _RightColumn extends StatelessWidget {
               moduleCount: moduleCount ?? 10,
             ),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        // v0.2.56+255: вкладки «Батарея» на BZ5 нет, вход в паспорт здесь.
+        const PassportEntryCard(),
+        const SizedBox(height: 8),
         // v0.1.29+100: tap-through to the Status screen with a live health
         // glance (no errors / N errors / —). Reads the car_status provider
         // itself (head-unit only); on a phone the card simply hides. Fixed
@@ -1715,7 +1720,7 @@ class _HalPackTempPanel extends StatelessWidget {
                 Text(S.of('cells.pack_temp'),
                     style: TextStyle(
                         fontSize: 11, letterSpacing: 1.0, color: context.colors.fg.grey)),
-                Text(t == null ? '—' : '+${t.toInt()}°C',
+                Text(t == null ? '—' : tempText(t, plus: true),
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.w500)),
               ],
@@ -1924,11 +1929,14 @@ class _ModuleRow extends StatelessWidget {
               //      borrow the COLOUR for the bar, not the measurement
               //      itself. Matches cells.dart behaviour exactly.
               temp != null
-                  ? ((tempMax != null &&
-                          tempMin != null &&
-                          (tempMax! - tempMin!) > 0.5)
-                      ? '${temp >= 0 ? '+' : ''}${temp.toStringAsFixed(1)}°'
-                      : '${temp >= 0 ? '+' : ''}${temp.toStringAsFixed(0)}°')
+                  ? tempText(temp,
+                      digits: (tempMax != null &&
+                              tempMin != null &&
+                              (tempMax! - tempMin!) > 0.5)
+                          ? 1
+                          : 0,
+                      plus: true,
+                      unit: '°')
                   // v0.1.6: 'no temp' clearer than 'no s.' — emphasises that
                   // only the temperature reading is missing for this module
                   // (cell voltages still readout normally — see column to left)

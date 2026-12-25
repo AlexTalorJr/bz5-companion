@@ -38,6 +38,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart';
 import '../data/uuid_v7.dart';
+import '../l10n/format.dart';
 import 'diag_dump_file.dart';
 import 'hal_telemetry_channel.dart';
 import 'hal_telemetry_service.dart';
@@ -1178,7 +1179,7 @@ class SpeedProfileService extends ChangeNotifier {
     final mm = d.month.toString().padLeft(2, '0');
     final km = s.totalDistKm.round();
     final t = s.tempMeanC;
-    final tempPart = t == null ? '' : ' · ${t.round()}°';
+    final tempPart = t == null ? '' : ' · ${tempText(t, unit: '°')}';
     return '$dd.$mm · $km км$tempPart';
   }
 

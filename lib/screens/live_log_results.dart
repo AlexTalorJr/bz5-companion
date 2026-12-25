@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
@@ -65,7 +66,7 @@ class LiveLogSessionListScreen extends StatelessWidget {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final s = sessions[i];
-              final dateStr = DateFormat('d MMM HH:mm').format(s.startedAt);
+              final dateStr = localDate('d MMM HH:mm', s.startedAt);
               final duration = s.endedAt != null
                   ? s.endedAt!.difference(s.startedAt).inSeconds
                   : null;
@@ -345,7 +346,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateStr = DateFormat('d MMM y, HH:mm:ss').format(session.startedAt);
+    final dateStr = localDate('d MMM y, HH:mm:ss', session.startedAt);
     final duration = session.endedAt != null
         ? session.endedAt!.difference(session.startedAt).inSeconds
         : null;

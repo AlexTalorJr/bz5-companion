@@ -431,7 +431,7 @@ class _ExportMatrix extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final s in const ['≤ −20°', '0–5°', '20–25°', '+40°'])
+                for (final s in const ['≤ −20°', '0…5°', '20…25°', '+40°'])
                   Text(s,
                       style: TextStyle(
                           fontSize: 24, color: context.colors.atlas.t35)),

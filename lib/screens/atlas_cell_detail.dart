@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../data/atlas_projection.dart';
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
@@ -344,7 +345,7 @@ class _SnapshotList extends StatelessWidget {
                   child: Text(
                       r.packTempAvgC == null
                           ? '—'
-                          : '${r.packTempAvgC!.round()}°',
+                          : tempText(r.packTempAvgC!, unit: '°'),
                       textAlign: TextAlign.right,
                       style: TextStyle(
                           fontSize: 12,

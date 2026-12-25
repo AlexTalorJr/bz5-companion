@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/locale_service.dart';
@@ -67,7 +68,7 @@ class SweepRunListScreen extends StatelessWidget {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final r = runs[i];
-              final dateStr = DateFormat('d MMM HH:mm').format(r.startedAt);
+              final dateStr = localDate('d MMM HH:mm', r.startedAt);
               final duration = r.endedAt != null
                   ? r.endedAt!.difference(r.startedAt).inSeconds
                   : null;
@@ -373,7 +374,7 @@ class _RunHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateStr = DateFormat('d MMM y, HH:mm:ss').format(run.startedAt);
+    final dateStr = localDate('d MMM y, HH:mm:ss', run.startedAt);
     final duration = run.endedAt != null
         ? run.endedAt!.difference(run.startedAt).inSeconds
         : null;

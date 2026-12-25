@@ -3,11 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/database.dart';
 import '../data/trip_extra.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/locale_service.dart';
 import '../services/connection.dart';
@@ -281,7 +281,7 @@ class TripSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isActive = trip.endedAt == null;
     final duration = (trip.endedAt ?? DateTime.now()).difference(trip.startedAt);
-    final dateStr = DateFormat('d MMMM y, HH:mm').format(trip.startedAt);
+    final dateStr = localDate('d MMMM y, HH:mm', trip.startedAt);
 
     return Card(
       color: isActive
@@ -405,7 +405,8 @@ class DerivedMetricsCard extends StatelessWidget {
               : '—'),
       _MetricRow(S.of('trip.m_temp_range'),
           (trip.minBatteryTempC != null && trip.maxBatteryTempC != null)
-              ? '${trip.minBatteryTempC!.toStringAsFixed(1)}–${trip.maxBatteryTempC!.toStringAsFixed(1)} °C'
+              ? tempRange(trip.minBatteryTempC!, trip.maxBatteryTempC!,
+                  digits: 1, unit: ' °C')
               : '—'),
       _MetricRow(S.of('trip.m_cell_spread'),
           trip.maxCellSpreadMv != null

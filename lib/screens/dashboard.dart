@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/connection.dart';
@@ -503,7 +504,7 @@ class _StaleDashboard extends StatelessWidget {
               color: context.colors.fg.orange,
               label: S.of('dash.stale.batt_temp'),
               value: data.tempRow?.batteryTempC != null
-                  ? '${data.tempRow!.batteryTempC!.toStringAsFixed(0)} °C'
+                  ? tempText(data.tempRow!.batteryTempC!, unit: ' °C')
                   : '—',
               sub: data.tempRow?.batteryTempC != null
                   ? _relTime(data.tempRow!.capturedAt)
@@ -834,9 +835,9 @@ class _Connected extends StatelessWidget {
               // temp) when fresh, else OBD2 790/002F. Decoder применяет
               // offset −40, не вычитаем повторно.
               value: (hal.useHalForBatteryTemp && hal.halBatteryTempC != null)
-                  ? '${hal.halBatteryTempC!.toInt()}°C'
+                  ? tempText(hal.halBatteryTempC!)
                   : tempRaw != null
-                      ? '${tempRaw.toInt()}°C'
+                      ? tempText(tempRaw)
                       : '—',
             ),
             // v0.1.29+2: Primary = sum-of-cells average × N (the only
@@ -940,13 +941,13 @@ class _Connected extends StatelessWidget {
               icon: Icons.device_thermostat,
               color: pduTemp1 != null ? _pduTempColor(context.colors, pduTemp1) : context.colors.fg.grey,
               label: 'PDU T1',
-              value: pduTemp1 != null ? '${pduTemp1.toInt()}°C' : '—',
+              value: pduTemp1 != null ? tempText(pduTemp1) : '—',
             ),
             _MetricCard(
               icon: Icons.device_thermostat,
               color: pduTemp2 != null ? _pduTempColor(context.colors, pduTemp2) : context.colors.fg.grey,
               label: 'PDU T2',
-              value: pduTemp2 != null ? '${pduTemp2.toInt()}°C' : '—',
+              value: pduTemp2 != null ? tempText(pduTemp2) : '—',
             ),
           ],
         ),
@@ -1367,7 +1368,7 @@ class _ChargingBanner extends StatelessWidget {
     final liveParts = <String>[
       if (chargeCurrentA != null) '${chargeCurrentA!.toStringAsFixed(1)} A',
       if (packVoltageV != null) '${packVoltageV!.toStringAsFixed(0)} V',
-      if (batteryTempC != null) '${batteryTempC!.toStringAsFixed(0)}°C',
+      if (batteryTempC != null) tempText(batteryTempC!),
     ];
     final liveLine = liveParts.isEmpty ? null : liveParts.join(' · ');
 
@@ -1525,7 +1526,7 @@ class _TripCard extends StatelessWidget {
 
 /// Bump when changing the diagnostic format — helps cross-reference
 /// screenshots to specific app versions while iterating.
-const String _kDiagVersion = 'v0.2.55+254';
+const String _kDiagVersion = 'v0.2.56+255';
 
 /// v0.1.29+94: public alias of the build version string for display outside
 /// dashboard (e.g. the About screen's APP card). Single literal source — the

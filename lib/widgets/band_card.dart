@@ -28,6 +28,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/atlas_projection.dart' show atlasWindowLabel;
 import '../l10n/strings.dart';
 import '../services/speed_profile_service.dart';
 import '../theme/app_colors.dart';
@@ -186,11 +187,7 @@ class BandCard extends StatelessWidget {
     final tw = m.tempWindow;
     final tail = tw == null
         ? ''
-        : ' · ' +
-            S
-                .of('measure.temp_window')
-                .replaceFirst('{lo}', '$tw')
-                .replaceFirst('{hi}', '${tw + kAtlasWindowStepC}');
+        : ' · ${atlasWindowLabel(tw)}°';
     final stage = '$window · ' +
         (m.matured
             ? S.of('measure.stage_matured')

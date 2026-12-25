@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/atlas_projection.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
@@ -299,8 +300,8 @@ class _SeasonLine extends StatelessWidget {
         : S
             .of('atlas.season_ctx')
             .replaceFirst('{month}', month)
-            .replaceFirst('{lo}', '$lo')
-            .replaceFirst('{hi}', '$hi');
+            .replaceFirst('{lo}', tempNum(lo))
+            .replaceFirst('{hi}', tempNum(hi));
     return Text(text,
         style: TextStyle(
             fontSize: 11.5 * scaleFactor, color: context.colors.atlas.t50));

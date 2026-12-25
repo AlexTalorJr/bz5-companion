@@ -1254,10 +1254,6 @@ class _RevealCard extends StatelessWidget {
   static int _typeRank(String t) =>
       t == 'band_matured' ? 0 : (t == 'star_up' ? 1 : 2);
 
-  /// Окно как в атласе: «5–10», «≤ −20» (клампы контракта §105).
-  static String _windowLabel(int w) =>
-      w <= -20 ? '≤ −20' : '$w–${w + 5}';
-
   // +163 (BB4): the range helper lives in band_card.dart —
   // atlasRangeKm is the ONE place 65.28 ÷ x × 100 is computed.
 
@@ -1304,7 +1300,7 @@ class _RevealCard extends StatelessWidget {
         return S
             .of('measure.card_cell')
             .replaceFirst('{v}', '$band')
-            .replaceFirst('{w}', _windowLabel(cw));
+            .replaceFirst('{w}', atlasWindowLabel(cw));
     }
   }
 

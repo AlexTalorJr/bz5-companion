@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
 import '../../services/power_history_service.dart';
 import '../../services/connection.dart';
@@ -701,18 +702,15 @@ class _BottomStatusStrip extends StatelessWidget {
     final hasTrip = svc.currentTripId != null;
     final batTempStr = (() {
       if (hal.useHalForBatteryTemp && hal.halBatteryTempC != null) {
-        return 'Bat ${hal.halBatteryTempC!.toInt()}°C';
+        return 'Bat ${tempText(hal.halBatteryTempC!)}';
       }
       if (hasTrip &&
           svc.tripMinTempC != null &&
           svc.tripMaxTempC != null) {
-        final lo = svc.tripMinTempC!.toInt();
-        final hi = svc.tripMaxTempC!.toInt();
-        if (lo == hi) return 'Bat $lo°C';
-        return 'Bat $lo–$hi°C';
+        return 'Bat ${tempRange(svc.tripMinTempC!, svc.tripMaxTempC!)}';
       }
       final cur = svc.readNumeric('790', '002F');
-      return cur != null ? 'Bat ${cur.toInt()}°C' : 'Bat —';
+      return cur != null ? 'Bat ${tempText(cur)}' : 'Bat —';
     })();
     // v0.1.29+75: motor / inverter temps moved OUT of this ambient strip
     // into HalExtrasPanel (the HAL trip-split half). Bat stays here — it is

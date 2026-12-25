@@ -3,11 +3,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/database.dart';
+import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
+import '../../services/cloud_sync_service.dart';
 import '../../services/connection.dart';
 import '../../services/hal_telemetry_service.dart';
 import '../../services/locale_service.dart';
@@ -15,6 +16,7 @@ import '../charges.dart';
 import '../trends.dart';
 import '../trip_detail.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/cloud_hint_card.dart';
 import '../../widgets/trip_reason_line.dart';
 
 /// v0.1.9: Wide layout for History on head unit.
@@ -118,6 +120,8 @@ class _TripsBody extends StatelessWidget {
     // "tap another trip" workaround). select() on the HAL trip row id
     // adds exactly one rebuild per trip open/close.
     context.select<HalTelemetryService, int?>((h) => h.halTripDbId);
+    // v0.2.56+255: и одна перестройка, когда история приехала из облака.
+    context.select<CloudSyncService, bool>((c) => c.isRestoring);
     return FutureBuilder<List<Trip>>(
       future: svc.db.getRecentTrips(),
       builder: (context, snap) {
@@ -143,6 +147,7 @@ class _TripsBody extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: context.colors.fg.grey600),
                   ),
+                  const CloudSignInLine(),
                 ],
               ),
             ),
@@ -176,10 +181,20 @@ class _TripsBody extends StatelessWidget {
             // Left: trips list (~32%)
             SizedBox(
               width: 380,
-              child: _TripsListColumn(
-                trips: trips,
-                selectedId: selectedTrip.id,
-                onSelect: onSelectTrip,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CloudHintCard(
+                      hasTrip: trips.any((t) => t.endedAt != null),
+                      margin: const EdgeInsets.fromLTRB(4, 4, 4, 8)),
+                  Expanded(
+                    child: _TripsListColumn(
+                      trips: trips,
+                      selectedId: selectedTrip.id,
+                      onSelect: onSelectTrip,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 16),
@@ -261,7 +276,7 @@ class _TripsListColumnState extends State<_TripsListColumn> {
           final selected = t.id == widget.selectedId;
           final duration =
               (t.endedAt ?? DateTime.now()).difference(t.startedAt);
-          final dateStr = DateFormat('d MMM HH:mm').format(t.startedAt);
+          final dateStr = localDate('d MMM HH:mm', t.startedAt);
           final dist = t.distanceKm;
           // v0.1.25+3: visually distinguish the active trip in the list
           // with a green pulse-dot icon and "ACTIVE" subtitle, so the
@@ -322,7 +337,7 @@ class _SelectedTripDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration =
         (trip.endedAt ?? DateTime.now()).difference(trip.startedAt);
-    final dateStr = DateFormat('d MMMM y, HH:mm').format(trip.startedAt);
+    final dateStr = localDate('d MMMM y, HH:mm', trip.startedAt);
 
     // v0.1.26+13: previously this rendered only a thin date+metrics
     // header plus 4 chart cards (SOC / battery temp / pack V / HV bus),
@@ -507,7 +522,7 @@ class _ActiveTripWideView extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration =
         svc.tripDuration ?? DateTime.now().difference(trip.startedAt);
-    final dateStr = DateFormat('d MMM, HH:mm').format(trip.startedAt);
+    final dateStr = localDate('d MMM, HH:mm', trip.startedAt);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -604,7 +619,7 @@ class _ActiveTripWideView extends StatelessWidget {
                 child: _HugeMetric(
                     label: S.of('hist.temp_range'),
                     value: (svc.tripMinTempC != null && svc.tripMaxTempC != null)
-                        ? '${svc.tripMinTempC!.toStringAsFixed(0)}–${svc.tripMaxTempC!.toStringAsFixed(0)}'
+                        ? tempRange(svc.tripMinTempC!, svc.tripMaxTempC!, unit: '')
                         : '—',
                     unit: '°C',
                     color: context.colors.fg.lightBlueAccent)),

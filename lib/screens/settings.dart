@@ -11,6 +11,7 @@ import '../services/connection.dart';
 import '../services/locale_service.dart';
 import '../services/native_detector.dart';
 import '../widgets/appearance_settings.dart';
+import '../widgets/passport_entry.dart';
 import '../widgets/responsive.dart';
 import '../services/cost_settings.dart';
 import '../services/account_auth_service.dart';
@@ -504,6 +505,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+      // v0.2.56+255: паспорт батареи — про машину, а не про данные.
+      const PassportEntryTile(),
       ListTile(
         leading: Icon(Icons.medical_information,
             color: context.colors.fg.lightBlueAccent),
@@ -1387,20 +1390,28 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
               ),
             ),
           ),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.cloud_sync),
-            label: Text(S.of('cloud.setup_btn')),
-            onPressed: cs.isRestoring
-                ? null
-                : () => _showCloudSetupDialog(context, cs),
-          ),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.cloud_download_outlined),
-            label: Text(S.of('cloud.restore_btn')),
-            onPressed: cs.isRestoring
-                ? null
-                : () => _showRestoreDialog(context, cs),
+          // v0.2.56+255: вход один — карточка выше. Код с другого
+          // устройства и токены — для тех, кто знает, зачем они.
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(S.of('cloud.other_ways')),
+            children: [
+              _pairingTile(context),
+              ListTile(
+                leading: Icon(Icons.vpn_key_outlined,
+                    color: context.colors.fg.grey),
+                title: Text(S.of('cloud.setup_btn')),
+                enabled: !cs.isRestoring,
+                onTap: () => _showCloudSetupDialog(context, cs),
+              ),
+              ListTile(
+                leading: Icon(Icons.cloud_download_outlined,
+                    color: context.colors.fg.grey),
+                title: Text(S.of('cloud.restore_btn')),
+                enabled: !cs.isRestoring,
+                onTap: () => _showRestoreDialog(context, cs),
+              ),
+            ],
           ),
           // v0.1.29+18: restore can run from disconnected state. Show
           // progress / last-result here too so the user gets feedback
@@ -2375,41 +2386,47 @@ class _CloudServicesScreenState extends State<CloudServicesScreen> {
         children: [
           _buildCloudHeader(cs),
           _buildCloudBody(context, cs),
-          // v0.1.29+124 (C2): account (email OTP) — phone-side login,
-          // device list + revoke. Separate credential from the device
-          // token; the cloud-backup block above is untouched by it.
-          Builder(builder: (context) {
-            final auth = context.watch<AccountAuthService>();
-            final signed = auth.isSignedIn;
-            return ListTile(
-              leading: Icon(Icons.account_circle_outlined,
-                  color: signed ? context.colors.fg.lightBlueAccent : context.colors.fg.grey),
-              title: Text(S.of('account.title')),
-              subtitle: Text(signed
-                  ? (auth.email ?? S.of('account.signed_in_as'))
-                  : S.of('account.settings_subtitle')),
-              trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AccountScreen()),
-              ),
-            );
-          }),
-          // v0.1.29+127 (C3): device-side pairing (§1.2). Fresh device:
-          // code → claim on the phone → token minted → auto-restore.
-          // Live device: attaches this install to the account.
-          ListTile(
-            leading: Icon(Icons.link, color: context.colors.fg.grey),
-            title: Text(S.of('pairing.title')),
-            subtitle: Text(S.of('pairing.settings_subtitle')),
-            trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PairingScreen()),
-            ),
-          ),
+          // v0.2.56+255: неподключённому устройству вход — карточка выше,
+          // второй такой же строки нет.
+          if (cs.isRegistered) ...[
+            // v0.1.29+124 (C2): account (email OTP) — phone-side login,
+            // device list + revoke. Separate credential from the device
+            // token; the cloud-backup block above is untouched by it.
+            Builder(builder: (context) {
+              final auth = context.watch<AccountAuthService>();
+              final signed = auth.isSignedIn;
+              return ListTile(
+                leading: Icon(Icons.account_circle_outlined,
+                    color: signed ? context.colors.fg.lightBlueAccent : context.colors.fg.grey),
+                title: Text(S.of('account.title')),
+                subtitle: Text(signed
+                    ? (auth.email ?? S.of('account.signed_in_as'))
+                    : S.of('account.settings_subtitle')),
+                trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AccountScreen()),
+                ),
+              );
+            }),
+            // v0.1.29+127 (C3): device-side pairing (§1.2). Fresh device:
+            // code → claim on the phone → token minted → auto-restore.
+            // Live device: attaches this install to the account.
+            _pairingTile(context),
+          ],
         ],
       ),
     );
   }
+
+  Widget _pairingTile(BuildContext context) => ListTile(
+        leading: Icon(Icons.link, color: context.colors.fg.grey),
+        title: Text(S.of('pairing.title')),
+        subtitle: Text(S.of('pairing.settings_subtitle')),
+        trailing: Icon(Icons.chevron_right, color: context.colors.fg.grey),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PairingScreen()),
+        ),
+      );
 }
 
 /// v0.2.53+252: лимит аккаунта словами.

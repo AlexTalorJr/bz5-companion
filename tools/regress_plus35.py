@@ -10449,10 +10449,13 @@ if int(pv) >= 197:
     # подписи это выглядело бы новой поломкой. Подпись обязана брать
     # АКТИВНОЕ окно, то же самое, что и число: разойдись они, текст стал
     # бы объяснять не тот откат.
-    _cb3 = ("measure.temp_window" in _cb_band and
+    # +255: градусы даёт atlasWindowLabel — та же подпись, что у атласа.
+    _cb3 = (("measure.temp_window" if int(pv) < 255 else
+             "' · ${atlasWindowLabel(tw)}°'") in _cb_band and
             'tempWindow' in _cb_band and
             'tempWindow: svc.atlasActiveWindow' in _cb_scr and
-            _cb_l10n.count("'measure.temp_window'") == 2)
+            _cb_l10n.count("'measure.temp_window'") ==
+            (2 if int(pv) < 255 else 0))
     if _cb3:
         ok('CB3 the window reset is explained by degrees in the stage line, '
            'from the same window the bar counts')
@@ -16617,7 +16620,7 @@ if int(pv) >= 253:
         'await compute(renderBatteryPassport, (' in _dz_ps and 'S.locale = job.locale;' in _dz_pd,
         all((root / 'assets/fonts' / f).stat().st_size > 100000 and '- assets/fonts/' + f in _dt_raw('pubspec.yaml') for f in ('IBMPlexSans-Regular.ttf', 'IBMPlexSans-SemiBold.ttf') if (root / 'assets/fonts' / f).exists()) and (root / 'assets/fonts/IBMPlexSans-LICENSE.txt').exists() and (root / 'assets/fonts/IBMPlexSans-SemiBold.ttf').exists() and '  pdf: 3.11.3\n' in _dt_raw('pubspec.yaml'),
         "_small(S.of('pass.disclaimer'))" in _dz_pd and 'return share > 0.5 ? cell : null;' in _dz_pa,
-        'BatteryPassportScreen()' in _dz('lib/screens/cells.dart') and 'BatteryPassportScreen()' in _dz('lib/screens/data_management.dart'),
+        'BatteryPassportScreen()' in _dz('lib/screens/cells.dart') and 'BatteryPassportScreen()' in _dz('lib/screens/data_management.dart') if int(pv) < 255 else 'BatteryPassportScreen()' in _dz('lib/widgets/passport_entry.dart'),
     ]
     if all(_dz7): ok('DZ7 battery passport: no account needed, VIN only on request, owner edits shown, no capacity claimed for another car, drawn in its own isolate with its own font')
     else: fail(f'DZ7 battery passport drifted: {_dz7}')
@@ -16737,6 +16740,93 @@ if int(pv) >= 254:
     else: fail(f'EA7 name or scenes drifted: {_ea7}')
 else:
     ok(f"Part EA skipped (build +{pv}, passport links, battery code and one spread norm land in +254)")
+
+# ─────────────── Part EB — +255: знак температуры, русские даты, места паспорта, облако для нового человека ───────────────
+if int(pv) >= 255:
+    _eb = _dx_rd
+    _eb_all = {str(p.relative_to(root)): _eb(str(p.relative_to(root))) for p in (root / 'lib').rglob('*.dart') if not p.name.endswith('.g.dart')}
+    _eb_fm = _eb('lib/l10n/format.dart')
+    _eb_hi = _eb('lib/services/cloud_hint.dart')
+    _eb_ca = _eb('lib/widgets/cloud_hint_card.dart')
+    _eb_se = _eb('lib/screens/settings.dart')
+    _eb_t = _dt_raw('test/cloud_hint_255_test.dart')
+
+    # EB1: ТЕМПЕРАТУРА. Знак и округление — в одном месте; «+» перед числом
+    # и toInt() у градусов на экранах не возвращаются.
+    _eb1_bad = sorted(f for f, v in _eb_all.items()
+                      if re.search(r"\+\$\{[^}]*\}°|toInt\(\)\}\s?°", v))
+    _eb1 = [
+        not _eb1_bad,
+        "return c < 0 ? '−$abs' : (plus ? '+$abs' : abs);" in _eb_fm and 'if (double.parse(abs) == 0) return abs;' in _eb_fm,
+        "a == b ? '$a$unit' : '$a…$b$unit'" in _eb_fm,
+        'tempRange(w, w + kAtlasWindowStepC, unit: ' in _eb('lib/data/atlas_projection.dart') and '_windowLabel(' not in _eb('lib/screens/speed_profile.dart'),
+    ]
+    if all(_eb1): ok('EB1 temperature: one place for the sign and the rounding, a range never reads as a minus')
+    else: fail(f'EB1 temperature text drifted: {_eb1} {_eb1_bad}')
+
+    # EB2: ДАТЫ. Словесный месяц — только через localDate.
+    _eb2_bad = sorted(f for f, v in _eb_all.items() if re.search(r"DateFormat\('d MMM", v))
+    _eb2 = [
+        not _eb2_bad,
+        "DateFormat(pattern, S.locale == 'ru' ? 'ru' : 'en').format(t)" in _eb_fm,
+        sum(v.count("localDate('d MMM") for v in _eb_all.values()) == 10,
+    ]
+    if all(_eb2): ok('EB2 worded dates follow the language of the app')
+    else: fail(f'EB2 dates drifted: {_eb2} {_eb2_bad}')
+
+    # EB3: МЕСТА ПАСПОРТА. BZ5 — «Автомобиль»; «Батарея» — все три вида
+    # вкладки (сводка, ячейки, термокарта) и пустая; настройки — раздел
+    # «Автомобиль», из «Данных» убран.
+    _eb3_ce = _eb('lib/screens/cells.dart')
+    _eb3 = [
+        _eb3_ce.count('const PassportEntryCard(),') == 4 and '? const _NoCells()' in _eb3_ce,
+        'const PassportEntryCard(),' in _eb('lib/screens/wide/dashboard_wide.dart').split('class _RightColumn')[1].split('const StatusEntryCard(),')[0],
+        'const PassportEntryTile(),' in _eb_se.split('List<Widget> _vehicleGroup(')[1].split('List<Widget> _costGroup(')[0],
+        'BatteryPassport' not in _eb('lib/screens/data_management.dart'),
+    ]
+    if all(_eb3): ok('EB3 battery passport: on the BZ5 vehicle screen, on every state of the battery tab, in the vehicle settings')
+    else: fail(f'EB3 passport places drifted: {_eb3}')
+
+    # EB4: КАРТОЧКА ПРО ОБЛАКО. После первой законченной поездки, без
+    # регистрации, на стоянке; «Не сейчас» — 30 дней по расстоянию между
+    # датами, едет в архиве; облако прочитано до показа.
+    _eb4 = [
+        'if (hint == null ||\n!hasTrip ||\n!offline ||\n!parked ||\nhint.hidden(DateTime.now())) {' in _eb_ca,
+        'c.isInitialized && !c.isRegistered && !c.isRestoring;' in _eb_ca and '(h) => h.platformProbed && h.halInputAllowed);' in _eb_ca,
+        'static const Duration hideFor = Duration(days: 30);' in _eb_hi and 'at != null && now.difference(at).abs() < hideFor;' in _eb_hi and '!_loaded || hiddenAtNow(_hiddenAt, now);' in _eb_hi,
+        "'cloud_hint_hidden_at'," in _eb('lib/services/import_service.dart').split('ownerKeys = <String>[')[-1].split('];')[0] and "hiddenKey = 'cloud_hint_hidden_at';" in _eb_hi,
+        'CloudHintService()..load()' in _eb('lib/main.dart'),
+        'CloudHintCard(hasTrip: past.isNotEmpty)' in _eb('lib/screens/history.dart') and 'hasTrip: trips.any((t) => t.endedAt != null),' in _eb('lib/screens/wide/history_wide.dart'),
+    ]
+    if all(_eb4): ok('EB4 cloud reminder: after the first finished trip, unregistered, parked; Not now hides it for 30 days even with a wrong clock and travels in the archive')
+    else: fail(f'EB4 cloud reminder drifted: {_eb4}')
+
+    # EB5: ВХОД. Пустая «История» предлагает войти и сама перечитывается
+    # после восстановления; на экране облака один вход, остальное — под
+    # «Другие способы».
+    _eb5_ot = _eb_se.split("title: Text(S.of('cloud.other_ways')),")[-1][:700]
+    _eb5 = [
+        all('const CloudSignInLine(),' in _eb(f) for f in ('lib/screens/history.dart', 'lib/screens/wide/history_wide.dart')),
+        'if (_restoring && !restoring) {\nWidgetsBinding.instance.addPostFrameCallback((_) => _refresh());' in _eb('lib/screens/history.dart') and 'context.select<CloudSyncService, bool>((c) => c.isRestoring);' in _eb('lib/screens/wide/history_wide.dart'),
+        all(k in _eb5_ot for k in ('_pairingTile(context),', "S.of('cloud.setup_btn')", "S.of('cloud.restore_btn')")),
+        'if (cs.isRegistered) ...[' in _eb_se and _eb_se.count('const AccountScreen()') == 2,
+    ]
+    if all(_eb5): ok('EB5 sign-in: offered in the empty history, the list reloads after a restore, one way in on the cloud screen')
+    else: fail(f'EB5 sign-in drifted: {_eb5}')
+
+    # EB6: ТЕКСТЫ, ТЕСТЫ, СЦЕНЫ.
+    _eb6_l = _dt_raw('lib/l10n/strings.dart')
+    _eb6_sc = _dt_raw('test/golden/new_255_test.dart')
+    _eb6 = [
+        'Поездки, ' in _eb6_l.split("'dataexp.hal_retention_desc'")[2][:400] and 'passport stay' in _eb6_l.split("'dataexp.hal_retention_desc'")[1][:400],
+        "test('ни токена, ни владельца сервера'" in _eb_t and "test('неверные часы не прячут навсегда'" in _eb_t,
+        "@Tags(['golden'])\nlibrary;" in _eb6_sc and all(("shot('" + n + "'") in _eb6_sc for n in ('history_hint', 'history_hint_later', 'history_empty', 'cloud_off', 'sign_in', 'cells_cold', 'cells_none', 'dashboard_cold')) and _dt_raw('test/golden/expected_changes.txt').count('0.2.56+255 ') == 24,
+        'fit: BoxFit.scaleDown,\nchild: Text(\nlabel,' in _eb('lib/widgets/atlas_grid.dart'),
+    ]
+    if all(_eb6): ok('EB6 texts for a new person name no token and no server owner, retention says what stays; tests and scenes of +255 exist')
+    else: fail(f'EB6 texts, tests or scenes drifted: {_eb6}')
+else:
+    ok(f"Part EB skipped (build +{pv}, temperature sign, passport places and the cloud reminder land in +255)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

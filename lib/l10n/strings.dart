@@ -277,10 +277,19 @@ class S {
     'tariff.name': 'Name',
     'tariff.price': 'Per kWh',
     'tariff.bad': 'Every tariff needs a name and a price',
-    'cloud.register.title': 'Sign up right here',
+    // v0.2.56+255: облако для того, кто о нём не знает
+    'cloud.hint.text':
+        'The history is stored only on this device. If the app is reinstalled, it will be lost.',
+    'cloud.hint.save': 'Keep it in the cloud',
+    'cloud.hint.later': 'Not now',
+    'cloud.hint.signin':
+        'Used the app before? Sign in',
+    'cloud.other_ways': 'Other ways',
+    'cloud.register.title': 'Sign up or sign in',
     'cloud.register.body':
-        'Enter your email and the code from the letter. The app connects this device by itself, no second device needed.',
-    'cloud.register.button': 'Sign up or sign in',
+        'Enter your email and the code from the letter. There is no '
+        'password. The app connects this device by itself.',
+    'cloud.register.button': 'Continue with email',
     'cloud.limit.daily':
         'The cloud took the daily amount for one account ({max} rows). Sending resumes: {when}. The data stays on this device.',
     'cloud.limit.initial':
@@ -373,7 +382,7 @@ class S {
     // v0.1.29+110: Cloud services entry (О1) + 4-state menu summary
     'settings.cloud_services.title': 'Cloud services',
     'cloud.menu.connected': 'Connected',
-    'cloud.menu.disconnected': 'Not connected',
+    'cloud.menu.disconnected': 'History is only on this device',
     'cloud.menu.auth_error': 'Sign-in error',
     'cloud.menu.paused': 'Paused',
 
@@ -545,15 +554,16 @@ class S {
     // Account (email OTP) — v0.1.29+124 (C2)
     'account.title': 'Account',
     'account.settings_subtitle': 'Email sign-in, device list & revoke',
-    'account.intro': 'Sign in with your email to manage devices linked to '
-        'this bridge account. Only addresses allowed by the bridge owner '
-        'can sign in.',
+    'account.intro':
+        'Enter your email and we will send a code to it. There is no '
+        'password. If you are new here, the account is created by '
+        'itself. The history of trips, charges and the battery is kept '
+        'in the cloud and comes back after the app is reinstalled.',
     'account.email_hint': 'Email',
     'account.send_code': 'Send code',
-    'account.code_sent_neutral': 'If {email} is allowed to sign in, a code '
-        'was sent to it (valid 10 min). Check the Spam folder too. For '
-        'security reasons this screen cannot confirm whether the mail was '
-        'actually sent.',
+    'account.code_sent_neutral':
+        'The code comes to {email} and is valid for 10 minutes. No '
+        'letter? Check the Spam folder and the address.',
     'account.code_hint': 'Code from the email',
     'account.verify': 'Sign in',
     'account.resend': 'Send again',
@@ -575,46 +585,47 @@ class S {
         'undone from the app.',
     'account.err_invalid_code': 'Wrong, expired (10 min) or already used '
         'code. After 5 wrong attempts the code burns — request a new one.',
-    'account.err_not_allowed': 'This address is not allowed to sign in. '
-        'Ask the bridge owner to add it to the allowlist.',
+    'account.err_not_allowed':
+        'Sign-in with this address is closed. Try another email.',
     'account.err_rate_limited': 'Too many requests — wait a bit and retry '
         '(limit: 5 codes per hour per address).',
-    'account.err_not_configured': 'Accounts are not set up on this bridge '
-        'yet (server-side). Ask the owner.',
-    'account.err_session': 'The session was ended (token reuse or expiry). '
-        'Please sign in again.',
+    'account.err_not_configured':
+        'Sign-in does not work right now. Try again later.',
+    'account.err_session': 'You need to sign in again.',
     'account.err_bad_email': 'Enter a valid email address.',
     'account.err_network': 'Network error — check the connection and retry.',
     'account.err_generic': 'Request failed',
     'account.claim_header': 'Pair a device',
-    'account.claim_hint': 'On the device: Settings → Device pairing → '
-        'Get code, then type that code here.',
+    'account.claim_hint':
+        'On the device: Settings → Cloud services → Other ways → '
+        'Device pairing → Get code, then type that code here.',
     'account.claim_code_hint': 'Code from the device',
     'account.claim_button': 'Pair',
     'account.claim_ok': 'Device paired to the account',
     'account.claim_invalid': 'Unknown or expired code — get a fresh one '
         'on the device (valid 5 min).',
-    'account.claim_no_vehicle': 'The account has no default vehicle — '
-        'contact the bridge owner.',
+    'account.claim_no_vehicle':
+        'The car is not known. Choose the model on the device you are '
+        'connecting and get a new code there.',
 
     // Device pairing screen — v0.1.29+127 (C3)
     'pairing.title': 'Device pairing',
     'pairing.settings_subtitle': 'Link this device to an account '
         '(code on screen → approve on the phone)',
-    'pairing.intro_fresh': 'This install has no cloud credential yet. '
-        'Get a code, approve it on a signed-in phone — a token will be '
-        'issued automatically and history restore will start. No manual '
-        'token entry.',
-    'pairing.intro_live': 'This device already syncs. Pairing will '
-        'attach it to the account — the token stays unchanged, data is '
-        'not touched.',
+    'pairing.intro_fresh':
+        'This device is not connected to the cloud yet. Get a code and '
+        'type it on a phone that is already signed in: the history '
+        'comes back by itself.',
+    'pairing.intro_live':
+        'This device already sends its data. Pairing adds it to the '
+        'account, the data does not change.',
     'pairing.kind_headunit': 'Head unit',
     'pairing.kind_phone': 'Phone',
     'pairing.get_code': 'Get code',
     'pairing.enter_on_phone': 'On the signed-in phone: Settings → Cloud '
         'services → Account → Pair a device — and type this code:',
     'pairing.expires_in': 'Code valid for',
-    'pairing.paired_fresh': 'Paired! Token issued — restoring history…',
+    'pairing.paired_fresh': 'Paired. Restoring history…',
     'pairing.paired_live': 'Paired! Device attached to the account.',
     'pairing.restore_status': 'Restore',
     'pairing.expired': 'The code expired (5 min). Get a new one.',
@@ -624,12 +635,12 @@ class S {
 
     // Cloud backup card
     'cloud.title': 'Cloud backup',
-    'cloud.intro': 'Save trip history and BMS snapshots to the bz5-bridge so '
-        'they survive head-unit reinstalls. Setup needs a token '
-        'from the bridge owner; Restore needs the previous '
-        "device's client_token.",
-    'cloud.setup_btn': 'Set up cloud backup',
-    'cloud.restore_btn': 'Restore from cloud',
+    'cloud.intro':
+        'Trips, charges and the battery history are kept in the cloud '
+        'and come back after the app is reinstalled or on another '
+        'device.',
+    'cloud.setup_btn': 'Set up with a token',
+    'cloud.restore_btn': 'Restore with a token',
     'cloud.enabled': 'Enabled',
     'cloud.unknown_vehicle': '(unknown vehicle)',
     'cloud.last_sync': 'Last sync',
@@ -652,7 +663,7 @@ class S {
     'cloud.status.auth_failed': 'Auth failed — re-register required',
     // v0.1.34+133: account approval gate
     'cloud.status.pending_approval': 'Waiting for approval',
-    'cloud.status.access_denied': 'Access denied by owner',
+    'cloud.status.access_denied': 'Access is closed',
     'cloud.status.suspended': 'Access suspended — data is kept',
     'dash.account_hint': 'Open Settings \u2192 Cloud for details',
     'cloud.status.deletion_pending': 'Account marked for deletion',
@@ -662,8 +673,8 @@ class S {
     'cloud.device_me.unknown': 'Account link: — (tap to check)',
     'cloud.device_me.approved': 'Approved',
     'cloud.pending_approval.hint':
-        'Your data is stored locally. Cloud sync will start automatically '
-        'once the owner approves your account.',
+        'The data stays on this device. Sending starts by itself once '
+        'the account is approved.',
     'cloud.access_denied.hint':
         'Cloud access is disabled for this account. Local data is intact.',
     // v0.1.35+134: vehicle descriptor (pair/start provisioning)
@@ -676,8 +687,8 @@ class S {
     'vehicle.year': 'Year (optional)',
     'vehicle.not_set': 'Not set',
     'vehicle.pairing_hint':
-        'Tell us what car this is — on first pairing it will be created '
-        'in your cloud account. The owner sees this when approving.',
+        'Tell us what car this is. It will be added to your cloud '
+        'account on first pairing.',
     'pairing.vehicle_required': 'Select make and model to continue',
     'account.my_vehicle': 'My vehicle',
     // Restore progress lines (inline card)
@@ -689,14 +700,14 @@ class S {
 
     // Cloud setup dialog
     'cloud.setup.title': 'Cloud backup — Setup',
-    'cloud.setup.intro': 'Enter the setup token provided by the bridge owner. '
-        'This token can only be used once; the owner will need '
-        'to reissue it if you re-register later.',
+    'cloud.setup.intro':
+        'For those who were given a setup token. It works only once.',
     'cloud.setup.advanced': 'Advanced',
     'cloud.setup.failed': 'Setup failed',
     'cloud.setup.no_vehicles.title': 'No vehicles',
     'cloud.setup.no_vehicles.body':
-        'The bridge has no vehicles configured. Ask the owner to seed one.',
+        'There is no car on the server yet. Sign up by email instead: '
+        'the car is added there.',
     'cloud.setup.choose_vehicle': 'Choose vehicle',
     'cloud.setup.reg_failed': 'Registration failed',
     'cloud.setup.connected_snack':
@@ -712,11 +723,10 @@ class S {
     'cloud.resync.confirm': 'Force resync',
 
     // Disconnect dialog
-    'cloud.disconnect.title': 'Disconnect from bridge?',
+    'cloud.disconnect.title': 'Disconnect from the cloud?',
     'cloud.disconnect.body':
-        'This removes the saved client token. Local Drift data '
-        'stays intact. To re-enable you will need a fresh setup '
-        'token from the bridge owner.',
+        'The data on this device stays. New trips will no longer go to '
+        'the cloud. You can connect again by email at any time.',
     'cloud.disconnect.confirm': 'Disconnect',
 
     // Restore dialog
@@ -973,7 +983,6 @@ class S {
     'measure.chip_rec_tail': 'steady time counting',
     'measure.chip_parked': 'Parked, steady time not counting',
     'measure.stage_maturing': 'maturing',
-    'measure.temp_window': '{lo}\u2013{hi}\u00B0',
     'measure.stage_matured': 'matured, this drive\u2019s measurement',
     'measure.of_120': '{s} s of {m}',
     'measure.range_est': 'about {km} km',
@@ -1152,8 +1161,8 @@ class S {
     'export.footer': 'Speeds 40–140 km/h · outside temperature −20 to +40° · '
         'the whole map.',
     'hist.empty_title': 'No trips yet',
-    'hist.empty_hint': 'Connect the adapter and drive — '
-        'history will fill in automatically.',
+    'hist.empty_hint': 'Drive, and the history fills in by itself. '
+        'A phone needs the adapter for that.',
     'hist.active_fmt': 'ACTIVE · {dur}',
     'hist.active_trip': 'ACTIVE TRIP',
     'hist.distance': 'DISTANCE',
@@ -1361,9 +1370,11 @@ class S {
     'dataexp.db_size': 'Database size',
     'dataexp.db_sub': 'Oldest HAL sample: {oldest} · last cleanup: {clean}',
     'dataexp.hal_retention': 'HAL samples retention',
-    'dataexp.hal_retention_desc': 'Samples older than the window are '
-        'deleted automatically at launch and once a day. Detailed charts of older '
-        'trips are lost. HAL samples never leave the device.',
+    'dataexp.hal_retention_desc':
+        'Samples older than the window are deleted automatically at '
+        'launch and once a day. Detailed charts of older trips are '
+        'lost. Trips, charges and the battery passport stay. HAL '
+        'samples never leave the device.',
     'dataexp.retention.unlimited': 'No limit',
     'dataexp.retention.days90': '90 days',
     'dataexp.retention.days30': '30 days',
@@ -1929,10 +1940,19 @@ class S {
     'tariff.name': 'Название',
     'tariff.price': 'За 1 kWh',
     'tariff.bad': 'У каждого тарифа нужны название и цена',
-    'cloud.register.title': 'Регистрация прямо здесь',
+    // v0.2.56+255: облако для того, кто о нём не знает
+    'cloud.hint.text':
+        'История хранится только на этом устройстве. Если переустановить приложение, она пропадёт.',
+    'cloud.hint.save': 'Сохранять в облаке',
+    'cloud.hint.later': 'Не сейчас',
+    'cloud.hint.signin':
+        'Уже пользовались приложением? Войдите',
+    'cloud.other_ways': 'Другие способы',
+    'cloud.register.title': 'Регистрация или вход',
     'cloud.register.body':
-        'Введите email и код из письма. Приложение само подключит это устройство, второе не понадобится.',
-    'cloud.register.button': 'Зарегистрироваться или войти',
+        'Введите email и код из письма. Пароля нет. Приложение само '
+        'подключит это устройство.',
+    'cloud.register.button': 'Продолжить с email',
     'cloud.limit.daily':
         'Облако приняло дневной объём одного аккаунта ({max} строк). Отправка продолжится: {when}. Данные остаются на этом устройстве.',
     'cloud.limit.initial':
@@ -2039,7 +2059,7 @@ class S {
     // v0.1.29+110: пункт «Облачные сервисы» (О1) + 4 состояния строки
     'settings.cloud_services.title': 'Облачные сервисы',
     'cloud.menu.connected': 'Подключены',
-    'cloud.menu.disconnected': 'Не подключены',
+    'cloud.menu.disconnected': 'История только на этом устройстве',
     'cloud.menu.auth_error': 'Ошибка входа',
     'cloud.menu.paused': 'На паузе',
 
@@ -2181,15 +2201,16 @@ class S {
     // Account (email OTP) — v0.1.29+124 (C2)
     'account.title': 'Аккаунт',
     'account.settings_subtitle': 'Вход по email, устройства и отзыв доступа',
-    'account.intro': 'Войдите по email, чтобы управлять устройствами этого '
-        'облачного аккаунта. Вход доступен только адресам, разрешённым '
-        'владельцем сервера.',
+    'account.intro':
+        'Введите email, на него придёт код. Пароля нет. Если вы здесь '
+        'впервые, аккаунт создастся сам. История поездок, зарядок и '
+        'батареи будет храниться в облаке и вернётся после '
+        'переустановки приложения.',
     'account.email_hint': 'Email',
     'account.send_code': 'Отправить код',
-    'account.code_sent_neutral': 'Если адресу {email} разрешён вход — на '
-        'него отправлен код (действует 10 минут). Проверьте и папку Спам. '
-        'Из соображений безопасности экран не подтверждает, было ли письмо '
-        'отправлено на самом деле.',
+    'account.code_sent_neutral':
+        'Код придёт на {email} и действует 10 минут. Письма нет? '
+        'Проверьте папку «Спам» и сам адрес.',
     'account.code_hint': 'Код из письма',
     'account.verify': 'Войти',
     'account.resend': 'Отправить снова',
@@ -2212,47 +2233,49 @@ class S {
         'удаляются. Отменить из приложения нельзя.',
     'account.err_invalid_code': 'Код неверный, просроченный (10 минут) или '
         'уже использованный. После 5 ошибок код сгорает — запросите новый.',
-    'account.err_not_allowed': 'Этому адресу вход не разрешён. Попросите '
-        'владельца сервера добавить его в список разрешённых.',
+    'account.err_not_allowed':
+        'Вход с этим адресом закрыт. Попробуйте другой email.',
     'account.err_rate_limited': 'Слишком много запросов — подождите и '
         'повторите (лимит: 5 кодов в час на адрес).',
-    'account.err_not_configured': 'Аккаунты на сервере ещё не настроены. Обратитесь к владельцу.',
-    'account.err_session': 'Сессия завершена (повторное использование или '
-        'истечение токена). Войдите заново.',
+    'account.err_not_configured':
+        'Вход сейчас не работает. Попробуйте позже.',
+    'account.err_session': 'Нужно войти заново.',
     'account.err_bad_email': 'Введите корректный email.',
     'account.err_network': 'Ошибка сети — проверьте соединение и повторите.',
     'account.err_generic': 'Запрос не выполнен',
     'account.claim_header': 'Привязать устройство',
-    'account.claim_hint': 'На устройстве: Настройки → Привязка '
-        'устройства → Получить код, затем введите этот код здесь.',
+    'account.claim_hint':
+        'На устройстве: Настройки → Облачные сервисы → Другие способы '
+        '→ Привязка устройства → Получить код, затем введите этот код '
+        'здесь.',
     'account.claim_code_hint': 'Код с устройства',
     'account.claim_button': 'Привязать',
     'account.claim_ok': 'Устройство привязано к аккаунту',
     'account.claim_invalid': 'Код неизвестен или истёк — получите новый '
         'на устройстве (действует 5 минут).',
-    'account.claim_no_vehicle': 'У аккаунта нет автомобиля по умолчанию '
-        '— обратитесь к владельцу сервера.',
+    'account.claim_no_vehicle':
+        'Машина не указана. Выберите модель на устройстве, которое '
+        'подключаете, и получите на нём новый код.',
 
     // Device pairing screen — v0.1.29+127 (C3)
     'pairing.title': 'Привязка устройства',
     'pairing.settings_subtitle': 'Привязать это устройство к аккаунту '
         '(код на экране → подтверждение на телефоне)',
-    'pairing.intro_fresh': 'У этой установки ещё нет облачного доступа. '
-        'Получите код, подтвердите его на залогиненном телефоне — токен '
-        'выдастся автоматически и начнётся восстановление истории. Без '
-        'ручного ввода токена.',
-    'pairing.intro_live': 'Это устройство уже синхронизируется. '
-        'Привязка прикрепит его к аккаунту — токен не меняется, данные '
-        'не затрагиваются.',
+    'pairing.intro_fresh':
+        'Это устройство ещё не подключено к облаку. Получите код и '
+        'введите его на телефоне, где вы уже вошли: история вернётся '
+        'сама.',
+    'pairing.intro_live':
+        'Это устройство уже отправляет данные. Привязка добавит его в '
+        'аккаунт, данные не изменятся.',
     'pairing.kind_headunit': 'Головное устройство',
     'pairing.kind_phone': 'Телефон',
     'pairing.get_code': 'Получить код',
-    'pairing.enter_on_phone': 'На залогиненном телефоне: Настройки → '
-        'Облачные сервисы → Аккаунт → Привязать устройство — и введите '
-        'этот код:',
+    'pairing.enter_on_phone':
+        'На телефоне, где вы уже вошли: Настройки → Облачные сервисы → '
+        'Аккаунт → Привязать устройство. Введите там этот код:',
     'pairing.expires_in': 'Код действует ещё',
-    'pairing.paired_fresh': 'Привязано! Токен выдан — восстанавливаю '
-        'историю…',
+    'pairing.paired_fresh': 'Устройство привязано. Восстанавливаю историю…',
     'pairing.paired_live': 'Привязано! Устройство прикреплено к '
         'аккаунту.',
     'pairing.restore_status': 'Восстановление',
@@ -2263,12 +2286,12 @@ class S {
 
     // Cloud backup card
     'cloud.title': 'Облачный бэкап',
-    'cloud.intro': 'Сохраняет историю поездок и снимки BMS на сервере, '
-        'чтобы они переживали переустановку головного устройства. '
-        'Для настройки нужен токен от владельца сервера; для '
-        'восстановления — токен клиента прежнего устройства.',
-    'cloud.setup_btn': 'Настроить облачный бэкап',
-    'cloud.restore_btn': 'Восстановить из облака',
+    'cloud.intro':
+        'Поездки, зарядки и история батареи хранятся в облаке и '
+        'возвращаются после переустановки приложения или на другом '
+        'устройстве.',
+    'cloud.setup_btn': 'Подключить по токену',
+    'cloud.restore_btn': 'Восстановить по токену',
     'cloud.enabled': 'Включено',
     'cloud.unknown_vehicle': '(неизвестный автомобиль)',
     'cloud.last_sync': 'Последняя синхронизация',
@@ -2291,7 +2314,7 @@ class S {
     'cloud.status.auth_failed': 'Ошибка авторизации — нужна перерегистрация',
     // v0.1.34+133: account approval gate
     'cloud.status.pending_approval': 'Ожидает подтверждения',
-    'cloud.status.access_denied': 'Доступ закрыт владельцем',
+    'cloud.status.access_denied': 'Доступ закрыт',
     'cloud.status.suspended': 'Доступ приостановлен, данные целы',
     'dash.account_hint': 'Подробности в Настройках \u2192 Облако',
     'cloud.status.deletion_pending': 'Аккаунт помечен на удаление',
@@ -2301,8 +2324,8 @@ class S {
     'cloud.device_me.unknown': 'Привязка: — (нажмите для проверки)',
     'cloud.device_me.approved': 'Подтверждено',
     'cloud.pending_approval.hint':
-        'Данные хранятся локально. Синхронизация включится автоматически '
-        'после одобрения аккаунта.',
+        'Данные остаются на этом устройстве. Отправка начнётся сама, '
+        'когда аккаунт одобрят.',
     'cloud.access_denied.hint':
         'Облачный доступ для аккаунта отключён. Локальные данные целы.',
     // v0.1.35+134: vehicle descriptor (pair/start provisioning)
@@ -2315,9 +2338,8 @@ class S {
     'vehicle.year': 'Год (необязательно)',
     'vehicle.not_set': 'Не указан',
     'vehicle.pairing_hint':
-        'Укажите, что это за машина — при первой привязке она будет '
-        'создана в вашем облачном аккаунте. Владелец видит это при '
-        'одобрении.',
+        'Укажите, что это за машина. При первой привязке она появится '
+        'в вашем облачном аккаунте.',
     'pairing.vehicle_required': 'Выберите марку и модель, чтобы продолжить',
     'account.my_vehicle': 'Мой автомобиль',
     // Restore progress lines (inline card)
@@ -2329,13 +2351,14 @@ class S {
 
     // Cloud setup dialog
     'cloud.setup.title': 'Облачный бэкап — настройка',
-    'cloud.setup.intro': 'Введите токен настройки от владельца сервера. Токен одноразовый: при '
-        'повторной регистрации владелец должен будет выдать новый.',
+    'cloud.setup.intro':
+        'Для тех, кому дали токен настройки. Он одноразовый.',
     'cloud.setup.advanced': 'Дополнительно',
     'cloud.setup.failed': 'Ошибка настройки',
     'cloud.setup.no_vehicles.title': 'Нет автомобилей',
     'cloud.setup.no_vehicles.body':
-        'На сервере не настроен ни один автомобиль. Попросите владельца добавить.',
+        'На сервере ещё нет машины. Зарегистрируйтесь по email: машина '
+        'добавится там.',
     'cloud.setup.choose_vehicle': 'Выберите автомобиль',
     'cloud.setup.reg_failed': 'Ошибка регистрации',
     'cloud.setup.connected_snack':
@@ -2351,9 +2374,10 @@ class S {
 
     // Disconnect dialog
     'cloud.disconnect.title': 'Отключиться от облака?',
-    'cloud.disconnect.body': 'Удаляет сохранённый токен клиента. Локальные данные не трогаются. '
-        'Для повторного подключения понадобится новый токен настройки от '
-        'владельца сервера.',
+    'cloud.disconnect.body':
+        'Данные на этом устройстве останутся. Новые поездки в облако '
+        'попадать не будут. Подключиться снова можно в любой момент по '
+        'email.',
     'cloud.disconnect.confirm': 'Отключить',
 
     // Restore dialog
@@ -2611,7 +2635,6 @@ class S {
     'measure.chip_rec_tail': 'ровное время идёт',
     'measure.chip_parked': 'Стоянка, ровное время не идёт',
     'measure.stage_maturing': 'зреет',
-    'measure.temp_window': '{lo}\u2013{hi}\u00B0',
     'measure.stage_matured': 'дозрела, замер этой поездки',
     'measure.of_120': '{s} с из {m}',
     'measure.range_est': 'около {km} км',
@@ -2791,8 +2814,8 @@ class S {
     'export.footer': 'Скорости 40–140 км/ч · температура снаружи от −20 '
         'до +40° · вся карта целиком.',
     'hist.empty_title': 'Поездок пока нет',
-    'hist.empty_hint': 'Подключитесь к адаптеру и поезжайте — '
-        'история начнёт заполняться автоматически.',
+    'hist.empty_hint': 'Поезжайте, и история начнёт заполняться сама. '
+        'Телефону для этого нужен адаптер.',
     'hist.active_fmt': 'АКТИВНА · {dur}',
     'hist.active_trip': 'АКТИВНАЯ ПОЕЗДКА',
     'hist.distance': 'РАССТОЯНИЕ',
@@ -2995,9 +3018,11 @@ class S {
     'dataexp.db_size': 'Размер базы',
     'dataexp.db_sub': 'Самый старый замер: {oldest} · последняя чистка: {clean}',
     'dataexp.hal_retention': 'Хранение замеров HAL',
-    'dataexp.hal_retention_desc': 'Замеры старше окна удаляются '
-        'автоматически при запуске и раз в сутки. Детальные графики старых '
-        'поездок пропадут. В облако замеры HAL не выгружаются.',
+    'dataexp.hal_retention_desc':
+        'Замеры старше окна удаляются автоматически при запуске и раз '
+        'в сутки. Детальные графики старых поездок пропадут. Поездки, '
+        'зарядки и паспорт батареи остаются. В облако замеры HAL не '
+        'выгружаются.',
     'dataexp.retention.unlimited': 'Без ограничения',
     'dataexp.retention.days90': '90 суток',
     'dataexp.retention.days30': '30 суток',

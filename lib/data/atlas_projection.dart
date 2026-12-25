@@ -18,6 +18,7 @@
 // row, not in the export. The reward engine still records them until the
 // cutoff lands in `_freeze` / `_generateReveal` (+162), so the ceiling is
 // enforced here, at the single query that feeds every read surface.
+import '../l10n/format.dart';
 import 'database.dart';
 import '../services/speed_profile_service.dart'
     show SnapshotLite, dedupSessionCount, kAtlasWindowMinC, kAtlasWindowMaxC,
@@ -399,7 +400,7 @@ class AtlasGridData {
 /// Window label of the contract: «15–20», «≤ −20» for the bottom clamp,
 /// «+40» is only ever an axis caption in the export (§6.12).
 String atlasWindowLabel(int w) =>
-    w <= kAtlasWindowMinC ? '≤ −20' : '$w–${w + kAtlasWindowStepC}';
+    w <= kAtlasWindowMinC ? '≤ −20' : tempRange(w, w + kAtlasWindowStepC, unit: '');
 
 /// v0.2.54+253 — ЦЕНА СКОРОСТИ: на сколько километров дальше уедешь на
 /// [slow], чем на [fast], с тем же остатком.

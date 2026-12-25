@@ -316,15 +316,18 @@ class _WindowColumn extends StatelessWidget {
                           size: 11, color: context.colors.atlas.hotWindow),
                     ),
                   Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: m.headerSize,
-                        fontWeight: live ? FontWeight.w500 : FontWeight.w400,
-                        color: live ? context.colors.atlas.t55 : context.colors.atlas.t22,
+                    // «−10…−5°» шире столбца телефона: сжать, а не обрезать.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: m.headerSize,
+                          fontWeight: live ? FontWeight.w500 : FontWeight.w400,
+                          color: live ? context.colors.atlas.t55 : context.colors.atlas.t22,
+                        ),
                       ),
                     ),
                   ),

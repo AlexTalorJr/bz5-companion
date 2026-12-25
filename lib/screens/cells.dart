@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/cell_spread_norm.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/soc_resolver.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/passport_entry.dart';
 import '../widgets/spread_quality.dart';
-import 'battery_passport.dart';
 
 /// v0.1.2: Cells screen теперь имеет два режима — CELLS и THERMAL.
 /// Переключатель в AppBar; данные общие из ConnectionService.
@@ -76,7 +77,7 @@ class _CellsScreenState extends State<CellsScreen> {
       body: showHalCumulative
           ? _HalCumulativeView(hal: hal)
           : cells.isEmpty
-              ? Center(child: Text(S.of('cells.empty')))
+              ? const _NoCells()
               : (_mode == 0
                   ? _CellsView(cells: cells)
                   : _ThermalView(svc: svc)),
@@ -231,7 +232,7 @@ class _HalCumulativeView extends StatelessWidget {
                     _StatColumn(
                       label: S.of('cells.pack_temp'),
                       value:
-                          packTemp == null ? '—' : '+${packTemp.toInt()}°C',
+                          packTemp == null ? '—' : tempText(packTemp, plus: true),
                     ),
                     _StatColumn(
                       label: S.of('cells.soc'),
@@ -282,17 +283,7 @@ class _HalCumulativeView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // v0.2.54+253: паспорт батареи.
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(S.of('pass.title')),
-            subtitle: Text(S.of('pass.entry_sub')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const BatteryPassportScreen())),
-          ),
-        ),
+        const PassportEntryCard(),
       ],
     );
   }
@@ -349,17 +340,38 @@ class _CellsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          _SummaryHeader(cells: cells),
-          const SizedBox(height: 24),
-          Expanded(child: _CellsHeatmap(cells: cells)),
-        ],
-      ),
+      children: [
+        _SummaryHeader(cells: cells),
+        const SizedBox(height: 12),
+        // Над картой ячеек: под ней карточку пришлось бы искать.
+        const PassportEntryCard(),
+        const SizedBox(height: 12),
+        _CellsHeatmap(cells: cells),
+      ],
     );
   }
+}
+
+/// Адаптера и данных машины нет: паспорт всё равно открывается, он
+/// считается из истории.
+class _NoCells extends StatelessWidget {
+  const _NoCells();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Text(S.of('cells.empty'), textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              const PassportEntryCard(),
+            ],
+          ),
+        ),
+      );
 }
 
 class _SummaryHeader extends StatelessWidget {
@@ -431,6 +443,8 @@ class _CellsHeatmap extends StatelessWidget {
     final spread = (hi - lo).clamp(1, 99999);
 
     return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         childAspectRatio: 1.5,
@@ -493,9 +507,7 @@ class _ThermalView extends StatelessWidget {
       final tmin = reportedTemps.reduce((a, b) => a < b ? a : b);
       final tmax = reportedTemps.reduce((a, b) => a > b ? a : b);
       final delta = tmax - tmin;
-      rangeText = tmin == tmax
-          ? '+${tmin.toInt()}°C'
-          : '+${tmin.toInt()}…+${tmax.toInt()}°C';
+      rangeText = tempRange(tmin, tmax, plus: true);
       spreadText = '${delta.toStringAsFixed(0)}°C';
       // Pop classification
       if (delta <= 2) {
@@ -544,6 +556,8 @@ class _ThermalView extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        const PassportEntryCard(),
         const SizedBox(height: 12),
         // Модули
         Card(
@@ -730,15 +744,13 @@ class _ModuleRow extends StatelessWidget {
     // Текст температуры: с десятичным знаком если есть spread, иначе целое.
     // Это передаёт пользователю что M10 действительно холоднее на 0.5°C,
     // а не одинаков с остальными.
-    String? tempText;
+    String? label;
     if (temp != null) {
       final hasSpread = tempRange != null
           && tempRange!.isNotEmpty
           && (tempRange!.reduce((a, b) => a > b ? a : b)
               - tempRange!.reduce((a, b) => a < b ? a : b)) > 0.5;
-      tempText = hasSpread
-          ? '+${temp.toStringAsFixed(1)}°C'
-          : '+${temp.toStringAsFixed(0)}°C';
+      label = tempText(temp, digits: hasSpread ? 1 : 0, plus: true);
     }
 
     return Padding(
@@ -789,8 +801,8 @@ class _ModuleRow extends StatelessWidget {
                           const EdgeInsets.symmetric(horizontal: 8),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: tempText != null
-                            ? Text(tempText,
+                        child: label != null
+                            ? Text(label,
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: tempBarColor

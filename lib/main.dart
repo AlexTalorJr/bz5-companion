@@ -18,6 +18,7 @@ import 'services/charge_journal.dart';
 import 'services/connection.dart';
 import 'services/cost_settings.dart';
 import 'services/db_maintenance.dart';
+import 'services/cloud_hint.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/bridge_diag_service.dart';
 import 'services/autostart_arm.dart';
@@ -270,6 +271,10 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
           // prefs actually arrive. In practice load is sub-100ms so
           // this only matters on the very first frame.
           create: (_) => CostSettings()..load(),
+        ),
+        // v0.2.56+255: «Не сейчас» на карточке про облако.
+        ChangeNotifierProvider<CloudHintService>(
+          create: (_) => CloudHintService()..load(),
         ),
         ChangeNotifierProvider<CloudSyncService>(
           // v0.1.38+137: back to the plain create. The +136 attempt to

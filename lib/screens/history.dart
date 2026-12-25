@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/database.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
+import '../services/cloud_sync_service.dart';
 import '../services/connection.dart';
 import '../services/hal_telemetry_service.dart';
 import '../services/locale_service.dart';
@@ -13,6 +14,7 @@ import 'charges.dart';
 import 'trip_detail.dart';
 import 'trends.dart';
 import '../theme/app_colors.dart';
+import '../widgets/cloud_hint_card.dart';
 
 /// v0.1.9: rebuilt history screen with two tabs:
 ///   - Trips: list of past + active trip with rich aggregates
@@ -88,6 +90,7 @@ class _TripsTabState extends State<_TripsTab> {
   //   - manual refresh (pull-to-refresh, if added later)
   Future<List<Trip>>? _tripsFuture;
   bool? _lastTripActive;
+  bool _restoring = false;
 
   // v0.1.29+113: 1 Hz repaint while an active trip is present so the active
   // card's "ACTIVE · {dur}" ticks live even with no dongle (twin of the wide
@@ -143,6 +146,14 @@ class _TripsTabState extends State<_TripsTab> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
     }
     _lastTripActive = tripActive;
+    // v0.2.56+255: вошли прямо отсюда — поездки из облака появляются, когда
+    // восстановление закончилось, а не при следующем открытии вкладки.
+    final restoring =
+        context.select<CloudSyncService, bool>((c) => c.isRestoring);
+    if (_restoring && !restoring) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    }
+    _restoring = restoring;
 
     return FutureBuilder<List<Trip>>(
       future: _tripsFuture,
@@ -169,6 +180,7 @@ class _TripsTabState extends State<_TripsTab> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: context.colors.fg.grey600),
                   ),
+                  const CloudSignInLine(),
                 ],
               ),
             ),
@@ -185,8 +197,10 @@ class _TripsTabState extends State<_TripsTab> {
 
         return ListView.builder(
           padding: const EdgeInsets.only(top: 8, bottom: 24),
-          itemCount: active.length + past.length,
-          itemBuilder: (context, i) {
+          itemCount: 1 + active.length + past.length,
+          itemBuilder: (context, index) {
+            if (index == 0) return CloudHintCard(hasTrip: past.isNotEmpty);
+            final i = index - 1;
             if (i < active.length) {
               // v0.1.26+5: do NOT pass svc down — _ActiveTripCard will
               // watch it itself, so its live metrics rebuild on every
@@ -216,7 +230,7 @@ class _ActiveTripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final svc = context.watch<ConnectionService>();
-    final dateStr = DateFormat('d MMM HH:mm').format(trip.startedAt);
+    final dateStr = localDate('d MMM HH:mm', trip.startedAt);
     final duration = svc.tripDuration ?? DateTime.now().difference(trip.startedAt);
     final dist = svc.tripDistanceKm;
     final energy = svc.tripEnergyUsedKwh;
@@ -298,7 +312,7 @@ class _ActiveTripCard extends StatelessWidget {
                   _MetricChip(
                       label: S.of('hist.temp'),
                       value: svc.tripMinTempC != null && svc.tripMaxTempC != null
-                          ? '${svc.tripMinTempC!.toStringAsFixed(0)}–${svc.tripMaxTempC!.toStringAsFixed(0)}°'
+                          ? tempRange(svc.tripMinTempC!, svc.tripMaxTempC!, unit: '°')
                           : '—'),
                 ],
               ),
@@ -319,7 +333,7 @@ class _TripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration =
         (trip.endedAt ?? DateTime.now()).difference(trip.startedAt);
-    final dateStr = DateFormat('d MMM HH:mm').format(trip.startedAt);
+    final dateStr = localDate('d MMM HH:mm', trip.startedAt);
     // Use new v0.1.9 fields if available, fall back to old start/end computation.
     final distance = trip.distanceKm ??
         ((trip.endOdometer != null && trip.startOdometer != null)
@@ -367,7 +381,7 @@ class _TripCard extends StatelessWidget {
                   if (trip.maxBatteryTempC != null)
                     _SmallChip(
                         text: S.of('hist.max_temp_chip').replaceFirst(
-                            '{t}', trip.maxBatteryTempC!.toStringAsFixed(0))),
+                            '{t}', tempNum(trip.maxBatteryTempC!))),
                   if (trip.maxCellSpreadMv != null)
                     _SmallChip(text: 'Δ${trip.maxCellSpreadMv!.toStringAsFixed(0)}mV'),
                 ],
