@@ -45,3 +45,5 @@
 0.2.57+256 lib/screens/trip_detail.dart - 0xFF9E9E9E x2
 0.2.57+256 lib/screens/wide/charging_view_wide.dart - 0xFF9E9E9E
 0.2.57+256 lib/widgets/spread_quality.dart + 0xB3FFFFFF x2
+0.2.58+257 lib/screens/charges.dart + 0xFF9E9E9E
+0.2.58+257 lib/screens/charges.dart + 0xFFFFC107

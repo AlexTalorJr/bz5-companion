@@ -39,6 +39,11 @@ class S {
     return _en[key] ?? key;
   }
 
+  /// [text] — это строка [key] на любом из языков: названия, которые
+  /// сохраняются на языке того дня.
+  static bool inAnyLanguage(String key, String text) =>
+      _en[key] == text || _ru[key] == text;
+
   // ───────────────────────────── EN ─────────────────────────────
   static const Map<String, String> _en = {
     // Common
@@ -268,6 +273,7 @@ class S {
     'charges.estimate': 'estimate from trips',
     'charges.price': 'Price per kWh',
     'charges.price_hint': 'Empty: the home price of that day',
+    'charges.price_hint_fast': 'Empty: the tariff “{name}”',
     'charges.billed': 'By the meter',
     'charges.billed_hint':
         'What the socket or station counted. Losses are calculated from it',
@@ -281,8 +287,11 @@ class S {
     'tariff.title': 'Tariffs',
     'tariff.none': 'Prices for charging away from home',
     'tariff.hint':
-        'The home price is set in a separate line. Pick one of these for a charge in the log.',
+        'The home price is set in a separate line. The tariff with the bright bolt applies to fast charging by itself, pick the others for a charge in the log.',
     'tariff.home': 'Home',
+    'tariff.for_fast': 'For fast charging',
+    'tariff.for_all': 'New price for past charges too',
+    'tariff.for_all_sub': 'Otherwise it counts from today',
     'tariff.day': 'Day',
     'tariff.night': 'Night',
     'tariff.fast': 'Fast charger',
@@ -1209,7 +1218,7 @@ class S {
     'trends.regen_by_period': 'Regen share by period',
     'trends.regen_by_period_sub': '% of energy returned per bar',
     'trends.cell_spread': 'Cell voltage spread',
-    'trends.cell_spread_sub': 'peak of a trip under load; always larger near empty and full',
+    'trends.cell_spread_sub': 'usual value of each trip, larger in the cold and on a full battery',
     'trends.soh_combo_sub':
         'dots = measured on charge · line = car data (BMS)',
     'trends.soh_accumulating': 'Ah: accumulating · BMS: {c}%',
@@ -1219,7 +1228,7 @@ class S {
     'trends.coverage_fmt': 'odometer {x} km · trips {y} km ({z}%)',
     'trends.est_range_fmt': '{n} km per 100%',
     'trends.cell_spread_fmt': 'was {a} → now {b} mV · {n} trips',
-    'trends.cell_spread_peak': ' · peak {p} mV',
+    'trends.cell_spread_peak': ' · highest {p} mV',
     'trends.m_dist': 'Distance',
     'trends.m_energy': 'Energy',
     'trends.m_spent': 'Spent',
@@ -1276,7 +1285,7 @@ class S {
     'trip.m_avg_cons': 'Avg consumption',
     'trip.m_soc_range': 'SOC range during trip',
     'trip.m_temp_range': 'Battery temp range',
-    'trip.m_cell_spread': 'Max cell spread',
+    'trip.m_cell_spread': 'Usual cell spread',
     'trip.m_peak_speed': 'Peak speed',
     'trip.m_avg_speed': 'Avg speed',
     'trip.m_time_moving': 'Time moving / idle',
@@ -1637,6 +1646,11 @@ class S {
     'chg.phase': 'PHASE',
     'chg.gain_since': '+{n}% since plug-in',
     'chg.eta100': 'ETA TO 100%',
+    'chg.eta80': 'ETA TO 80%',
+    'chg.eta80_note': 'to 100%: {t} or more',
+    'chg.eta80_short': 'to 80%: {t}',
+    'chg.cold': 'cold battery, {t}',
+    'chg.cold_note': 'gets faster as it warms up',
     // v0.2.17+216: ETA comes from power now, no data-collection wait.
     'chg.eta_wait': 'waiting for power and charge level',
     'chg.eta_note': 'at current power · slower near the end',
@@ -1953,6 +1967,7 @@ class S {
     'charges.estimate': 'оценка по поездкам',
     'charges.price': 'Цена за 1 кВт·ч',
     'charges.price_hint': 'Пусто: домашняя цена того дня',
+    'charges.price_hint_fast': 'Пусто: тариф «{name}»',
     'charges.billed': 'По счётчику',
     'charges.billed_hint':
         'Сколько насчитала розетка или станция. По нему считаются потери',
@@ -1967,8 +1982,11 @@ class S {
     'tariff.title': 'Тарифы',
     'tariff.none': 'Цены для зарядок не дома',
     'tariff.hint':
-        'Домашняя цена задаётся отдельной строкой. Эти выбираются у записи в журнале зарядок.',
+        'Домашняя цена задаётся отдельной строкой. Тариф с яркой молнией сам применяется к быстрым зарядкам, остальные выбираются у записи в журнале.',
     'tariff.home': 'Дом',
+    'tariff.for_fast': 'Для быстрых зарядок',
+    'tariff.for_all': 'Новая цена и для прошлых зарядок',
+    'tariff.for_all_sub': 'Иначе она действует с сегодняшнего дня',
     'tariff.day': 'День',
     'tariff.night': 'Ночь',
     'tariff.fast': 'Быстрая станция',
@@ -2885,7 +2903,7 @@ class S {
     'trends.regen_by_period': 'Рекуперация по периодам',
     'trends.regen_by_period_sub': '% возвращённой энергии за период',
     'trends.cell_spread': 'Разброс ячеек',
-    'trends.cell_spread_sub': 'пик поездки под нагрузкой; у краёв заряда всегда больше',
+    'trends.cell_spread_sub': 'обычный за поездку; на холоде и при полном заряде больше',
     'trends.soh_combo_sub':
         'точки: замер на зарядке · линия: данные машины (BMS)',
     'trends.soh_accumulating': 'Ah: накапливается · BMS: {c}%',
@@ -2895,7 +2913,7 @@ class S {
     'trends.coverage_fmt': 'одометр {x} км · записано {y} км ({z}%)',
     'trends.est_range_fmt': '{n} км на 100%',
     'trends.cell_spread_fmt': 'было {a} → сейчас {b} мВ · {n} поезд.',
-    'trends.cell_spread_peak': ' · пик {p} мВ',
+    'trends.cell_spread_peak': ' · наибольший {p} мВ',
     'trends.m_dist': 'Пробег',
     'trends.m_energy': 'Энергия',
     'trends.m_spent': 'Потрачено',
@@ -2951,7 +2969,7 @@ class S {
     'trip.m_avg_cons': 'Средний расход',
     'trip.m_soc_range': 'Диапазон SOC за поездку',
     'trip.m_temp_range': 'Диапазон темп. батареи',
-    'trip.m_cell_spread': 'Макс. разброс ячеек',
+    'trip.m_cell_spread': 'Обычный разброс ячеек',
     'trip.m_peak_speed': 'Макс. скорость',
     'trip.m_avg_speed': 'Средняя скорость',
     'trip.m_time_moving': 'Движение / простой',
@@ -3308,6 +3326,11 @@ class S {
     'chg.phase': 'ФАЗА',
     'chg.gain_since': '+{n}% с подключения',
     'chg.eta100': 'ДО 100%',
+    'chg.eta80': 'ДО 80%',
+    'chg.eta80_note': 'до 100 %: от {t}',
+    'chg.eta80_short': 'до 80 %: {t}',
+    'chg.cold': 'батарея холодная, {t}',
+    'chg.cold_note': 'прогреется, пойдёт быстрее',
     // v0.2.17+216: время считается по мощности, накопления данных нет.
     'chg.eta_wait': 'ждём мощность и уровень заряда',
     'chg.eta_note': 'по текущей мощности · к концу медленнее',

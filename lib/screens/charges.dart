@@ -101,7 +101,7 @@ class _MonthHeader extends StatelessWidget {
     // Складываются только суммы в текущей валюте.
     double? money;
     for (final c in charges) {
-      final v = chargeCost(c, cost.homePriceAt);
+      final v = chargeCost(c, cost.tariffFor);
       if (v == null ||
           chargeCurrency(c, cost.currencySymbol) != cost.currencySymbol) {
         continue;
@@ -262,9 +262,21 @@ class _ChargeDialogState extends State<_ChargeDialog> {
     super.dispose();
   }
 
+  /// Тариф, по которому запись считается без своей цены; null — домашний.
+  /// Вид — тот, что выбран сейчас в этом окне.
+  Tariff? _auto(CostSettings cost) =>
+      (_kind ?? widget.charge.kind) == 'dc' ? cost.fastTariff : null;
+
+  /// [t] null — домашняя цена. Быстрой её надо записать явно: пустая цена
+  /// у неё значит тариф для быстрых.
   void _pick(Tariff? t) => setState(() {
         final cost = context.read<CostSettings>();
-        _price.text = t == null ? '' : _num(t.price);
+        final at = widget.charge.startedAt;
+        _price.text = t != null
+            ? _num(priceOn(t.prices, at))
+            : _auto(cost) == null
+                ? ''
+                : _num(cost.homePriceAt(at));
         _currency = cost.currencySymbol;
         if (t != null) {
           _place.text = t.name;
@@ -318,6 +330,7 @@ class _ChargeDialogState extends State<_ChargeDialog> {
     final cost = context.watch<CostSettings>();
     final c = widget.charge;
     final home = cost.homePriceAt(c.startedAt);
+    final auto = _auto(cost);
     const decimal = TextInputType.numberWithOptions(decimal: true);
     return AlertDialog(
       title: Text('+${c.energyKwh.toStringAsFixed(1)} ${U.kwh} · '
@@ -339,10 +352,10 @@ class _ChargeDialogState extends State<_ChargeDialog> {
                           : S.of('tariff.home')),
                       onPressed: () => _pick(null)),
                   for (final t in cost.tariffs)
-                    ActionChip(
-                        label:
-                            Text('${t.name} · ${cost.formatAmount(t.price)}'),
-                        onPressed: () => _pick(t)),
+                    if (priceOn(t.prices, c.startedAt) case final p?)
+                      ActionChip(
+                          label: Text('${t.name} · ${cost.formatAmount(p)}'),
+                          onPressed: () => _pick(t)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -351,7 +364,11 @@ class _ChargeDialogState extends State<_ChargeDialog> {
                 keyboardType: decimal,
                 decoration: InputDecoration(
                     labelText: S.of('charges.price'),
-                    helperText: S.of('charges.price_hint'),
+                    helperText: auto == null
+                        ? S.of('charges.price_hint')
+                        : S
+                            .of('charges.price_hint_fast')
+                            .replaceFirst('{name}', auto.name),
                     helperMaxLines: 2,
                     suffixText: _currency),
               ),
@@ -420,43 +437,85 @@ class TariffsDialog extends StatefulWidget {
   State<TariffsDialog> createState() => _TariffsDialogState();
 }
 
+/// Строка окна тарифов. [was] — тариф, каким он был до правки.
+class _TariffRow {
+  final TextEditingController name, price;
+  final Tariff? was;
+  bool fast;
+  _TariffRow(String name, String price, {this.was, this.fast = false})
+      : name = TextEditingController(text: name),
+        price = TextEditingController(text: price);
+
+  void dispose() {
+    name.dispose();
+    price.dispose();
+  }
+
+  /// Цена тарифа для быстрых стала другой: спросить, с какого дня.
+  bool get repriced {
+    final p = parseAmount(price.text);
+    final old = was?.price;
+    return fast && (was?.kind == 'dc') && old != null && p != null && p != old;
+  }
+}
+
 class _TariffsDialogState extends State<TariffsDialog> {
-  final List<(TextEditingController, TextEditingController)> _rows = [];
+  final List<_TariffRow> _rows = [];
   String? _error;
+  bool _forAll = false;
 
   @override
   void initState() {
     super.initState();
     for (final t in widget.settings.tariffs) {
-      _add(t.name, '${t.price}');
+      _rows.add(_TariffRow(t.name, t.price == null ? '' : '${t.price}',
+          was: t, fast: t.kind == 'dc'));
     }
   }
 
-  void _add([String name = '', String price = '']) => _rows.add((
-        TextEditingController(text: name),
-        TextEditingController(text: price)
-      ));
+  /// Готовый тариф «Быстрая станция» сразу для быстрых зарядок.
+  void _add([String? key]) => _rows.add(_TariffRow(
+      key == null ? '' : S.of(key), '',
+      fast: key == 'tariff.fast' && !_rows.any((r) => r.fast)));
+
+  /// Тариф для быстрых — один.
+  void _toggleFast(_TariffRow row) => setState(() {
+        final on = !row.fast;
+        for (final r in _rows) {
+          r.fast = false;
+        }
+        row.fast = on;
+      });
 
   @override
   void dispose() {
-    for (final (a, b) in _rows) {
-      a.dispose();
-      b.dispose();
+    for (final r in _rows) {
+      r.dispose();
     }
     super.dispose();
   }
 
   Future<void> _save() async {
     final out = <Tariff>[];
-    for (final (name, price) in _rows) {
-      final n = name.text.trim();
-      final p = parseAmount(price.text);
-      if (n.isEmpty && price.text.trim().isEmpty) continue;
+    for (final r in _rows) {
+      final n = r.name.text.trim();
+      final p = parseAmount(r.price.text);
+      if (n.isEmpty && r.price.text.trim().isEmpty) continue;
       if (n.isEmpty || p == null || p < 0) {
         setState(() => _error = S.of('tariff.bad'));
         return;
       }
-      out.add((name: n, price: p));
+      final old = r.was?.prices ?? const <CostEntry>[];
+      out.add((
+        name: n,
+        kind: r.fast ? 'dc' : null,
+        // Даты нужны только тарифу, который применяется сам: цена
+        // остальных копируется в запись при выборе.
+        prices: r.was?.price == p
+            ? old
+            : CostSettings.withPrice(
+                old, p, r.repriced && !_forAll ? DateTime.now() : null),
+      ));
     }
     Navigator.of(context).pop();
     await widget.settings.setTariffs(out);
@@ -464,7 +523,7 @@ class _TariffsDialogState extends State<TariffsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final names = {for (final (n, _) in _rows) n.text};
+    final names = {for (final r in _rows) r.name.text};
     return AlertDialog(
       title: Text(S.of('tariff.title')),
       content: SizedBox(
@@ -477,23 +536,23 @@ class _TariffsDialogState extends State<TariffsDialog> {
               Text(S.of('tariff.hint'),
                   style:
                       TextStyle(fontSize: 12, color: context.colors.fg.grey)),
-              for (final (i, (name, price)) in _rows.indexed)
+              for (final r in _rows)
                 Row(
                   children: [
                     Expanded(
-                      flex: 3,
+                      flex: 2,
                       child: TextField(
-                        controller: name,
+                        controller: r.name,
                         maxLength: 40,
                         decoration: InputDecoration(
                             labelText: S.of('tariff.name'), counterText: ''),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
-                      flex: 2,
                       child: TextField(
-                        controller: price,
+                        controller: r.price,
+                        onChanged: (_) => setState(() {}),
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         decoration: InputDecoration(
@@ -501,17 +560,32 @@ class _TariffsDialogState extends State<TariffsDialog> {
                             suffixText: widget.settings.currencySymbol),
                       ),
                     ),
+                    // Узкие кнопки: на телефоне название «Быстрая станция»
+                    // иначе не помещается.
                     IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                          width: 40, height: 48),
+                      icon: Icon(r.fast ? Icons.bolt : Icons.bolt_outlined,
+                          color: r.fast
+                              ? context.colors.fg.amber
+                              : context.colors.fg.grey),
+                      tooltip: S.of('tariff.for_fast'),
+                      onPressed: () => _toggleFast(r),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                          width: 40, height: 48),
                       icon: const Icon(Icons.delete_outline),
                       tooltip: S.of('common.delete'),
                       onPressed: () {
-                        final (a, b) = _rows[i];
-                        setState(() => _rows.removeAt(i));
+                        setState(() => _rows.remove(r));
                         // Поля ещё в дереве до конца кадра.
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          a.dispose();
-                          b.dispose();
-                        });
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => r.dispose());
                       },
                     ),
                   ],
@@ -529,13 +603,22 @@ class _TariffsDialogState extends State<TariffsDialog> {
                     if (!names.contains(S.of(k)))
                       ActionChip(
                           label: Text(S.of(k)),
-                          onPressed: () => setState(() => _add(S.of(k)))),
+                          onPressed: () => setState(() => _add(k))),
                   ActionChip(
                       avatar: const Icon(Icons.add, size: 16),
                       label: Text(S.of('tariff.other')),
-                      onPressed: () => setState(() => _add())),
+                      onPressed: () => setState(_add)),
                 ],
               ),
+              if (_rows.any((r) => r.repriced))
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _forAll,
+                  title: Text(S.of('tariff.for_all')),
+                  subtitle: Text(S.of('tariff.for_all_sub')),
+                  onChanged: (v) => setState(() => _forAll = v ?? false),
+                ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(_error!,

@@ -12187,7 +12187,7 @@ if int(pv) >= 213:
         'resolveUiSocPct(hal, svc)' in _cp_ban,
         # v0.2.17+216: ETA баннера — из единого определителя, а не из
         # пары UDS ?? HAL; предмет CP1 тот же: живой источник, не донгл.
-        'resolveEtaSeconds(hal, svc)' in _cp_ban,
+        ('resolveEtaSeconds(hal, svc)' if int(pv) < 257 else 'resolveChargeWait(hal, svc)') in _cp_ban,
         "svc.readNumeric('790', '0005')" not in _cp_ban,
     ]
     if all(_cp1_bits):
@@ -12467,8 +12467,10 @@ if int(pv) >= 216:
     _cs3_bits = [
         'int? resolveEtaSeconds(HalTelemetryService hal, ConnectionService svc,' in _cs_res,
         '/ 100 * Bz5Model.batteryCapacityKwh / kw;' in _cs_res,
-        'final etaEff = resolveEtaSeconds(hal, svc);' in _cs_view,
-        'final etaSec = resolveEtaSeconds(hal, svc);' in _cs_ban,
+        # v0.2.58+257: экран и баннер спрашивают resolveChargeWait — она
+        # выбирает цель (80 или 100 %), а считает та же resolveEtaSeconds.
+        ('final etaEff = resolveEtaSeconds(hal, svc);' if int(pv) < 257 else 'final wait = resolveChargeWait(hal, svc);') in _cs_view,
+        ('final etaSec = resolveEtaSeconds(hal, svc);' if int(pv) < 257 else 'final wait = resolveChargeWait(hal, svc);') in _cs_ban,
         'etaSec100: resolveEtaSeconds(hal, svc),' in _cs_dash
         and 'etaSec80: resolveEtaSeconds(hal, svc, targetPct: 80),' in _cs_dash,
         'final etaS80 = resolveEtaSeconds(hal, svc, targetPct: 80);' in _cs_dw
@@ -16351,7 +16353,7 @@ if int(pv) >= 251:
     # DX4: ЦЕНА С ДАТОЙ. Поездка и месяц — по цене своего дня; список едет
     # в архиве; чужой список не применяется.
     _dx4 = [
-        '.lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)' in _dx_cs,
+        ('.lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)' if int(pv) < 257 else '.lastWhere((e) => !e.from.isAfter(t), orElse: () => prices.first)') in _dx_cs,
         'if (list.isNotEmpty && list.last.price == current) return list;' in _dx_cs,
         "'cost_history'," in _dx_rd('lib/services/import_service.dart').split('ownerKeys = <String>[')[-1].split('];')[0],
         'energy * priceAt(t.startedAt);' in _dx_ta and 'e * priceAt(s.capturedAt);' in _dx_ta and 'costPerKwh' not in _dx_ta,
@@ -16483,7 +16485,7 @@ if int(pv) >= 252:
     _dy6 = [
         '(left * before + c.energyKwh * added) / (left + c.energyKwh);' in _dy_co and 'final added = paidKwh(c) * unit / c.energyKwh;' in _dy_co and 'steps.add((from: c.startedAt, price: now));' in _dy_co and 'now ?? (home > 0 ? home : null);' in _dy_co,
         'if (b == null || b <= 0 || b < c.energyKwh) return null;' in _dy_co,
-        'BatteryPrice(_charges, homePriceAt, _currencySymbol))\n.at(t);' in _dy_cs and _dy_cs.count('_battery = null;') == 1 and _dy_cs.count('_changed();') == 5,
+        ('BatteryPrice(_charges, homePriceAt, _currencySymbol))\n.at(t);' if int(pv) < 257 else 'BatteryPrice(\n_charges, homePriceAt, tariffFor, _currencySymbol))\n.at(t);') in _dy_cs and _dy_cs.count('_battery = null;') == 1 and _dy_cs.count('_changed();') == (5 if int(pv) < 257 else 4),
         "'tariffs'," in _dy_ow and "_kTariffs = 'tariffs';" in _dy_cs and "'charge_card_seen'," in _dy_ow and "seenKey = 'charge_card_seen';" in _dy_jo,
         'energyUsed * cost.priceAt(DateTime.now())' in _dy('lib/widgets/driver_panels.dart'),
         '.halInputAllowed) {' in _dy_ch and '.halInputAllowed) {' in _dy_se,
@@ -16552,7 +16554,7 @@ if int(pv) >= 253:
         'const double kDcMinKw = 11;' in _dz_de and 'const double kAcMinKw = 0.5;' in _dz_de,
         '!others.any((o) => within(p.ts, o.from, o.to))));' in _dz_de and 'if (kw < kAcMinKw) {' in _dz_de,
         'ChargesCompanion(\nkind: Value(kind), measuredDirty: const Value(true)));' in _dz_jo,
-        "c.kind == 'unknown' && !_kindDone.contains(c.clientUuid);" in _dz_jo and 'if (await _fillKinds()) changed = true;' in _dz_jo,
+        ("c.kind == 'unknown' && !_kindDone.contains(c.clientUuid);" if int(pv) < 257 else "(c.kind == 'unknown' || loose(c)) && !_kindDone.contains(c.clientUuid);") in _dz_jo and 'if (await _fillKinds()) changed = true;' in _dz_jo,
     ]
     if all(_dz1): ok('DZ1 old charge kinds: average power, then power points of this charge only, only the kind changes')
     else: fail(f'DZ1 charge kinds drifted: {_dz1}')
@@ -16891,7 +16893,7 @@ if int(pv) >= 256:
         not [f for f in _ec3_f if re.search(r"'~ ?(?:—|\$\{range)", _ec_scr[f])],
         all(re.search(r"'\$\{rangeKm!?\.toInt\(\)\} \$\{U\.km\}'", _ec_scr[f]) for f in _ec3_f),
         all(not re.search('[~≈]', m[k]) for m in _ec_map for k in ('dash.range_inline', 'trends.est_range_fmt')),
-        'etaText(etaSec, approx: true)' in _ec_scr['lib/widgets/charging_banner.dart'] and 'etaText(etaEff, approx: true)' in _ec_scr['lib/screens/wide/charging_view_wide.dart'],
+        ('etaText(etaSec, approx: true)' if int(pv) < 257 else 'etaText(wait.seconds, approx: true)') in _ec_scr['lib/widgets/charging_banner.dart'] and ('etaText(etaEff, approx: true)' if int(pv) < 257 else 'etaText(wait.seconds, approx: true)') in _ec_scr['lib/screens/wide/charging_view_wide.dart'],
     ]
     if all(_ec3): ok('EC3 range is shown without the approximation sign, charging time keeps it through one function')
     else: fail(f'EC3 range or charging time drifted: {_ec3}')
@@ -16944,6 +16946,110 @@ if int(pv) >= 256:
     else: fail(f'EC7 first run, dates or scenes drifted: {_ec7}')
 else:
     ok(f"Part EC skipped (build +{pv}, units, texts and the list of changes land in +256)")
+
+# ─────────────── Part ED — +257: тариф для быстрых и его копия в облаке, время до 80 %, разброс поездки, вид 29.06, цели Golden ───────────────
+if int(pv) >= 257:
+    _ed = _dx_rd
+    _ed_cs, _ed_co, _ed_ts = _ed('lib/services/cost_settings.dart'), _ed('lib/services/charge_cost.dart'), _ed('lib/services/tariff_sync.dart')
+    _ed_cl, _ed_mn, _ed_jo = _ed('lib/services/cloud_sync_service.dart'), _ed('lib/main.dart'), _ed('lib/services/charge_journal.dart')
+    _ed_ch, _ed_sr, _ed_tt = _ed('lib/screens/charges.dart'), _ed('lib/services/soc_resolver.dart'), _dt_raw('test/tariff_257_test.dart')
+
+    # ED1: ЧЬЯ ЦЕНА. Своя → для быстрых → домашняя, решает одно место.
+    _ed1 = [
+        "if (c.shownKind == 'dc') {\nfinal fast = fastTariff;\nif (fast != null) return priceOn(fast.prices, c.startedAt);\n}\nfinal home = homePriceAt(c.startedAt);\nreturn home > 0 ? home : null;" in _ed_cs,
+        'final p = c.pricePerKwh ?? tariffFor(c);' in _ed_co and _ed_co.count('homeAt(') == 1,
+        'chargeCost(c, cost.tariffFor)' in _ed_ch and 'chargeCost(c, cost.tariffFor)' in _ed('lib/widgets/charge_card.dart'),
+        "(_kind ?? widget.charge.kind) == 'dc' ? cost.fastTariff : null;" in _ed_ch and ": _auto(cost) == null\n? ''\n: _num(cost.homePriceAt(at));" in _ed_ch,
+    ]
+    if all(_ed1): ok('ED1 price of a charge: its own, then the fast tariff for a fast one, the home price only when there is no other')
+    else: fail(f'ED1 charge tariff drifted: {_ed1}')
+
+    # ED2: ТАРИФ НА УСТРОЙСТВЕ. Старый формат читается, готовое название
+    # узнаётся на обоих языках; правка отмечается и сообщает о себе.
+    _ed2 = [
+        "final isFast = !fast && S.inAnyLanguage('tariff.fast', name);" in _ed_cs and '_en[key] == text || _ru[key] == text;' in _ed('lib/l10n/strings.dart'),
+        "await prefs.setString(unsentKey, _unsent.join(','));\n_changed();\nonOwnerEdit?.call();" in _ed_cs,
+        _ed_cs.count('await _ownerChanged(prefs);') == 3 and all(s in _ed_cs for s in ("_mark('tariffs');\n_tariffs = [", "_mark('home');\n_history = v <= 0", "_mark('currency');\n_currencySymbol = normalized;")),
+        'r.repriced && !_forAll ? DateTime.now() : null' in _ed_ch,
+        "'tariff_rev',\n'tariff_dirty'," in _ed('lib/services/import_service.dart').split('ownerKeys = <String>[')[-1].split('];')[0] and "revKey = 'tariff_rev';" in _ed_ts and "unsentKey = 'tariff_dirty';" in _ed_cs,
+    ]
+    if all(_ed2): ok('ED2 tariffs live on the device: the old format is read, the ready name is known in both languages, an edit is marked and travels in the archive')
+    else: fail(f'ED2 local tariffs drifted: {_ed2}')
+
+    # ED3: КОПИЯ В ОБЛАКЕ. Местный тариф меняет только понятная запись и
+    # только без неотправленной правки; ошибка не меняет ничего.
+    _ed3 = [
+        'if (_unsent.isNotEmpty) return false;\nfinal parsed = _bookFrom(j);' in _ed_cs,
+        "if (!got.body.containsKey('tariff')) return _refuse('read: no tariff key');" in _ed_ts and _ed_ts.count('s.applyCloud(') == 2,
+        'if (!headUnit && !phoneAlone && s.unsent.isEmpty) return _done();' in _ed_ts and 'phoneAlone: !hu && _vehicleHeadunitPresent == false' in _ed_cl,
+        'p: s.unsent.contains(p) ? mine[p] : cloud[p]' in _ed_ts,
+        "if (cloud != null && rev != null && cloud['rev'] == rev) {" in _ed_ts and 'await tariff.reset();' in _ed_cl.split('Future<void> _resetEntitySync() async {')[1].split('\n}\n')[0],
+        'if (headUnit && cloud != null && rev == null) {' in _ed_ts and 'if (cloud == null) {\nawait prefs.remove(revKey);' in _ed_ts,
+        'if (jsonEncode(now[p]) != jsonEncode(body[p])) p' in _ed_ts,
+        'if (!due && (_refused || s.unsent.isEmpty)) return;' in _ed_ts,
+    ]
+    if all(_ed3): ok('ED3 the cloud only copies the tariff: read first, an unsent edit wins by its own parts, an old archive gives way, an error changes nothing')
+    else: fail(f'ED3 tariff copy drifted: {_ed3}')
+
+    # ED4: ПРАВКА УХОДИТ СРАЗУ. Одно действие у тарифа и у зарядки.
+    _ed4 = [
+        'cost.onOwnerEdit = send;\njournal.onOwnerEdit = send;' in _ed_mn and "cloud.syncOnce(reason: 'owner-edit')" in _ed_mn and 'cloud.tariff.settings = cost;' in _ed_mn,
+        'await reload();\nonOwnerEdit?.call();' in _ed_jo,
+        'await tariff.sync(' in _ed_cl.split('Future<void> syncOnce(')[1],
+    ]
+    if all(_ed4): ok('ED4 an edit of a price or a charge is sent at once')
+    else: fail(f'ED4 sending of edits drifted: {_ed4}')
+
+    # ED5: НЕНАДЁЖНОЕ НАЧАЛО (29.06). Средняя мощность вида не даёт,
+    # поставленный по ней вид снимается и уходит в облако.
+    _ed5 = [
+        "if (startKnown && hours > 0 && kwh / hours > kDcMinKw) return 'dc';" in _ed('lib/services/charge_deriver.dart') and 'startKnown: a.endSoc != null,' in _ed('lib/services/charge_deriver.dart'),
+        'if (!r.startKnown) _looseStart.add(old?.clientUuid ?? uuid);\nif (old != null) continue;' in _ed_jo,
+        'startKnown: !loose(c),' in _ed_jo and 'if (kind == c.kind) {' in _ed_jo and "c.energySource == 'soc' && _looseStart.contains(c.clientUuid);" in _ed_jo,
+    ]
+    if all(_ed5): ok('ED5 a charge whose start is not reliable gets no kind from the average power, a kind set that way is taken back')
+    else: fail(f'ED5 unreliable start drifted: {_ed5}')
+
+    # ED6: БЫСТРАЯ ЗАРЯДКА. Цель 80 %, холод только на быстрой и до 80 %.
+    _ed6 = [
+        'const double kFastTargetPct = 80;' in _ed_sr and 'const double kColdBatteryC = 15;' in _ed_sr,
+        "if (type != null) return type == 'DC';\nreturn resolveChargePowerKw(hal, svc) > kDcMinKw;" in _ed_sr,
+        'if (resolveChargeWait(hal, svc)?.to80 != true) return null;' in _ed_sr and 't != null && t < kColdBatteryC ? t : null;' in _ed_sr,
+        'final cold = resolveColdFastCharge(hal, svc);' in _ec_scr['lib/screens/wide/charging_view_wide.dart'] and "S.of('chg.cold')" in _ec_scr['lib/screens/wide/charging_view_wide.dart'],
+        "S.of(wait?.to80 ?? false ? 'chg.eta80' : 'chg.eta100')" in _ec_scr['lib/screens/wide/charging_view_wide.dart'] and "? S.of('chg.eta80_short')" in _ec_scr['lib/widgets/charging_banner.dart'],
+    ]
+    if all(_ed6): ok('ED6 fast charging: time to 80 % on the screen and in the banner, a cold battery is named')
+    else: fail(f'ED6 fast charging drifted: {_ed6}')
+
+    # ED7: РАЗБРОС ПОЕЗДКИ — обычный, по снимкам; пик на экраны не выходит.
+    _ed7 = [
+        'if (s.length < kTripSpreadMinSnapshots) return null;' in _ed('lib/data/cell_spread_norm.dart') and 'const int kTripSpreadMinSnapshots = 3;' in _ed('lib/data/cell_spread_norm.dart'),
+        not [f for f, v in _ec_scr.items() if 'maxCellSpreadMv' in v],
+        'if (tripSpreadMv(e.value) case final v?) e.key: v' in _ed('lib/data/database.dart') and "if (tripSpreadMv(spreadBy[t.id] ?? const []) case final mv?)" in _ec_scr['lib/screens/trends.dart'],
+        "'max_cell_spread_mv': t.maxCellSpreadMv," in _ed_cl,
+    ]
+    if all(_ed7): ok('ED7 a trip shows its usual cell spread from the snapshots, the peak stays in the base, the cloud and the export')
+    else: fail(f'ED7 trip spread drifted: {_ed7}')
+
+    # ED8: ЦЕЛИ GOLDEN. Каждая цель этой версии — имя теста, а не снимка
+    # внутри него: `--plain-name` с чужим именем роняет прогон (+256).
+    # Имя собирается из переменной — оно найдётся строкой `name: '…'` или
+    # элементом списка, поэтому ищется вся строка в кавычках, кроме shot().
+    _ed8_src = ''.join(p.read_text() for p in sorted((root / 'test/golden').glob('*_test.dart')))
+    _ed8_src = re.sub(r"goldenPath\(\s*'\w+'|shot\((?:\w+, )?'\w+'", '', _ed8_src)
+    _ed8_t = re.findall(r'^' + re.escape(re.search(r'^version: (\S+)', _dt_raw('pubspec.yaml'), re.M).group(1)) + r' (\S+)$', _dt_raw('test/golden/expected_changes.txt'), re.M)
+    _ed8_bad = [t for t in _ed8_t if not re.search(r"'" + t + r"(?:'| \$\{|\$tag| bz| phone)", _ed8_src)]
+    _ed8_n = _dt_raw('test/golden/new_257_test.dart')
+    _ed8 = [
+        bool(_ed8_t) and not _ed8_bad,
+        "@Tags(['golden'])\nlibrary;" in _ed8_n and all("testWidgets('" + n + " ${d.name}" in _ed8_n for n in ('charge_fast', 'fast_banner', 'tariffs', 'charge_edit')),
+        all(t in _ed_tt for t in ("test('запись сменилась между чтением и отправкой", "test('первая встреча: пустая часть", "test('архив: старый тариф уступает", "test('вид по завышенной мощности не ставится")),
+        "test('холод: только на быстрой" in _dt_raw('test/charge_wait_257_test.dart'),
+    ]
+    if all(_ed8): ok('ED8 every golden target of this version is a test name; scenes and tests of +257 exist')
+    else: fail(f'ED8 golden targets, scenes or tests drifted: {_ed8} {_ed8_bad}')
+else:
+    ok(f"Part ED skipped (build +{pv}, fast tariff, its cloud copy, time to 80 % and the trip spread land in +257)")
 
 # ────────────────────────────── report ──────────────────────────────
 print("=" * 64)

@@ -348,9 +348,31 @@ class TripSummaryCard extends StatelessWidget {
   }
 }
 
-class DerivedMetricsCard extends StatelessWidget {
+class DerivedMetricsCard extends StatefulWidget {
   final Trip trip;
   const DerivedMetricsCard({required this.trip});
+
+  @override
+  State<DerivedMetricsCard> createState() => _DerivedMetricsCardState();
+}
+
+class _DerivedMetricsCardState extends State<DerivedMetricsCard> {
+  Trip get trip => widget.trip;
+
+  /// v0.2.58+257: разброс ячеек — по снимкам поездки, один запрос на
+  /// поездку: карточка перестраивается несколько раз в секунду.
+  late Future<Map<int, double>> _spread = _load();
+
+  Future<Map<int, double>> _load() =>
+      context.read<ConnectionService>().db.tripSpreads(tripId: trip.id);
+
+  @override
+  void didUpdateWidget(DerivedMetricsCard old) {
+    super.didUpdateWidget(old);
+    if (old.trip.id != trip.id || old.trip.endedAt != trip.endedAt) {
+      _spread = _load();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -408,10 +430,14 @@ class DerivedMetricsCard extends StatelessWidget {
               ? tempRange(trip.minBatteryTempC!, trip.maxBatteryTempC!,
                   digits: 1, unit: ' °C')
               : '—'),
-      _MetricRow(S.of('trip.m_cell_spread'),
-          trip.maxCellSpreadMv != null
-              ? '${trip.maxCellSpreadMv!.toStringAsFixed(0)} ${U.mv}'
-              : '—'),
+      FutureBuilder<Map<int, double>>(
+        future: _spread,
+        builder: (context, snap) {
+          final mv = snap.data?[trip.id];
+          return _MetricRow(S.of('trip.m_cell_spread'),
+              mv == null ? '—' : '${mv.toStringAsFixed(0)} ${U.mv}');
+        },
+      ),
       // v0.1.27: removed Peak power / Peak regen rows and their
       // italic explanatory note. Peak power was an HV-bus-sag
       // heuristic with ±20-30% accuracy; Peak regen had no

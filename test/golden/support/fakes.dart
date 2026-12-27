@@ -13,6 +13,7 @@
 // MissingPluginException вне catch провалил бы тест после снимка.
 import 'package:flutter/foundation.dart';
 
+import 'package:bz5_companion/data/database.dart';
 import 'package:bz5_companion/services/cell_pair.dart';
 import 'package:bz5_companion/services/cloud_sync_service.dart';
 import 'package:bz5_companion/services/connection.dart';
@@ -146,6 +147,19 @@ class FakeConnection extends ChangeNotifier implements ConnectionService {
 
   @override
   double? readNumeric(String ecuTx, String did) => numerics['$ecuTx/$did'];
+
+  @override
+  AppDatabase get db => FakeTripDb();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// v0.2.58+257: карточка поездки читает разброс ячеек из базы. Метод без
+/// `@override`: на коде родителя его может не быть.
+class FakeTripDb implements AppDatabase {
+  Future<Map<int, double>> tripSpreads({int? tripId}) async =>
+      {if (tripId != null) tripId: 9};
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;

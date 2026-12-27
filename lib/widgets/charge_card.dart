@@ -20,7 +20,7 @@ String chargeSocSpan(Charge c) => '${c.socStart.toStringAsFixed(0)} → '
 
 /// Стоимость с валютой; null — цена неизвестна.
 String? chargeCostText(Charge c, CostSettings cost) {
-  final v = chargeCost(c, cost.homePriceAt);
+  final v = chargeCost(c, cost.tariffFor);
   if (v == null) return null;
   return CostSettings.formatIn(v, chargeCurrency(c, cost.currencySymbol),
       cents: true);

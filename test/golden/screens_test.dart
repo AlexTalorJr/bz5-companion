@@ -274,6 +274,9 @@ void main() {
               device: d,
               light: light,
               providers: [
+                ChangeNotifierProvider<ConnectionService>.value(
+                    value: FakeConnection(
+                        status: ConnectionStatus.connected)),
                 ChangeNotifierProvider<CostSettings>.value(
                     value: CostSettings()),
               ],

@@ -21,6 +21,22 @@ class ReleaseNote {
 }
 
 final List<ReleaseNote> kReleaseNotes = [
+  ReleaseNote._('0.2.58', DateTime(2026, 12, 28), const [
+    'Fast charging: time to 80% and a note when a cold battery slows it down.',
+    'Fast charging is priced by its own tariff, the home price is used when '
+        'there is no other.',
+    'Tariffs are also kept in the cloud and are the same on the car and on '
+        'the phone. Without an account they stay on the device.',
+    'A trip shows its usual cell spread instead of a momentary peak.',
+  ], const [
+    'Быстрая зарядка: время до 80 % и пояснение, когда её замедляет холодная '
+        'батарея.',
+    'Быстрая зарядка считается по своему тарифу, домашняя цена берётся, '
+        'когда другой нет.',
+    'Тарифы хранятся и в облаке, на машине и телефоне они одинаковые. Без '
+        'аккаунта остаются на устройстве.',
+    'У поездки показан обычный разброс ячеек, а не пик на мгновение.',
+  ]),
   ReleaseNote._('0.2.57', DateTime(2026, 12, 25), const [
     'Units follow the language of the app: km and kWh in English, км and '
         'кВт·ч in Russian.',

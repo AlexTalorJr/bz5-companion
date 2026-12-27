@@ -86,3 +86,14 @@
 0.2.57+256 phone_start
 0.2.57+256 release_notes
 0.2.57+256 trends_empty
+0.2.58+257 about
+0.2.58+257 release_notes
+0.2.58+257 trip_cards
+0.2.58+257 trip_detail
+0.2.58+257 history
+0.2.58+257 history_hint
+0.2.58+257 charging
+0.2.58+257 charge_fast
+0.2.58+257 fast_banner
+0.2.58+257 tariffs
+0.2.58+257 charge_edit

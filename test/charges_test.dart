@@ -343,29 +343,30 @@ void main() {
 
   group('стоимость', () {
     double home(DateTime t) => 0.3;
+    double? tariff(Charge c) => 0.3;
     test('по счётчику, своя цена, потери', () {
-      expect(chargeCost(ch(), home), closeTo(6, 1e-9));
-      expect(chargeCost(ch(price: 0, cur: 'Br'), home), 0);
+      expect(chargeCost(ch(), tariff), closeTo(6, 1e-9));
+      expect(chargeCost(ch(price: 0, cur: 'Br'), tariff), 0);
       final c = ch(price: 0.5, cur: 'Br', billed: 25);
-      expect(chargeCost(c, home), 12.5);
+      expect(chargeCost(c, tariff), 12.5);
       expect(chargeLoss(c)!.kwh, 5);
       expect(chargeLoss(c)!.pct, 20);
       expect(chargeLoss(ch()), isNull);
       expect(chargeLoss(ch(billed: 10)), isNull);
-      expect(chargeCost(ch(), (_) => 0), isNull);
+      expect(chargeCost(ch(), (_) => null), isNull);
     });
     test('бесплатный остаток — ноль, а не неизвестная цена', () {
       final half = kPackKwh / 2;
       final b = BatteryPrice([
         ch(s0: 0, kwh: half, price: 0, cur: 'Br'),
         ch(id: 2, from: 100, to: 160, s0: 50, kwh: half, price: 0.8, cur: 'Br')
-      ], (_) => 0, 'Br');
+      ], (_) => 0, (_) => null, 'Br');
       expect(b.at(_m(200)), closeTo(0.4, 1e-9));
     });
     test('цена энергии усредняется по батарее', () {
       final half = kPackKwh / 2;
       final b = BatteryPrice(
-          [ch(s0: 50, kwh: half, price: 0.9, cur: 'Br')], home, 'Br');
+          [ch(s0: 50, kwh: half, price: 0.9, cur: 'Br')], home, tariff, 'Br');
       expect(b.at(_m(-1)), 0.3);
       // Поездка началась раньше первого кадра после сна — уже новая цена.
       expect(b.at(_m(59)), closeTo(0.6, 1e-9));
@@ -373,10 +374,10 @@ void main() {
     });
     test('счётчик поднимает цену энергии, чужая валюта пропускается', () {
       final b = BatteryPrice(
-          [ch(s0: 0, kwh: 20, price: 0.4, cur: 'Br', billed: 25)], home, 'Br');
+          [ch(s0: 0, kwh: 20, price: 0.4, cur: 'Br', billed: 25)], home, tariff, 'Br');
       expect(b.at(_m(61)), closeTo(0.5, 1e-9));
       final e = BatteryPrice(
-          [ch(s0: 0, kwh: 20, price: 0.4, cur: '€')], home, 'Br');
+          [ch(s0: 0, kwh: 20, price: 0.4, cur: '€')], home, tariff, 'Br');
       expect(e.at(_m(61)), 0.3);
     });
     test('настройки: тарифы и цена поездки', () async {
@@ -384,10 +385,15 @@ void main() {
           {'cost_per_kwh': 0.3, 'currency_symbol': 'Br'});
       final c = CostSettings();
       await c.load();
-      await c.setTariffs([(name: ' Ночь ', price: 0.1), (name: '', price: 1)]);
+      final prices = CostSettings.withPrice(const [], 0.1, null);
+      await c.setTariffs([
+        (name: ' Ночь ', kind: null, prices: prices),
+        (name: '', kind: null, prices: prices)
+      ]);
       final d = CostSettings();
       await d.load();
-      expect(d.tariffs, [(name: 'Ночь', price: 0.1)]);
+      expect(d.tariffs.map((t) => (t.name, t.kind, t.price)),
+          [('Ночь', null, 0.1)]);
       expect(d.priceAt(_m(61)), 0.3);
       d.setCharges([ch(s0: 0, price: 0.9, cur: 'Br')]);
       expect(d.priceAt(_m(61)), closeTo(0.9, 1e-9));

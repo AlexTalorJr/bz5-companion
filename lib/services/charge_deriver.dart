@@ -284,6 +284,10 @@ typedef SocRise = ({
   double socStart,
   double socEnd,
   double kwh,
+
+  /// Конец поездки перед зарядкой записан. Нет — время начала зарядки
+  /// ненадёжно.
+  bool startKnown,
 });
 
 /// Пары, где следующая поездка началась раньше конца предыдущей (часы),
@@ -292,6 +296,8 @@ typedef SocRise = ({
 /// v0.2.55+254: у поездки без конечного SOC берётся её начальный. К концу
 /// он был не больше, поэтому энергия такой записи — оценка снизу. Так
 /// пропадала зарядка 29.06: 13,9 → 78,8 %.
+/// v0.2.58+257: время конца у такой поездки тоже ненадёжно
+/// ([SocRise.startKnown]) — у той оно записано через 12,7 часа после начала.
 List<SocRise> findSocRises(List<ChargeTrip> trips) {
   final out = <SocRise>[];
   for (var i = 1; i < trips.length; i++) {
@@ -307,6 +313,7 @@ List<SocRise> findSocRises(List<ChargeTrip> trips) {
       socStart: s0,
       socEnd: s1,
       kwh: (s1 - s0) / 100 * kPackKwh,
+      startKnown: a.endSoc != null,
     ));
   }
   return out;
@@ -334,7 +341,9 @@ const double kAcMinKw = 0.5;
 
 /// v0.2.54+253: вид зарядки, о которой машина ничего не сказала (замеры
 /// вычищены или голова спала). Средняя мощность по границам времени может
-/// быть только занижена, поэтому больше [kDcMinKw] — точно быстрая. Дальше —
+/// быть только занижена, поэтому больше [kDcMinKw] — точно быстрая. Кроме
+/// случая, когда начало ненадёжно ([startKnown], v0.2.58+257): записанное
+/// позже настоящего, оно мощность завышает. Дальше —
 /// точки мощности из снимков ([points], по времени). Своя точка — та, что
 /// внутри границ. Нет ни одной — берётся соседняя: не раньше 5 минут до
 /// начала и не позже минуты после конца, и не лежащая внутри другой
@@ -346,9 +355,10 @@ String chargeKindByPower({
   required double kwh,
   required List<PowerPoint> points,
   required List<({DateTime from, DateTime to})> others,
+  bool startKnown = true,
 }) {
   final hours = to.difference(from).inSeconds / 3600;
-  if (hours > 0 && kwh / hours > kDcMinKw) return 'dc';
+  if (startKnown && hours > 0 && kwh / hours > kDcMinKw) return 'dc';
   bool within(DateTime t, DateTime a, DateTime b) =>
       !t.isBefore(a) && !t.isAfter(b);
   double best(Iterable<PowerPoint> p) =>

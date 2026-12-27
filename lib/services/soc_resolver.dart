@@ -15,6 +15,7 @@
 /// physics.
 library;
 
+import 'charge_deriver.dart' show kDcMinKw;
 import 'connection.dart';
 import 'hal_telemetry_service.dart';
 import '../l10n/format.dart';
@@ -156,6 +157,45 @@ int? resolveEtaSeconds(HalTelemetryService hal, ConnectionService svc,
   final hours =
       (targetPct - soc) / 100 * Bz5Model.batteryCapacityKwh / kw;
   return (hours * 3600).round();
+}
+
+/// Цель водителя на быстрой станции: дальше мощность заметно падает.
+const double kFastTargetPct = 80;
+
+/// Батарея холоднее — быстрая зарядка заметно медленнее. BZ5, 9 быстрых
+/// зарядок июля — декабря (снимки раз в минуту, заряд 15–60 %): при 7 °C
+/// 46 кВт, при 13–14 °C 48–58, при 20 °C 57–70, от 25 °C 78–85, от 32 °C
+/// около 90.
+const double kColdBatteryC = 15;
+
+/// Идёт ли быстрая зарядка: пистолет или тип от машины, иначе мощность —
+/// больше [kDcMinKw] бортовое зарядное устройство не берёт.
+bool resolveFastCharge(HalTelemetryService hal, ConnectionService svc) {
+  final type = hal.halChargerTypeLabel;
+  if (type != null) return type == 'DC';
+  return resolveChargePowerKw(hal, svc) > kDcMinKw;
+}
+
+/// v0.2.58+257: сколько ждать на экране зарядки и в строке над экраном. На
+/// быстрой станции — до 80 %, после них и на медленной — до 100. null —
+/// см. [resolveEtaSeconds].
+({bool to80, int seconds})? resolveChargeWait(
+    HalTelemetryService hal, ConnectionService svc) {
+  if (resolveFastCharge(hal, svc)) {
+    final s = resolveEtaSeconds(hal, svc, targetPct: kFastTargetPct);
+    if (s != null) return (to80: true, seconds: s);
+  }
+  final s = resolveEtaSeconds(hal, svc);
+  return s == null ? null : (to80: false, seconds: s);
+}
+
+/// Температура батареи, если из-за холода быстрая зарядка идёт медленнее;
+/// null — говорить не о чем. После 80 % мощность держит уже не холод.
+double? resolveColdFastCharge(
+    HalTelemetryService hal, ConnectionService svc) {
+  if (resolveChargeWait(hal, svc)?.to80 != true) return null;
+  final t = hal.halBatteryTempC ?? svc.readNumeric('790', '002F');
+  return t != null && t < kColdBatteryC ? t : null;
 }
 
 /// Фаза зарядки, считаемая от любого живого источника.

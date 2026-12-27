@@ -5,6 +5,10 @@
 /// усредняется: что оставалось — по прежней цене, что добавили — по своей.
 /// До первой записи журнала действует цена с датой (+251).
 ///
+/// v0.2.58+257: своя цена есть и у вида зарядки. Порядок: цена, введённая в
+/// самой зарядке → тариф для быстрых (у быстрой) → домашний. Второй и третий
+/// шаг решает CostSettings.tariffFor, сюда приходит готовый ответ.
+///
 /// Чистые функции; журнал и настройки приходят параметрами.
 library;
 
@@ -13,25 +17,27 @@ import 'charge_deriver.dart' show kPackKwh;
 
 typedef PriceAt = double Function(DateTime t);
 
-/// Цена 1 кВт·ч этой зарядки: своя, иначе домашний тариф того дня. null —
-/// цены нет или она в другой валюте, чем сейчас в настройках.
-double? chargePrice(Charge c, PriceAt homeAt, String currency) {
+/// Цена 1 кВт·ч зарядки по тарифам из настроек; null — цены нет. Ноль —
+/// бесплатная станция.
+typedef ChargeTariff = double? Function(Charge c);
+
+/// Цена 1 кВт·ч этой зарядки: своя, иначе тариф. null — цены нет или она в
+/// другой валюте, чем сейчас в настройках.
+double? chargePrice(Charge c, ChargeTariff tariffFor, String currency) {
   final own = c.pricePerKwh;
   if (own != null) {
     return chargeCurrency(c, currency) == currency ? own : null;
   }
-  final p = homeAt(c.startedAt);
-  return p > 0 ? p : null;
+  return tariffFor(c);
 }
 
 /// За сколько кВт·ч заплатили: счётчик, если владелец его ввёл.
 double paidKwh(Charge c) => c.billedKwh ?? c.energyKwh;
 
 /// Стоимость в своей валюте зарядки ([chargeCurrency]); null — неизвестна.
-double? chargeCost(Charge c, PriceAt homeAt) {
-  final p = c.pricePerKwh ?? homeAt(c.startedAt);
-  if (c.pricePerKwh == null && p <= 0) return null;
-  return paidKwh(c) * p;
+double? chargeCost(Charge c, ChargeTariff tariffFor) {
+  final p = c.pricePerKwh ?? tariffFor(c);
+  return p == null ? null : paidKwh(c) * p;
 }
 
 String chargeCurrency(Charge c, String current) => c.pricePerKwh == null
@@ -55,13 +61,14 @@ class BatteryPrice {
 
   /// [charges] — без скрытых, в любом порядке.
   factory BatteryPrice(
-      Iterable<Charge> charges, PriceAt homeAt, String currency) {
+      Iterable<Charge> charges, PriceAt homeAt, ChargeTariff tariffFor,
+      String currency) {
     final list = [...charges]
       ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
     final steps = <({DateTime from, double price})>[];
     double? now;
     for (final c in list) {
-      final unit = chargePrice(c, homeAt, currency);
+      final unit = chargePrice(c, tariffFor, currency);
       if (unit == null || c.energyKwh <= 0) continue;
       final added = paidKwh(c) * unit / c.energyKwh;
       final left = (c.socStart / 100 * kPackKwh).clamp(0.0, kPackKwh);

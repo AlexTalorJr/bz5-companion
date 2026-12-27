@@ -109,6 +109,8 @@ Snapshot _snap(int i) => Snapshot(
       batteryTempC: -5.0 + (i * 3) % 30,
       cellSpread: 5.0 + (i * 5) % 9,
       odometer: 120000.0 + i * 26,
+      // Поездки в сцене короткие, снимков мало: по три на поездку.
+      tripId: i < 69 ? 1 + i ~/ 3 : null,
     );
 
 final List<Snapshot> _snaps = [for (var i = 0; i < 125; i++) _snap(i)];
@@ -176,6 +178,9 @@ class _Db implements AppDatabase {
   int get schemaVersion => 41;
   @override
   Future<List<Trip>> getRecentTrips({int limit = 50}) async => _trips;
+  // v0.2.58+257: родитель сцены этого метода может не знать.
+  Future<Map<int, double>> tripSpreads({int? tripId}) async =>
+      {for (final t in _trips) t.id: 128};
   @override
   Future<List<Trip>> getAllTrips() async => _trips;
   @override

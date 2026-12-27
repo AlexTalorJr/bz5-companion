@@ -40,6 +40,13 @@
 /// из него выбирают цену отдельной зарядки. Поездки, месяцы и панель
 /// водителя спрашивают [priceAt] — среднюю цену энергии в батарее
 /// (charge_cost.dart); записи журнала отдаёт [setCharges].
+///
+/// v0.2.58+257 — ТАРИФ ДЛЯ БЫСТРЫХ И КОПИЯ В ОБЛАКЕ. Тариф с видом 'dc' сам
+/// применяется к быстрой зарядке, домашний — только когда другой цены нет
+/// ([tariffFor]). У такого тарифа, как у домашнего, есть даты.
+/// Главное хранилище — это устройство: экраны читают отсюда, облако
+/// (tariff_sync.dart) только копирует, без аккаунта всё работает так же.
+/// Правка владельца пишется сразу и помечается в [unsent] до отправки.
 library;
 
 import 'dart:convert';
@@ -48,19 +55,55 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart' show Charge;
+import '../l10n/strings.dart';
 import 'charge_cost.dart';
+import 'charge_journal.dart' show ChargeView;
 
 /// Цена [price] действует с [from] (начало местных суток).
 typedef CostEntry = ({DateTime from, double price});
 
-/// Тариф: название и цена 1 кВт·ч.
-typedef Tariff = ({String name, double price});
+/// Тариф: название, вид зарядки, к которой он применяется сам ('dc' или
+/// null — только выбором в записи), и цены по датам.
+typedef Tariff = ({String name, String? kind, List<CostEntry> prices});
+
+/// Цена, действовавшая в момент [t]: первая запись действует и до своей
+/// даты. null — цен нет.
+double? priceOn(List<CostEntry> prices, DateTime t) => prices.isEmpty
+    ? null
+    : prices
+        .lastWhere((e) => !e.from.isAfter(t), orElse: () => prices.first)
+        .price;
+
+extension TariffPrice on Tariff {
+  /// Последняя цена; null — не задана.
+  double? get price => prices.isEmpty ? null : prices.last.price;
+}
+
+/// Части тарифа, которые отправляются и сравниваются по отдельности.
+const List<String> kTariffParts = ['currency', 'home', 'tariffs'];
+
+typedef _Book = ({
+  String? currency,
+  List<CostEntry> home,
+  List<Tariff> tariffs
+});
 
 class CostSettings extends ChangeNotifier {
   static const String _kCostPerKwh = 'cost_per_kwh';
   static const String _kCostHistory = 'cost_history';
   static const String _kCurrencySymbol = 'currency_symbol';
   static const String _kTariffs = 'tariffs';
+
+  /// Что из тарифа изменено здесь и ещё не ушло в облако: части через
+  /// запятую. Едет в архиве.
+  static const String unsentKey = 'tariff_dirty';
+
+  Set<String> _unsent = {};
+  Set<String> get unsent => _unsent;
+
+  /// Владелец изменил тариф на этом устройстве — отправить, не дожидаясь
+  /// очередного цикла.
+  void Function()? onOwnerEdit;
 
   /// Кроме домашнего.
   List<Tariff> _tariffs = const [];
@@ -81,9 +124,28 @@ class CostSettings extends ChangeNotifier {
 
   List<Tariff> get tariffs => _tariffs;
 
+  /// Тариф, который сам применяется к быстрым зарядкам.
+  Tariff? get fastTariff {
+    for (final t in _tariffs) {
+      if (t.kind == 'dc' && t.prices.isNotEmpty) return t;
+    }
+    return null;
+  }
+
+  /// Единственное место, где зарядке выбирается тариф из настроек: быстрой —
+  /// для быстрых, остальным — домашний того дня. null — цены нет.
+  double? tariffFor(Charge c) {
+    if (c.shownKind == 'dc') {
+      final fast = fastTariff;
+      if (fast != null) return priceOn(fast.prices, c.startedAt);
+    }
+    final home = homePriceAt(c.startedAt);
+    return home > 0 ? home : null;
+  }
+
   /// Цена 1 кВт·ч для поездки, начатой в [t]: средняя по батарее.
-  double priceAt(DateTime t) => (_battery ??=
-          BatteryPrice(_charges, homePriceAt, _currencySymbol))
+  double priceAt(DateTime t) => (_battery ??= BatteryPrice(
+          _charges, homePriceAt, tariffFor, _currencySymbol))
       .at(t);
 
   /// Записи журнала без скрытых.
@@ -97,25 +159,80 @@ class CostSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setTariffs(List<Tariff> list) async {
-    _tariffs = [
-      for (final t in list)
-        if (t.name.trim().isNotEmpty && t.price >= 0)
-          (name: t.name.trim(), price: t.price)
-    ];
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kTariffs,
-        jsonEncode([for (final t in _tariffs) [t.name, t.price]]));
+  /// Правка владельца началась. Отметка ставится вместе с самим значением, до
+  /// первого ожидания: иначе запись из облака, пришедшая в эту секунду,
+  /// заменила бы новую цену старой.
+  void _mark(String part) => _unsent = {..._unsent, part};
+
+  /// Правка сохранена: записать отметку и сообщить.
+  Future<void> _ownerChanged(SharedPreferences prefs) async {
+    await prefs.setString(unsentKey, _unsent.join(','));
     _changed();
+    onOwnerEdit?.call();
   }
 
+  Future<void> setTariffs(List<Tariff> list) async {
+    _mark('tariffs');
+    _tariffs = [
+      for (final t in list)
+        if (t.name.trim().isNotEmpty && (t.price ?? 0) >= 0)
+          (name: t.name.trim(), kind: t.kind, prices: t.prices)
+    ];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTariffs, _encodeTariffs(_tariffs));
+    await _ownerChanged(prefs);
+  }
+
+  /// Первые два поля — как до +257: их читают прежние версии.
+  static String _encodeTariffs(List<Tariff> list) => jsonEncode([
+        for (final t in list)
+          [
+            t.name,
+            t.price ?? 0,
+            t.kind,
+            [
+              for (final e in t.prices)
+                [e.from.millisecondsSinceEpoch, e.price]
+            ],
+          ]
+      ]);
+
+  static List<CostEntry> _entries(List<dynamic> raw) => <CostEntry>[
+        for (final e in raw)
+          (
+            from: DateTime.fromMillisecondsSinceEpoch((e as List)[0] as int),
+            price: (e[1] as num).toDouble()
+          )
+      ]..sort((a, b) => a.from.compareTo(b.from));
+
+  /// До +257 у тарифа были только название и цена. Тариф с готовым названием
+  /// «Быстрая станция» становится тарифом для быстрых. Название сохранено на
+  /// том языке, на котором его добавили, поэтому сравнивается с обоими.
   static List<Tariff> _decodeTariffs(String? raw) {
     if (raw == null) return const [];
     try {
-      return [
-        for (final e in jsonDecode(raw) as List)
-          (name: (e as List)[0] as String, price: (e[1] as num).toDouble())
-      ];
+      var fast = false;
+      final out = <Tariff>[];
+      for (final e in jsonDecode(raw) as List) {
+        final t = e as List;
+        final name = t[0] as String;
+        if (t.length > 3) {
+          out.add((
+            name: name,
+            kind: t[2] as String?,
+            prices: _entries(t[3] as List)
+          ));
+          continue;
+        }
+        final isFast = !fast && S.inAnyLanguage('tariff.fast', name);
+        fast = fast || isFast;
+        out.add((
+          name: name,
+          kind: isFast ? 'dc' : null,
+          prices: [(from: _always, price: (t[1] as num).toDouble())]
+        ));
+      }
+      return out;
     } catch (e) {
       debugPrint('Cost: tariffs unreadable — $e');
       return const [];
@@ -124,10 +241,7 @@ class CostSettings extends ChangeNotifier {
 
   /// Домашняя цена, действовавшая в момент [t].
   double homePriceAt(DateTime t) {
-    if (_history.isEmpty) return 0.0;
-    return _history
-        .lastWhere((e) => !e.from.isAfter(t), orElse: () => _history.first)
-        .price;
+    return priceOn(_history, t) ?? 0.0;
   }
 
   /// Short string prepended/appended to monetary amounts.
@@ -150,11 +264,17 @@ class CostSettings extends ChangeNotifier {
         prefs.getDouble(_kCostPerKwh) ?? 0.0);
     _currencySymbol = prefs.getString(_kCurrencySymbol) ?? '\$';
     _tariffs = _decodeTariffs(prefs.getString(_kTariffs));
+    _unsent = _parts(prefs.getString(unsentKey));
     _loaded = true;
     _changed();
   }
 
   static final DateTime _always = DateTime(2000);
+
+  static Set<String> _parts(String? raw) => {
+        for (final p in (raw ?? '').split(','))
+          if (kTariffParts.contains(p)) p
+      };
 
   /// Список из настроек. Нет его, он испорчен или последняя цена не равна
   /// [current] (архив прежней версии) — одна цена на всё время, как было.
@@ -162,13 +282,7 @@ class CostSettings extends ChangeNotifier {
     if (current <= 0) return const [];
     if (raw != null) {
       try {
-        final list = <CostEntry>[
-          for (final e in jsonDecode(raw) as List)
-            (
-              from: DateTime.fromMillisecondsSinceEpoch((e as List)[0] as int),
-              price: (e[1] as num).toDouble()
-            )
-        ]..sort((a, b) => a.from.compareTo(b.from));
+        final list = _entries(jsonDecode(raw) as List);
         if (list.isNotEmpty && list.last.price == current) return list;
       } catch (e) {
         debugPrint('Cost: history unreadable, one price for all — $e');
@@ -177,34 +291,126 @@ class CostSettings extends ChangeNotifier {
     return [(from: _always, price: current)];
   }
 
-  /// Новая цена. [from] — день, с которого она действует, до дня
-  /// следующей записи; запись того же дня заменяется. null — цена для всех поездок (исправить
-  /// ошибку ввода). 0 — цена не задана, список очищается.
+  /// Список цен с новой ценой [v]. [from] — день, с которого она действует,
+  /// до дня следующей записи; запись того же дня заменяется. null — цена на
+  /// всё время (исправить ошибку ввода).
+  static List<CostEntry> withPrice(
+      List<CostEntry> prices, double v, DateTime? from) {
+    if (from == null || prices.isEmpty) return [(from: _always, price: v)];
+    final day = DateTime(from.year, from.month, from.day);
+    return [
+      for (final e in prices)
+        if (e.from.isBefore(day)) e,
+      (from: day, price: v),
+      for (final e in prices)
+        if (e.from.isAfter(day)) e,
+    ];
+  }
+
+  /// Новая домашняя цена, правила — [withPrice]. 0 — цена не задана, список
+  /// очищается.
   Future<void> setCost(double v, {DateTime? from}) async {
-    final List<CostEntry> next;
-    if (v <= 0) {
-      next = const [];
-    } else if (from == null || _history.isEmpty) {
-      next = [(from: _always, price: v)];
-    } else {
-      final day = DateTime(from.year, from.month, from.day);
-      next = [
-        for (final e in _history)
-          if (e.from.isBefore(day)) e,
-        (from: day, price: v),
-        for (final e in _history)
-          if (e.from.isAfter(day)) e,
-      ];
-    }
-    _history = next;
+    _mark('home');
+    _history = v <= 0 ? const [] : withPrice(_history, v, from);
     final prefs = await SharedPreferences.getInstance();
+    await _saveHome(prefs);
+    await _ownerChanged(prefs);
+  }
+
+  Future<void> _saveHome(SharedPreferences prefs) async {
     await prefs.setDouble(_kCostPerKwh, costPerKwh);
     await prefs.setString(
         _kCostHistory,
         jsonEncode([
-          for (final e in next) [e.from.millisecondsSinceEpoch, e.price]
+          for (final e in _history) [e.from.millisecondsSinceEpoch, e.price]
         ]));
+  }
+
+  // ── v0.2.58+257 — ФОРМА ДЛЯ ОБЛАКА (CLIENT_API §4.6) ──
+
+  static List<Map<String, Object?>> _pricesJson(List<CostEntry> list) => [
+        for (final e in list)
+          {
+            // Год, а не равенство: архив другого часового пояса сдвигает
+            // полночь 01.01.2000.
+            'from': e.from.year <= _always.year
+                ? null
+                : '${e.from.year.toString().padLeft(4, '0')}-'
+                    '${e.from.month.toString().padLeft(2, '0')}-'
+                    '${e.from.day.toString().padLeft(2, '0')}',
+            'price': e.price,
+          }
+      ];
+
+  static Map<String, Object?> _bookJson(_Book b) => {
+        'currency': b.currency,
+        'home': _pricesJson(b.home),
+        'tariffs': [
+          for (final t in b.tariffs)
+            {'name': t.name, 'kind': t.kind, 'prices': _pricesJson(t.prices)}
+        ],
+      };
+
+  /// Тариф этого устройства в форме сервера.
+  Map<String, Object?> toCloud() => _bookJson(
+      (currency: _currencySymbol, home: _history, tariffs: _tariffs));
+
+  /// Есть ли что копировать: символ валюты сам по себе не тариф.
+  bool get hasPrices => _history.isNotEmpty || _tariffs.isNotEmpty;
+
+  static List<CostEntry> _pricesFrom(Object? raw) => <CostEntry>[
+        for (final e in raw as List)
+          (
+            from: (e as Map)['from'] == null
+                ? _always
+                : DateTime.parse(e['from'] as String),
+            price: (e['price'] as num).toDouble()
+          )
+      ]..sort((a, b) => a.from.compareTo(b.from));
+
+  static _Book _bookFrom(Map<String, dynamic> j) => (
+        currency: j['currency'] as String?,
+        home: _pricesFrom(j['home']),
+        tariffs: [
+          for (final t in j['tariffs'] as List)
+            (
+              name: (t as Map)['name'] as String,
+              kind: t['kind'] as String?,
+              prices: _pricesFrom(t['prices'])
+            )
+        ],
+      );
+
+  /// Записать тариф из облака [j]. Пока здесь есть неотправленная правка —
+  /// ничего не меняется: она новее. Испорченная запись бросает
+  /// исключение до первого изменения. true — тариф стал другим.
+  Future<bool> applyCloud(Map<String, dynamic> j) async {
+    if (_unsent.isNotEmpty) return false;
+    final parsed = _bookFrom(j);
+    final book = (
+      // Валюты в записи нет — остаётся своя.
+      currency: parsed.currency ?? _currencySymbol,
+      home: parsed.home,
+      tariffs: parsed.tariffs
+    );
+    if (jsonEncode(_bookJson(book)) == jsonEncode(toCloud())) return false;
+    _currencySymbol = book.currency;
+    _history = book.home;
+    _tariffs = book.tariffs;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kCurrencySymbol, _currencySymbol);
+    await _saveHome(prefs);
+    await prefs.setString(_kTariffs, _encodeTariffs(_tariffs));
     _changed();
+    return true;
+  }
+
+  /// Что считать неотправленным ([next]): после отправки — остаток, при
+  /// смене привязки — ничего.
+  Future<void> setUnsent(Set<String> next) async {
+    _unsent = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(unsentKey, next.join(','));
   }
 
   /// Update currency symbol and persist. Empty → falls back to '$'.
@@ -215,10 +421,11 @@ class CostSettings extends ChangeNotifier {
         ? '\$'
         : (trimmed.length <= 4 ? trimmed : trimmed.substring(0, 4));
     if (_currencySymbol == normalized) return;
+    _mark('currency');
     _currencySymbol = normalized;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kCurrencySymbol, normalized);
-    _changed();
+    await _ownerChanged(prefs);
   }
 
   /// Format a monetary amount using the current symbol.

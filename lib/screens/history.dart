@@ -88,7 +88,7 @@ class _TripsTabState extends State<_TripsTab> {
   //   - initState (first load)
   //   - connection state change (trip just started or ended)
   //   - manual refresh (pull-to-refresh, if added later)
-  Future<List<Trip>>? _tripsFuture;
+  Future<(List<Trip>, Map<int, double>)>? _tripsFuture;
   bool? _lastTripActive;
   bool _restoring = false;
 
@@ -123,7 +123,9 @@ class _TripsTabState extends State<_TripsTab> {
   void _refresh() {
     final svc = context.read<ConnectionService>();
     setState(() {
-      _tripsFuture = svc.db.getRecentTrips();
+      // v0.2.58+257: разброс ячеек считается по снимкам поездки.
+      _tripsFuture =
+          (svc.db.getRecentTrips(), svc.db.tripSpreads()).wait;
     });
   }
 
@@ -155,13 +157,13 @@ class _TripsTabState extends State<_TripsTab> {
     }
     _restoring = restoring;
 
-    return FutureBuilder<List<Trip>>(
+    return FutureBuilder<(List<Trip>, Map<int, double>)>(
       future: _tripsFuture,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final trips = snapshot.data!;
+        final (trips, spreads) = snapshot.data!;
         if (trips.isEmpty) {
           return Center(
             child: Padding(
@@ -208,7 +210,8 @@ class _TripsTabState extends State<_TripsTab> {
               // along for the ride.
               return _ActiveTripCard(trip: active[i]);
             }
-            return _TripCard(trip: past[i - active.length]);
+            final trip = past[i - active.length];
+            return _TripCard(trip: trip, spreadMv: spreads[trip.id]);
           },
         );
       },
@@ -327,7 +330,10 @@ class _ActiveTripCard extends StatelessWidget {
 /// Past trip card — shows aggregates from DB (no live updates).
 class _TripCard extends StatelessWidget {
   final Trip trip;
-  const _TripCard({required this.trip});
+
+  /// Обычный разброс ячеек за поездку; null — снимков мало.
+  final double? spreadMv;
+  const _TripCard({required this.trip, required this.spreadMv});
 
   @override
   Widget build(BuildContext context) {
@@ -382,8 +388,8 @@ class _TripCard extends StatelessWidget {
                     _SmallChip(
                         text: S.of('hist.max_temp_chip').replaceFirst(
                             '{t}', tempNum(trip.maxBatteryTempC!))),
-                  if (trip.maxCellSpreadMv != null)
-                    _SmallChip(text: 'Δ${trip.maxCellSpreadMv!.toStringAsFixed(0)} ${U.mv}'),
+                  if (spreadMv case final mv?)
+                    _SmallChip(text: 'Δ${mv.toStringAsFixed(0)} ${U.mv}'),
                 ],
               ),
             ],

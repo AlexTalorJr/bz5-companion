@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../data/cell_spread_norm.dart';
 import '../data/database.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
@@ -203,14 +204,18 @@ class _TrendsScreenState extends State<TrendsScreen> {
         FlSpot(h.computedAt.millisecondsSinceEpoch.toDouble(), h.sohAhPct),
     ];
 
-    // v0.1.31+130: cell voltage spread per trip. Slow-moving pack-health
-    // quantity, so a line over per-trip values is honest (unlike the old
-    // per-trip consumption). Null / non-positive values are skipped.
+    // v0.1.31+130: cell voltage spread per trip.
+    // v0.2.58+257: обычный разброс поездки по её снимкам ([tripSpreadMv]),
+    // а не пик разгона. Снимки за то же окно уже прочитаны.
+    final spreadBy = <int, List<double>>{};
+    for (final s in snapshots) {
+      final id = s.tripId, mv = s.cellSpread;
+      if (id != null && mv != null) (spreadBy[id] ??= []).add(mv);
+    }
     final cellSpreadPts = <TrendPoint>[
       for (final t in trips)
-        if (t.maxCellSpreadMv != null && t.maxCellSpreadMv! > 0)
-          TrendPoint(t.startedAt.millisecondsSinceEpoch.toDouble(),
-              t.maxCellSpreadMv!),
+        if (tripSpreadMv(spreadBy[t.id] ?? const []) case final mv?)
+          TrendPoint(t.startedAt.millisecondsSinceEpoch.toDouble(), mv),
     ];
 
     // v0.1.29+45: pre-compute the per-card footers so every chart shell
@@ -400,10 +405,9 @@ class _TrendsScreenState extends State<TrendsScreen> {
           forcedMaxY: sohMaxY,
         ),
         // v0.1.32+131: dots + rolling median instead of the +130
-        // dot-to-dot line. Raw per-trip maxima are honest but noisy (load
-        // transients are physics); the window-3 MEDIAN is robust to a
-        // single spike — unlike the moving average removed in +130 — so
-        // the trend line stays put when one trip latches an outlier.
+        // dot-to-dot line. A trip started on a full battery stands out;
+        // the window-3 MEDIAN is robust to a single spike — unlike the
+        // moving average removed in +130 — so the trend line stays put.
         _SpreadCard(
           title: S.of('trends.cell_spread'),
           subtitle: S.of('trends.cell_spread_sub'),
@@ -746,17 +750,17 @@ class _LineCard extends StatelessWidget {
   }
 }
 
-/// v0.1.32+131: cell-spread card — raw per-trip maxima as DOTS with a
-/// window-3 rolling MEDIAN drawn as the trend line.
+/// v0.1.32+131: cell-spread card — per-trip values as DOTS with a window-3
+/// rolling MEDIAN drawn as the trend line. v0.2.58+257: the value is the
+/// usual spread of the trip ([tripSpreadMv]), not its peak.
 ///
-/// Why not the +130 dot-to-dot line: per-trip max values are legitimately
-/// noisy (load transients), and one latched outlier (the 195 mV artefact,
-/// see halCellSpreadMv's pair gate) dragged both the line and the whole Y
-/// scale. Here:
-///   - dots show every real measurement, honestly;
+/// Why not the +130 dot-to-dot line: one outlier (a trip on a just charged
+/// battery) dragged both the line and the whole Y scale. Here:
+///   - dots show every trip, honestly;
 ///   - the median-3 line is robust to a single spike (a moving average —
 ///     removed in +130 — is not);
-///   - the Y axis is capped at max(p95 × 1.3, 50 mV): a spike-dot renders
+///   - the Y axis is capped at max(p95 × 1.3, 30 mV — the usual limit at
+///     rest, [kRestSpreadUsualMv]): a spike-dot renders
 ///     pinned to the top edge instead of crushing the series, and its true
 ///     value lives in the footer ("· peak N mV").
 /// The median is display-only, computed here — it does NOT belong in the
@@ -812,7 +816,9 @@ class _SpreadCard extends StatelessWidget {
               rank = sorted.length - 2;
             }
             final p95 = sorted[rank];
-            final maxY = (p95 * 1.3) > 50.0 ? (p95 * 1.3) : 50.0;
+            final maxY = (p95 * 1.3) > kRestSpreadUsualMv
+                ? (p95 * 1.3)
+                : kRestSpreadUsualMv;
 
             // Raw dots, clamped to the axis cap so an outlier renders
             // pinned to the top edge (its number is in the footer).

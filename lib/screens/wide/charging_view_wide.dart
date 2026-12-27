@@ -442,7 +442,10 @@ class _TopHeroRow extends StatelessWidget {
     // v0.2.17+216: время до полного из единого определителя — прежде экран
     // ждал 0.5 % роста SOC и две минуты, панель дэшборда отвечала сразу
     // по мощности, и на двух экранах стояли два разных времени.
-    final etaEff = resolveEtaSeconds(hal, svc);
+    // v0.2.58+257: на быстрой станции — до 80 %, до ста строкой ниже.
+    final wait = resolveChargeWait(hal, svc);
+    final eta100 = resolveEtaSeconds(hal, svc);
+    final cold = resolveColdFastCharge(hal, svc);
     final startSoc =
         svc.chargingSessionStartSocPct ?? hal.halChargeSessionStartSoc;
 
@@ -502,18 +505,28 @@ class _TopHeroRow extends StatelessWidget {
           value: phaseLabel,
           valueSize: 30,
           valueColor: phaseColor,
-          notes: const [],
+          notes: [
+            if (cold != null) ...[
+              S.of('chg.cold').replaceFirst('{t}', tempText(cold)),
+              S.of('chg.cold_note'),
+            ],
+          ],
         ),
       ),
       (
         flex: 22,
         child: _HeroTile(
-          caption: S.of('chg.eta100'),
-          value: etaEff == null ? '— : —' : etaText(etaEff, approx: true),
+          caption: S.of(wait?.to80 ?? false ? 'chg.eta80' : 'chg.eta100'),
+          value: wait == null ? '— : —' : etaText(wait.seconds, approx: true),
           valueSize: 30,
           valueColor: context.colors.fg.lightBlueAccent,
           notes: [
-            etaEff == null ? S.of('chg.eta_wait') : S.of('chg.eta_note'),
+            if (wait == null)
+              S.of('chg.eta_wait')
+            else if (wait.to80 && eta100 != null)
+              S.of('chg.eta80_note').replaceFirst('{t}', etaText(eta100))
+            else
+              S.of('chg.eta_note'),
           ],
         ),
       ),

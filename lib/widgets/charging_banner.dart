@@ -230,7 +230,8 @@ class _ChargingBanner extends StatelessWidget {
     final kw = resolveChargePowerKw(hal, svc);
     final soc = resolveUiSocPct(hal, svc);
     // v0.2.17+216: единый определитель времени — тот же, что на экране.
-    final etaSec = resolveEtaSeconds(hal, svc);
+    // v0.2.58+257: на быстрой — до 80 %, та же функция, что у экрана.
+    final wait = resolveChargeWait(hal, svc);
 
     final parts = <String>[];
     if (kw > 0) {
@@ -253,9 +254,12 @@ class _ChargingBanner extends StatelessWidget {
     };
     if (stageWord != null) {
       parts.insert(0, stageWord);
-    } else if (etaSec != null && etaSec > 0) {
+    } else if (wait != null && wait.seconds > 0) {
       // Время до конца — только у идущей зарядки.
-      parts.add(etaText(etaSec, approx: true));
+      final t = etaText(wait.seconds, approx: true);
+      parts.add(wait.to80
+          ? S.of('chg.eta80_short').replaceFirst('{t}', t)
+          : t);
     }
     final detail = parts.isEmpty ? S.of('chg.starting') : parts.join(' • ');
 

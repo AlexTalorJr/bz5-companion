@@ -66,6 +66,12 @@ class ChargeJournal extends ChangeNotifier {
   /// второй раз за процесс их не разбирать.
   final Set<String> _kindDone = {};
 
+  /// Записи по SOC, у которых начало ненадёжно ([SocRise.startKnown]).
+  final Set<String> _looseStart = {};
+
+  /// Владелец исправил запись — отправить, не дожидаясь очередного цикла.
+  void Function()? onOwnerEdit;
+
   List<Charge> _all = const [];
   String? _seen;
   bool _loaded = false;
@@ -165,6 +171,7 @@ class ChargeJournal extends ChangeNotifier {
           ));
     });
     await reload();
+    onOwnerEdit?.call();
   }
 
   /// Один проход. Повторный вызов во время прохода ждёт его же.
@@ -236,9 +243,13 @@ class ChargeJournal extends ChangeNotifier {
   /// v0.2.54+253: вид записей, где машина его не назвала, — по мощности
   /// ([chargeKindByPower]). Меняется только вид: точная запись остаётся
   /// точной, поправка владельца (`kindOwner`) не трогается.
+  /// v0.2.58+257: у записи с ненадёжным началом вид мог быть поставлен по
+  /// завышенной мощности (29.06) — он пересчитывается и снимается.
   Future<bool> _fillKinds() async {
+    bool loose(Charge c) =>
+        c.energySource == 'soc' && _looseStart.contains(c.clientUuid);
     bool open(Charge c) =>
-        c.kind == 'unknown' && !_kindDone.contains(c.clientUuid);
+        (c.kind == 'unknown' || loose(c)) && !_kindDone.contains(c.clientUuid);
     if (!(await _db.getCharges()).any(open)) return false;
     final points = await _db.chargingPowerPoints(kAcMinKw);
     final n = await _db.transaction(() async {
@@ -254,8 +265,9 @@ class ChargeJournal extends ChangeNotifier {
             for (final o in rows)
               if (o.id != c.id) (from: o.startedAt, to: o.endedAt)
           ],
+          startKnown: !loose(c),
         );
-        if (kind == 'unknown') {
+        if (kind == c.kind) {
           // Последний снимок зарядки пишется в первые минуты после неё.
           if (DateTime.now().difference(c.endedAt) >
               const Duration(minutes: 10)) {
@@ -366,7 +378,9 @@ class ChargeJournal extends ChangeNotifier {
         var n = 0;
         for (final r in rises) {
           final uuid = chargeUuid(r.trip.uuid!);
-          if (_same(rows, uuid, r.startedAt, r.endedAt) != null) continue;
+          final old = _same(rows, uuid, r.startedAt, r.endedAt);
+          if (!r.startKnown) _looseStart.add(old?.clientUuid ?? uuid);
+          if (old != null) continue;
           await _db.insertCharge(ChargesCompanion(
             clientUuid: Value(uuid),
             startedAt: Value(r.startedAt),

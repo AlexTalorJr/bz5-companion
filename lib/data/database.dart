@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/charge_deriver.dart' show ChargeTrip, PowerPoint;
 import '../services/range_estimate.dart' show DriveSpend;
 
+import 'cell_spread_norm.dart';
 import 'passport_rows.dart';
 import 'trip_extra.dart';
 import 'uuid_v7.dart';
@@ -3205,6 +3206,28 @@ class AppDatabase extends _$AppDatabase {
   /// неизвестно, пока не пришёл его список.
   Future<void> forgetChargesOnServer() => update(charges)
       .write(const ChargesCompanion(onServer: Value(false)));
+
+  /// v0.2.58+257: разброс ячеек по поездкам ([tripSpreadMv]); [tripId] —
+  /// только одной. Поездки, где снимков мало, в ответе нет.
+  Future<Map<int, double>> tripSpreads({int? tripId}) async {
+    final s = snapshots;
+    final rows = await (selectOnly(s)
+          ..addColumns([s.tripId, s.cellSpread])
+          ..where(s.cellSpread.isNotNull() &
+              (tripId == null
+                  ? s.tripId.isNotNull()
+                  : s.tripId.equals(tripId))))
+        .get();
+    final by = <int, List<double>>{};
+    for (final r in rows) {
+      final int id = r.read(s.tripId)!;
+      (by[id] ??= []).add(r.read(s.cellSpread)!);
+    }
+    return {
+      for (final e in by.entries)
+        if (tripSpreadMv(e.value) case final v?) e.key: v
+    };
+  }
 
   // ── v0.2.54+253 — ПАСПОРТ БАТАРЕИ ──
 

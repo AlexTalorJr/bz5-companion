@@ -60,6 +60,9 @@ class _Db implements AppDatabase {
   @override
   Future<List<Trip>> getRecentTrips({int limit = 50}) async =>
       rows.take(limit).toList();
+  // v0.2.58+257: родитель сцены этого метода может не знать.
+  Future<Map<int, double>> tripSpreads({int? tripId}) async =>
+      {for (final t in rows) t.id: 9};
   @override
   Future<Trip?> getTrip(int id) async =>
       rows.where((t) => t.id == id).firstOrNull;

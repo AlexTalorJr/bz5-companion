@@ -569,7 +569,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? S.of('tariff.none')
                 : [
                     for (final t in cs.tariffs)
-                      '${t.name} ${cs.formatAmount(t.price)}'
+                      if (t.price case final p?)
+                        '${t.name} ${cs.formatAmount(p)}'
                   ].join(' · ')),
             trailing: const Icon(Icons.edit),
             onTap: () {

@@ -482,6 +482,13 @@ class _BZ5AppState extends State<BZ5App> with WidgetsBindingObserver {
                     !cloud.restoreWillContinue);
             journal.addListener(() => cost.setCharges(journal.charges));
             cloud.charges.onApplied = () => unawaited(journal.reload());
+            // v0.2.58+257: тариф копируется в облако; правка цены, зарядки
+            // или счётчика уходит сразу, а не со следующей минутой.
+            cloud.tariff.settings = cost;
+            void send() =>
+                unawaited(cloud.syncOnce(reason: 'owner-edit'));
+            cost.onOwnerEdit = send;
+            journal.onOwnerEdit = send;
             unawaited(journal.start());
             return journal;
           },
